@@ -7,8 +7,8 @@ const toNum = (s) => { if (s === undefined) return null; if (/^\d+$/.test(s)) re
 const N = '(\\d+|[a-z]+(?:[ -][a-z]+)?)';
 const pickOne = (l) => l[Math.floor(Math.random() * l.length)];
 
-module.exports = async function quick(text, { call, tools, cfg, hands, setBrain, notes, timers }) {
-  let t = flat(text).replace(/\b(please|for me|right now|now|thanks|thank you|bro|man|sir)\b/g, ' ').replace(/^(can|could|would|will) you\s+/, '').replace(/^(i want you to|i need you to|go ahead and|just)\s+/, '').replace(/\s+/g, ' ').trim(); let m;
+module.exports = async function quick(text, { call, tools, cfg, hands, setBrain, notes, timers, renew }) {
+  let t = flat(text).replace(/\b(please|for me|right now|now|thanks|thank you|bro|man|sir)\b/g, ' ').replace(/^(can|could|would|will) you\s+/, '').replace(/^(i want you to|i need you to|go ahead and|just)\s+/, '').replace(/^((no|nope|wait|actually|sorry|well|so|and|uh|um|hey) )+(?=\S+ )/, '').replace(/ instead$/, '').replace(/\s+/g, ' ').trim(); let m;
   const run = (n, a) => call(n, a, 'quick'), ok = () => pickOne(['Done.', 'Right away.', 'Very good.']);
   if (!t) return null;
   if (/^(hi|hello|hey|are you there|you there|wake up|yo)$/.test(t)) return `At your service${cfg.get('userName') ? ', ' + cfg.get('userName') : ''}.`;
@@ -33,6 +33,7 @@ module.exports = async function quick(text, { call, tools, cfg, hands, setBrain,
   if ((m = /^(?:what's|whats|what is|how's|how is) the weather(?: like)?(?: today)?(?: in (.+))?$/.exec(t) || /^weather(?: in (.+))?$/.exec(t))) { if (!m[1] && !cfg.get('city')) return 'Which city are you in? Tell me once and I will remember it. You can say, for example, I live in Milan.'; const w = await run('weather', m[1] ? { city: m[1] } : {}); return w.spoken; }
   if ((m = /^(?:i live in|my city is|i am in|i'm in) ([\p{L} .'-]{2,40})$/u.exec(t))) { const w = await run('weather', { city: m[1] }).catch(() => null); if (!w) return null; cfg.set({ city: w.city }); return `Noted, ${w.city}. ${w.spoken}`; }
   if ((m = /^(?:switch|change|go)(?: over)? to (claude|chat ?gpt|muse|meta(?:'s)? muse)$/.exec(t) || /^use (claude|chat ?gpt|muse) (?:as (?:the|your) brain|instead|from now on)$/.exec(t))) return setBrain(/claude/.test(m[1]) ? 'claude' : /gpt/.test(m[1]) ? 'chatgpt' : 'muse');
+  if ((m = /^(?:be |get |go |switch to |use )?(?:the )?(smarter|smart|quicker|quick|faster|fast)(?: mode| one| brain)?$/.exec(t))) { const p = /smart/.test(m[1]) ? 'smart' : 'quick'; cfg.set({ pace: p }); renew(); return p === 'smart' ? 'I will take a little longer and think harder.' : 'Quick it is.'; }
   if ((m = /^remember (?:that )?(.{4,})$/.exec(t))) { const raw = /remember (?:that )?(.+)$/i.exec(text)?.[1] || m[1]; notes.remember(raw.replace(/[.\s]+$/, '')); return 'I will remember that.'; }
   // Opening, closing and searching. "and", "then" and commas mean several steps.
   const several = /\b(and|then|after|e poi|poi)\b|,/.test(text.toLowerCase().replace(/^[^,]{0,8},/, ''));

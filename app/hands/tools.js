@@ -3,7 +3,7 @@
 //   0 do it   1 ask first, unless "Free hand" is on   2 always ask
 const fs = require('fs'), path = require('path'), os = require('os');
 const { findService } = require('./services');
-const { flat, distance } = require('../main/words');
+const { flat, distance, alike } = require('../main/words');
 const str = (description, extra = {}) => ({ type: 'string', description, ...extra }), num = (description, extra = {}) => ({ type: 'number', description, ...extra }), bool = (description) => ({ type: 'boolean', description });
 const obj = (properties, required = []) => ({ type: 'object', properties, required, additionalProperties: false });
 const MONEY = /\b(buy(s|ing)?|pay(s|ing|ments?)?|purchas(e|es|ing)|check(s|ing)?[ -]?out|plac(e|es|ing) (the |an |my |your )?order|order(s|ing)? now|subscrib(e|es|ing)|transfer(s|ring)?|send(s|ing)? money|donat(e|es|ing|ion)|bid(s|ding)?|acquist\w*|compra(re)?|paga(re|mento)?|abbon\w*|bonifico)\b/i;
@@ -29,7 +29,7 @@ module.exports = function makeTools(ctx) {
   function matchApp(list, name) {
     const n = flat(name).replace(/^(the|my) /, '').replace(/ (app|application|program)$/, ''); let best = null, top = 0;
     const alias = { 'vs code': 'visual studio code', vscode: 'visual studio code', word: 'word', excel: 'excel', chrome: 'google chrome', calc: 'calculator', files: 'file explorer', explorer: 'file explorer', 'task manager': 'task manager' }[n];
-    for (const a of list) { const m = flat(a.name); let s = 0; for (const q of [n, alias].filter(Boolean)) s = Math.max(s, m === q ? 100 : m.startsWith(q + ' ') || m.endsWith(' ' + q) ? 84 : m.includes(q) && q.length > 2 ? 70 - (m.length - q.length) / 4 : q.length > 4 && distance(m, q) <= 1 ? 62 : flat(a.words || '').split(' ').includes(q) ? 50 : 0); if (s > top) { top = s; best = a; } }
+    for (const a of list) { const m = flat(a.name); let s = 0; for (const q of [n, alias].filter(Boolean)) s = Math.max(s, m === q ? 100 : m.startsWith(q + ' ') || m.endsWith(' ' + q) ? 84 : m.includes(q) && q.length > 2 ? 70 - (m.length - q.length) / 4 : q.length > 4 && distance(m, q) <= 1 ? 62 : flat(a.words || '').split(' ').includes(q) ? 50 : alike(a.name, q) >= 0.72 ? 47 : 0); if (s > top) { top = s; best = a; } }
     return top >= 45 ? best : null;
   }
   async function pickWindow(name) {

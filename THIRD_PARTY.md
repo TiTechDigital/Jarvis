@@ -11,6 +11,7 @@ The installers also contain the parts below. One of them, espeak-ng, is under GP
 | [espeak-ng](https://github.com/espeak-ng/espeak-ng), inside sherpa-onnx | Pronunciation | GPL 3.0 or later |
 | [ONNX Runtime](https://github.com/microsoft/onnxruntime) | Runs the speech models | MIT |
 | [Silero VAD](https://github.com/snakers4/silero-vad) | Notices when someone speaks | MIT |
+| [Keyword spotter, zipformer 3.3M](https://github.com/k2-fsa/sherpa-onnx/releases/tag/kws-models) by k2-fsa | Notices his name | Apache 2.0 |
 | [7-Zip](https://www.7-zip.org) (Windows only) | Unpacks downloads | LGPL 2.1 |
 | [Muse Code SDK](https://github.com/meta-models/muse-code-sdk) | Talks to Muse | MIT |
 | [Oxanium](https://github.com/sevmeyer/oxanium), [B612](https://github.com/polarsys/b612) | Fonts | SIL OFL 1.1 |

@@ -22,8 +22,9 @@ module.exports.DEFAULT_SERVICES = [
   S('Amazon', 'https://www.amazon.com', 'https://www.amazon.com/s?k=%s'), S('Notion', 'https://www.notion.so', '', { app: 'Notion' }), S('GitHub', 'https://github.com', 'https://github.com/search?q=%s'),
   S('Wikipedia', 'https://www.wikipedia.org', 'https://en.wikipedia.org/w/index.php?search=%s'),
 ];
+const { alike } = require('../main/words');
 module.exports.findService = (list, name) => {
   const k = (x) => x.toLowerCase().replace(/[^a-z0-9]/g, '').replace(/^disneyplus$/, 'disney'); const n = k(name);
   if (!n) return null;
-  return list.find((s) => k(s.name) === n) || list.find((s) => k(s.name).length > 3 && k(s.name) === n.replace(/(app|com|web)$/, '')) || null;
+  return list.find((s) => k(s.name) === n) || list.find((s) => k(s.name).length > 3 && k(s.name) === n.replace(/(app|com|web)$/, '')) || list.map((s) => [s, alike(s.name, name)]).filter((x) => x[1] >= 0.75).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
 };

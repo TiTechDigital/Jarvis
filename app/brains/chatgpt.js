@@ -36,20 +36,26 @@ class ChatGPT {
     else if (m.method === 'item/started' && x.item?.type === 'webSearch') t.onTool('Search the web');
     else if (m.method === 'turn/started') t.id = x.turn?.id;
     else if (m.method === 'error' && !x.willRetry) t.why = x.error?.message;
-    else if (m.method === 'turn/completed') { this.turn = null; if (x.turn?.status === 'failed') t.no(new Error(say(x.turn.error?.message || t.why))); else t.ok(t.text.trim()); }
+    else if (m.method === 'turn/completed') { if (t.id && x.turn?.id && t.id !== x.turn.id) return; this.turn = null; if (t.stopped) return t.ok(t.text.trim()); if (x.turn?.status === 'failed') t.no(new Error(say(x.turn.error?.message || t.why))); else t.ok(t.text.trim()); }
   }
   async status() { if (!this.bin) return { installed: false, ready: false }; try { await this.start(); const r = await this.call('account/read', { refreshToken: false }); return { installed: true, ready: !!r.account && !(this.ctx.planOnly() && r.account.type !== 'chatgpt'), who: r.account?.email || r.account?.planType || '' }; } catch { return { installed: true, ready: false }; } }
   async signIn({ onUrl, signal }) { await this.start(); const r = await this.call('account/login/start', { type: 'chatgpt' }); onUrl?.(r.authUrl, true); return new Promise((ok, no) => { this.loginDone = (x) => x.success ? ok() : no(new Error(x.error || 'The sign-in did not finish. Try once more.')); signal?.addEventListener('abort', () => { this.call('account/login/cancel', { loginId: r.loginId }).catch(() => {}); no(new Error('Cancelled')); }); }); }
-  async ask(text, { onDelta, onTool }) {
-    await this.start(); const { door } = this.ctx;
-    if (!this.thread) {
+  async open() {
+    await this.start(); const { door } = this.ctx; if (this.thread) return; return (this.opening ||= (async () => {
       const r = await this.call('thread/start', { model: this.ctx.model('chatgpt') || null, cwd: this.ctx.work, sandbox: 'read-only', approvalPolicy: 'on-request', baseInstructions: this.ctx.persona(), ephemeral: true, serviceName: 'jarvis',
-        config: { ...this.ctx.codexConfig, model_reasoning_effort: 'low', web_search: 'live', features: { shell_tool: false, multi_agent: false }, mcp_servers: { pc: { url: door.url + '?for=chatgpt', http_headers: door.headers, tool_timeout_sec: 900, startup_timeout_sec: 20, default_tools_approval_mode: 'approve', required: true } } } });
+        config: { ...this.ctx.codexConfig, model_reasoning_effort: this.ctx.pace() === 'smart' ? 'medium' : 'low', web_search: 'live', features: { shell_tool: false, multi_agent: false }, mcp_servers: { pc: { url: door.url + '?for=chatgpt', http_headers: door.headers, tool_timeout_sec: 900, startup_timeout_sec: 20, default_tools_approval_mode: 'approve', required: true } } } });
       this.thread = r.thread.id;
-    }
+    })().finally(() => { this.opening = null; }));
+  }
+  warm() { if (this.bin) this.open().catch(() => {}); }
+  async ask(text, { onDelta, onTool }) {
+    await this.ending; await this.open();
     return new Promise((ok, no) => { this.turn = { ok, no, onDelta, onTool, text: '' }; this.call('turn/start', { threadId: this.thread, input: [{ type: 'text', text, text_elements: [] }] }).then((r) => { if (this.turn) this.turn.id ||= r.turn?.id; }).catch((e) => { this.turn = null; no(new Error(say(e.message))); }); });
   }
-  stop() { const t = this.turn; if (!t) return; if (t.id) this.call('turn/interrupt', { threadId: this.thread, turnId: t.id }).catch(() => {}); setTimeout(() => { if (this.turn === t) { this.turn = null; t.ok(t.text.trim()); } }, 2000); }
+  stop() {
+    const t = this.turn; if (!t || t.stopped) return; t.stopped = true; const done = t.ok; this.ending = new Promise((k) => { t.ok = (v) => { done(v); k(); }; t.no = () => { done(t.text); k(); }; });
+    if (t.id) this.call('turn/interrupt', { threadId: this.thread, turnId: t.id }).catch(() => {}); setTimeout(() => { if (this.turn === t) { this.turn = null; this.thread = null; t.ok(t.text.trim()); } }, 1500);
+  }
   reset() { this.thread = null; }
   quit() { try { this.p?.stdin.end(); this.p?.kill(); } catch {} }
 }

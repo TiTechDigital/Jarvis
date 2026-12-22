@@ -16,6 +16,10 @@ const DEFAULTS = {
   setupDone: false,
   notesDir: '',              // where his notes go, empty = Documents/Jarvis notes
   history: true,
+  interrupt: true,           // talking over him makes him stop
+  pace: 'quick',             // quick = faster brain, smart = stronger one
+  taught: [],                // how his name comes out when you say it
+  words: '',                 // names and words you use, one per line
   planOnly: false,           // ignore pay-per-use access keys found on this computer
   models: {},                // optional model choice per brain
   services: null,            // filled from hands/services.js on first start

@@ -15,6 +15,7 @@
 - **No API bill.** He works through the official Claude Code and Codex programs, signed in with your own Claude or ChatGPT plan. Your plan's usual limits apply.
 - **He does things.** He opens apps, clicks, types, moves windows, sorts files and reads what is on screen.
 - **He listens on your computer.** Hearing and speaking run locally. No recording leaves your machine.
+- **You can interrupt him.** Start talking and he stops, listens and does the new thing.
 - **He asks first.** Sending, deleting, installing and buying wait for your yes. A red Stop button ends everything at once.
 - **He remembers in plain notes.** History and memory are Markdown files. If you use Obsidian, they go into your vault.
 - **He saves your allowance.** Opening apps, volume, music, timers and the time never touch an AI.
@@ -48,9 +49,13 @@ Open the installer. It is not signed, so Windows shows a warning: choose "More i
 | Seeing | "What is wrong on my screen?", "Look through the camera" |
 | Coding | "Build me a landing page", then "make it darker" |
 | Memory | "Remember that the launch is in March" |
+| Changing your mind | Just talk over him: "No, open Firefox instead" |
+| More thought, or more speed | "Be smarter", "Be faster" |
 | Stop | "Jarvis, stop", the red button, or <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>Backspace</kbd> |
 
 <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>Space</kbd> makes him listen without his name. On Wayland, bind a key to `jarvis --listen`.
+
+**If he misses his name**, open Settings and press "Teach him how I say his name". Names of people, places and projects he gets wrong can go into "Names and words he should know".
 
 ## How far along it is
 

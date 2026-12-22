@@ -11,21 +11,47 @@ function distance(a, b) {
 }
 const ALIASES = { jarvis: ['jarvis', 'jervis', 'jarvi', 'jarves', 'jarviz', 'jarvus', 'jarvas', 'javis', 'jarvish', 'charvis', 'giarvis', 'yarvis', 'garvis', 'jarfis', 'jarbis', 'djarvis', 'travis', 'جارفيس'] };
 
+// How "Jarvis" comes out in other accents: Jarviz, Javis, Charvis, Jean Vis, Giarvis, Yarvis, Jovis...
+const SOUNDS = /^(d?j|gi?|ch|zh|dz|y)(e?a|o|e)+[rnhw]*[vbf]+[iey]+(s|z|st|x|ce|sh|se|ss)[eity]*$/;
+const NOT_HIM = new Set(['gave', 'gives', 'javascript', 'chaves', 'chavez', 'joe', 'java', 'charles', 'charlie', 'james', 'john', 'george']);
+const LEAD = new Set(['hey', 'hay', 'hei', 'hi', 'he', 'a', 'ah', 'eh', 'e', 'ok', 'okay', 'yo', 'hello', 'oi', 'so', 'and', 'uh', 'um', 'please', 'good', 'morning', 'evening', 'afternoon', 'night', 'ehi', 'ciao', 'bro', 'yes', 'no', 'but', 'listen', 'wait']);
+function isName(word, name, taught = []) {
+  const want = flat(name), w = flat(word).replace(/'s$/, '').replace(/[ ']/g, ''); if (!w || NOT_HIM.has(w)) return false;
+  if ((ALIASES[want] || [want]).includes(w) || taught.some((t) => t.replace(/ /g, '') === w)) return true;
+  if (want === 'jarvis' && (SOUNDS.test(w) || SOUNDS.test(flat(word).replace(/[ ']/g, '')))) return true;
+  return want.length >= 5 && Math.abs(w.length - want.length) <= 1 && w[0] === want[0] && distance(w, want) <= 1;
+}
 /** Finds his name in a sentence. Returns null, or what was said around it. */
-function findWake(text, name) {
-  const want = flat(name), alias = ALIASES[want] || [want], slack = want.length >= 6 ? 1 : 0;
+function findWake(text, name, taught = []) {
   const tokens = [...text.matchAll(/[\p{L}\p{N}']+/gu)];
-  for (let i = 0; i < tokens.length; i++) {
-    const w = flat(tokens[i][0]).replace(/'s$/, '');
-    if (!(alias.includes(w) || (slack && Math.abs(w.length - want.length) <= 1 && w[0] === want[0] && distance(w, want) <= slack))) continue;
+  for (let i = 0; i < tokens.length; i++) for (let n = Math.min(3, tokens.length - i); n >= 1; n--) {
+    const part = tokens.slice(i, i + n), word = part.map((t) => t[0]).join(n > 1 ? ' ' : '');
+    // Several words only count when none of them is his name already, as in "Jean Vis" or a taught "jar of this".
+    if (n > 1 && (part.some((t) => isName(t[0], name)) || !(taught.includes(flat(word)) || (n === 2 && i <= 1 && part[1][0].length <= 4 && SOUNDS.test(flat(word).replace(/ /g, '')) && flat(name) === 'jarvis')))) continue;
+    if (n === 1 && !isName(word, name, taught)) continue;
     // Counts as calling him at the start ("hey Jarvis, ...") or at the very end ("..., Jarvis").
-    const before = text.slice(0, tokens[i].index), after = text.slice(tokens[i].index + tokens[i][0].length);
-    const lead = flat(before).split(' ').filter(Boolean);
-    const polite = lead.every((x) => ['hey', 'hi', 'ok', 'okay', 'yo', 'hello', 'oi', 'so', 'and', 'uh', 'um', 'please', 'good', 'morning', 'evening', 'afternoon', 'night', 'ehi', 'ciao', 'bro'].includes(x));
-    if (i <= 3 && polite) { const g = /good (morning|afternoon|evening|night)/.exec(flat(before)); return { said: ((g ? g[0] + ' ' : '') + after.replace(/^[\s,.!?;:]+/, '')).trim() }; }
-    if (i === tokens.length - 1) return { said: before.replace(/[\s,.!?;:]+$/, '').trim() };
+    const last = part[n - 1], before = text.slice(0, tokens[i].index), after = text.slice(last.index + last[0].length), lead = flat(before).split(' ').filter(Boolean);
+    if (i <= 3 && lead.every((x) => LEAD.has(x))) { const g = /good (morning|afternoon|evening|night)/.exec(flat(before)); return { said: ((g ? g[0] + ' ' : '') + after.replace(/^['\s,.!?;:]+(s\b)?\s*/, '')).trim() }; }
+    if (i + n === tokens.length && i > 0) return { said: before.replace(/[\s,.!?;:]+$/, '').trim() };
   }
   return null;
+}
+/** The name detector can be fooled by "harvest" or "marvellous". The words then show nothing like his name. */
+function couldBeName(text) { const t = flat(text).split(' ').filter((w) => !LEAD.has(w)).slice(0, 2); return !t.length || t.some((w) => w.length > 2 && !NOT_HIM.has(w) && !/^(just|yesterday|yellow|young|your|you|gmail|google|good|game|check|change|chat|choose|children|general|june|july|january)/.test(w) && /^(d?j|gi|ga|ge|ch|zh|y|dz)/.test(w)); }
+/** The name detector heard him being called, but the words came out garbled: drop what stands where his name was. */
+function dropName(text) { const t = [...text.matchAll(/[\p{L}\p{N}']+/gu)]; let i = 0; while (i < t.length && i < 2 && LEAD.has(flat(t[i][0]))) i++; if (t.length <= i + 1 && t.length <= 2) return ''; return text.slice(t[i] ? t[i].index + t[i][0].length : 0).replace(/^[\s,.!?;:]+/, '').trim(); }
+
+/** Puts names you gave him, and apps you have, back where a similar-sounding word came out. */
+const squash = (w) => flat(w).replace(/[ ']/g, '').replace(/ph/g, 'f').replace(/ck|q|c(?![eihy])/g, 'k').replace(/[yi]e?s?$/, 'i').replace(/(.)\1/g, '$1');
+const alike = (a, b) => { a = squash(a); b = squash(b); const n = Math.max(a.length, b.length); return n < 3 ? 0 : 1 - distance(a, b) / n; };
+function fixWords(text, vocab) {
+  if (!vocab.length) return text; let out = text;
+  for (const v of vocab) {
+    const size = flat(v).split(' ').length, tokens = [...out.matchAll(/[\p{L}\p{N}']+/gu)]; let best = null;
+    for (let i = 0; i < tokens.length; i++) for (let n = Math.max(1, size - 1); n <= size + (v.length > 9 ? 2 : 1) && i + n <= tokens.length; n++) { const a = tokens[i], b = tokens[i + n - 1], part = out.slice(a.index, b.index + b[0].length); if (flat(part) === flat(v)) { best = null; i = 1e9; break; } const k = alike(part, v); if (k >= (squash(v).length < 6 ? 0.8 : 0.74) && (!best || k > best.k)) best = { k, from: a.index, to: b.index + b[0].length }; }
+    if (best) out = out.slice(0, best.from) + v + out.slice(best.to);
+  }
+  return out;
 }
 
 function yesNo(text) {
@@ -39,6 +65,7 @@ const isStop = (t) => /^(please )?(stop|stop it|stop now|cancel|cancel that|halt
 /** Ends on a word that cannot end a sentence, like "I want you to". */
 function dangling(text) {
   const t = flat(text);
+  if (/^((can|could|would|will) you )?(please )?(tell me|show me|give me|open|close|search|search for|look for|find|write|play|put|send|make|build|create|remind me|remember|set|turn|what|what's|how|why|when|where|who)( about| if| what| how)?$/.test(t)) return true;
   return !t || /(^|\s)(and|or|but|because|so|the|a|an|to|of|in|on|for|with|my|your|uh|um|like|that|then|if|when|is|are|can you|could you|i want|e|o|ma|perche|di|il|la|con)$/.test(t);
 }
 /** Does this sound like someone who has not finished? */
@@ -73,7 +100,10 @@ class Sentences {
         if (/\b(mr|mrs|ms|dr|st|vs|e\.g|i\.e|no|approx)\.\s*$/i.test(head) || /\b\d+\.\s*$/.test(head)) {
           const rest = this.buf.slice(cut), n = /([.!?\u061f])(\s+)|\n+/.exec(rest); if (!n) return; cut += n.index + n[0].length;
         }
-      } else if (this.first && this.buf.length > 90) { const c = this.buf.lastIndexOf(', '); if (c > 40) cut = c + 2; }
+      } else if (this.first && this.buf.length > 24) {   // start speaking at the first natural pause
+        const c = /[,;:] /.exec(this.buf.slice(9)), j = this.buf.length > 56 && / (and|but|because|so|which|while|when|where|although|if) /.exec(this.buf.slice(22));
+        if (c) cut = 9 + c.index + 2; else if (j) cut = 22 + j.index + 1;
+      }
       if (cut < 0) return;
       const out = this.buf.slice(0, cut).trim(); this.buf = this.buf.slice(cut);
       if (out) { this.first = false; this.emit(out); }
@@ -81,4 +111,4 @@ class Sentences {
   }
   end() { const t = this.buf.trim(); this.buf = ''; if (t) this.emit(t); }
 }
-module.exports = { flat, findWake, yesNo, isStop, unfinished, dangling, speakable, Sentences, distance };
+module.exports = { flat, findWake, dropName, couldBeName, fixWords, alike, yesNo, isStop, unfinished, dangling, speakable, Sentences, distance };

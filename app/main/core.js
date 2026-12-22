@@ -2,41 +2,75 @@
 // Decides what happens with every sentence: his name, waiting for you to finish,
 // permission, quick commands, the brain, and speaking the answer.
 const { EventEmitter } = require('events');
-const { findWake, yesNo, isStop, unfinished, dangling, speakable, Sentences, flat } = require('./words');
+const { findWake, dropName, couldBeName, fixWords, yesNo, isStop, unfinished, dangling, speakable, Sentences, flat } = require('./words');
 const quick = require('./quick');
 
+// Short sounds that mean "go on", not "stop".
+const FILLER = new Set('mm mhm hm hmm uh um ah oh yeah yes yep ok okay right sure cool nice wow haha aha great good'.split(' '));
+// Said only when the brain needs a moment, so silence never feels like he missed you.
+const FILL = ['One moment.', 'Let me see.', 'Just a second.', 'Let me check.'];
+
 class Core extends EventEmitter {
-  constructor(x) { super(); Object.assign(this, x); this.state = 'off'; this.did = []; this.recent = []; this.utter = 0; this.speaking = false; this.awake = 0; this.pieces = []; }
+  constructor(x) { super(); Object.assign(this, x); this.state = 'off'; this.did = []; this.recent = []; this.utter = 0; this.speaking = false; this.awake = 0; this.pieces = []; this.named = 0; this.quietCount = 0; }
   set(state, extra = {}) { this.state = state; this.ui({ t: 'state', state, ...extra }); this.emit('state', state); }
   rest() { this.set(this.busy ? 'thinking' : Date.now() < this.awake ? 'listening' : 'idle'); clearTimeout(this.nap); if (!this.busy && this.awake > Date.now()) this.nap = setTimeout(() => { if (!this.busy && !this.speaking && !this.pieces.length && !this.talking) { this.awake = 0; this.set('idle'); } }, this.awake - Date.now() + 40); }
   listen(ms = 9000) { this.awake = Date.now() + ms; this.pieces = []; if (this.speaking) this.hush(); this.rest(); this.ui({ t: 'chime', kind: 'wake' }); }
 
   // ---- hearing --------------------------------------------------------------
-  onSpeech(on) { this.talking = on; if (on) { clearTimeout(this.settle); if (this.awake) this.awake = Math.max(this.awake, Date.now() + 9000); } else if (this.pieces.length) this.wait(); }
-  onHeard(text) {
+  onSpeech(on) {
+    this.talking = on; if (on) { clearTimeout(this.settle); if (this.awake) this.awake = Math.max(this.awake, Date.now() + 9000); if (this.speaking && this.cfg.get('interrupt')) this.ui({ t: 'duck', on: true }); }
+    else { if (this.pieces.length) this.wait(); clearTimeout(this.lift); this.lift = setTimeout(() => this.ui({ t: 'duck', on: false }), 900); }
+  }
+  /** The name detector: reacts while you are still speaking, before the sentence is even over. */
+  onName() { if (this.speaking && flat(this.lastSaid || '').includes(flat(this.cfg.get('wake')))) return; this.named = Date.now(); if (this.asking || this.teaching) return; if (this.speaking || this.busy) this.stopAll(true); this.pieces = []; if (this.state !== 'listening') { this.awake = Date.now() + 9000; this.set('listening'); } this.awake = Date.now() + 9000; }
+  /** What he has understood so far, while you are still talking. */
+  onPartial(text) {
+    if (this.asking || this.teaching) return;
+    if (this.speaking) { if (this.cfg.get('interrupt') && this.meantForHim(text)) this.interrupt(); return; }
+    if (!this.awake && !this.pieces.length) return;
+    this.ui({ t: 'heard', text: [...this.pieces, text].join(' '), live: true });
+  }
+  /** Talking over him counts when it is not his own voice coming back and not just "mm-hm". */
+  meantForHim(text) { if (isStop(text) || findWake(text, this.cfg.get('wake'), this.cfg.get('taught'))) return true; if (this.echo(text)) return false; if (/\?\s*$/.test(this.lastSaid || '') && yesNo(text) !== null) return true; const w = flat(text).split(' ').filter((x) => x && !FILLER.has(x)); return w.length >= 2 && w.join('').length >= 5; }
+  interrupt() { this.log('interrupted'); this.stopAll(true); this.awake = Date.now() + 9000; this.set('listening'); }
+  onHeard(text, loud) {
+    if (loud !== undefined && text) { this.quietCount = loud < 0.008 ? this.quietCount + 1 : 0; if (this.quietCount === 6) this.ui({ t: 'mic-low' }); }
     if (!text || !/[\p{L}\p{N}]/u.test(text)) return;
-    const name = this.cfg.get('wake'), called = findWake(text, name);
+    if (this.teaching) return this.learnName(text);
+    const name = this.cfg.get('wake'), taught = this.cfg.get('taught'), byEar = Date.now() - this.named < 7000; let called = findWake(text, name, taught); if (!called && byEar) { if (couldBeName(text)) called = { said: dropName(text) }; else if (!this.busy && !this.speaking && !this.pieces.length) { this.awake = 0; this.rest(); return this.ui({ t: 'overheard', text }); } } this.named = 0;
     if (this.asking) { const a = yesNo(called ? called.said || text : text); if (a !== null) this.answer(a); return; }
-    if (this.speaking) { if (this.echo(text)) return; if (isStop(called ? called.said : text)) return this.stopAll(); if (!called) return; this.hush(); }
-    if (this.busy) { const s = called ? called.said : text; if (isStop(s)) return this.stopAll(); if (!called) return; this.stopAll(true); }
+    if (this.speaking) { if (!called && (!this.cfg.get('interrupt') || !this.meantForHim(text))) return this.ui({ t: 'duck', on: false }); if (isStop(called ? called.said : text)) return this.stopAll(); const run = this.run; this.interrupt(); if (!called) { this.pieces = this.sameBreath(run, text) ? [run.text, text] : [text]; return this.wait(); } }
+    if (this.busy) {
+      const so = called ? called.said : text; if (isStop(so)) return this.stopAll();
+      // You went on talking right after a pause: it belongs to the same request.
+      if (!called && this.sameBreath(this.run, text) && !this.echo(text)) { const first = this.run.text; this.stopAll(true); this.pieces = [first, text]; this.awake = Date.now() + 9000; return this.wait(); }
+      if (!called) return; this.stopAll(true);
+    }
     if (called) { this.ui({ t: 'heard', text }); if (!called.said) return this.listen(); this.awake = Date.now() + 9000; this.pieces = [called.said]; return this.wait(); }
-    if (Date.now() > this.awake && !this.pieces.length) return;            // not talking to him
-    if (/^(uh+|um+|hmm+|mm+|ah+|oh)[.,!?\s]*$/i.test(text)) return;
+    if (Date.now() > this.awake && !this.pieces.length) return this.ui({ t: 'overheard', text });     // not talking to him
+    if (/^(uh+|um+|hmm+|mm+|ah+|oh)[.,!?\s]*$/i.test(text) || this.echo(text)) return;
     this.pieces.push(text); this.wait();
   }
+  /** You paused, he answered too early, and you finished the sentence. */
+  sameBreath(run, text) { return !!run && !this.did.length && !this.toolRuns && Date.now() - run.id < 6000 && !/^(no|wait|actually|stop|sorry|forget|instead|never)\b/.test(flat(text)); }
+  /** Learns how his name sounds when you say it. */
+  teach() { this.stopAll(true); this.teaching = { list: [] }; this.ui({ t: 'teach', left: 3 }); clearTimeout(this.teachEnd); this.teachEnd = setTimeout(() => this.endTeach(), 25000); }
+  learnName(text) { const w = flat(text).replace(/^(hey|hay|ok|okay) /, ''); if (w && w.split(' ').length <= 3) this.teaching.list.push(w); const left = 3 - this.teaching.list.length; this.ui({ t: 'teach', left, text }); if (left <= 0) this.endTeach(); }
+  endTeach() { clearTimeout(this.teachEnd); const l = this.teaching?.list || []; this.teaching = null; const common = new Set(['yes', 'no', 'ok', 'okay', 'the', 'stop', 'service', 'thank you', 'thanks', 'hello']); const fresh = [...new Set(l)].filter((w) => w.length > 3 && !common.has(w)); if (fresh.length) this.cfg.set({ taught: [...new Set([...this.cfg.get('taught'), ...fresh])].slice(-20) }); this.ui({ t: 'teach', left: 0, done: true, ok: l.length > 0 }); this.say(l.length ? 'Thank you. I will know when you call me.' : 'I did not hear anything. Check the microphone, then try again.'); }
   /** Gives you time: a full sentence goes quickly, a half one waits for the rest. */
   wait() {
     clearTimeout(this.settle); if (this.talking) return; const so = this.pieces.join(' '), k = this.cfg.get('patience') || 1;
     this.ui({ t: 'heard', text: so }); if (this.state !== 'listening') this.set('listening');
-    this.settle = setTimeout(() => { const s = this.pieces.join(' ').trim(); this.pieces = []; if (s) this.take(s); }, (dangling(so) ? 3600 : unfinished(so) ? 1800 : 550) * k);
+    this.settle = setTimeout(() => { const s = this.pieces.join(' ').trim(); this.pieces = []; if (s) this.take(fixWords(s, this.vocab())); }, (dangling(so) ? 2800 : unfinished(so) ? 1000 : 180) * k);
   }
+  vocab() { return String(this.cfg.get('words') || '').split(/[\n,]+/).map((x) => x.trim()).filter((x) => x.length > 2); }
   /** His own voice coming back through the speakers. */
-  echo(text) { const a = flat(text).split(' ').filter((w) => w.length > 2), b = new Set(flat(this.lastSaid || '').split(' ')); return a.length > 0 && a.filter((w) => b.has(w)).length / a.length > 0.6 && !isStop(text); }
+  echo(text) { if (isStop(text) || Date.now() - (this.saidAt || 0) > 4000) return false; const a = flat(text).split(' ').filter((w) => w.length > 2), said = flat(this.lastSaid || ''), b = new Set(said.split(' ')); if (!a.length) return said.includes(flat(text)); return a.filter((w) => b.has(w) || (w.length > 4 && [...b].some((x) => Math.abs(x.length - w.length) < 2 && x.slice(0, 3) === w.slice(0, 3)))).length / a.length >= 0.6; }
 
   // ---- doing ----------------------------------------------------------------
   async take(text) {
     if (isStop(text)) return this.stopAll(); if (this.busy) this.stopAll(true);
-    const run = this.run = { id: Date.now() }; this.busy = true; this.awake = 0; this.did = []; this.ui({ t: 'you', text }); this.set('thinking'); let reply = '';
+    const run = this.run = { id: Date.now(), text }; this.toolRuns = 0; this.busy = true; this.awake = 0; this.did = []; this.ui({ t: 'you', text }); this.set('thinking'); let reply = '';
     try {
       let q = null; try { q = await quick(text, this.quickCtx); } catch (e) { q = String(e.message || e); }
       if (run !== this.run) return;
@@ -45,14 +79,14 @@ class Core extends EventEmitter {
         const brain = await this.brains.current(); if (run !== this.run) return;
         if (!brain) { reply = 'I can do simple things on my own, but for that I need a brain. Open settings and connect Claude.'; this.say(reply); this.ui({ t: 'open', page: 'settings' }); }
         else {
-          this.brains.freshen(brain); const u = ++this.utter; this.begin(u); const cut = new Sentences((s) => run === this.run && this.speak(u, s));
-          reply = await brain.ask(text, { onDelta: (d) => { if (run !== this.run) return; this.ui({ t: 'reply', id: u, delta: d }); cut.push(d); }, onTool: (l) => run === this.run && this.step(l, 'done') });
-          if (run !== this.run) return; cut.end(); this.finish(u); this.brains.used(brain);
+          const u = ++this.utter; this.begin(u); clearTimeout(this.filler); this.filler = setTimeout(() => { if (run === this.run && this.cur?.u === u && !this.cur.any && !this.asking) this.speak(u, FILL[u % FILL.length]); }, 1500); const cut = new Sentences((s) => run === this.run && this.speak(u, s));
+          const d = new Date(); reply = await brain.ask(`[${d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })} ${d.toTimeString().slice(0, 5)}] ${text}`, { onDelta: (d) => { if (run !== this.run) return; clearTimeout(this.filler); this.ui({ t: 'reply', id: u, delta: d }); cut.push(d); }, onTool: (l) => run === this.run && this.step(l, 'done') });
+          if (run !== this.run) return; clearTimeout(this.filler); cut.end(); this.finish(u); this.brains.used(brain);
         }
       }
-    } catch (e) { if (run !== this.run) return; reply = String(e.message || e); this.log(`brain: ${reply}`); this.say(reply); }
+    } catch (e) { if (run !== this.run) return; clearTimeout(this.filler); reply = String(e.message || e); this.log(`brain: ${reply}`); this.say(reply); }
     if (run !== this.run) return; this.busy = false; this.notes.log(text, reply, this.did); this.recent.push(`Owner: ${text.slice(0, 240)}\nYou: ${(reply || this.did.join('; ')).slice(0, 320)}`); this.recent = this.recent.slice(-3);
-    this.ui({ t: 'idle-steps' }); if (!this.speaking) { if (this.cfg.get('followUp')) this.awake = Date.now() + 7000; this.rest(); }
+    this.ui({ t: 'idle-steps' }); if (!this.speaking) { if (this.cfg.get('followUp')) this.awake = Date.now() + 9000; this.rest(); }
   }
   step(label, state, id) { label = label.charAt(0).toUpperCase() + label.slice(1); if (state !== 'fail') { if (state === 'done' && !this.did.includes(label)) this.did.push(label); } this.ui({ t: 'step', id: id || label, label, state }); }
 
@@ -64,7 +98,7 @@ class Core extends EventEmitter {
     if (this.halted && scope !== 'quick') throw new Error('The owner pressed stop. Do nothing more.');
     const label = tool.say(args), risk = await tool.risk(args);
     if (risk === 2 || (risk === 1 && this.cfg.get('control') !== 'free')) { if (!await this.permission(label, '', gone)) throw new Error('The owner said no to this. Do not try another way.'); }
-    const id = ++this.toolN || (this.toolN = 1); this.step(label, 'run', id); if (!this.speaking) this.set('working'); this.emit('hands', true);
+    this.toolRuns = (this.toolRuns || 0) + 1; const id = ++this.toolN || (this.toolN = 1); this.step(label, 'run', id); if (!this.speaking) this.set('working'); this.emit('hands', true);
     try { const r = await tool.run(args); this.step(label, 'done', id); return r; }
     catch (e) { this.step(label, 'fail', id); this.log(`tool ${name}: ${e.message}`); throw e; }
     finally { this.emit('hands', false); if (this.busy && !this.speaking) this.set('thinking'); }
@@ -79,15 +113,15 @@ class Core extends EventEmitter {
   answer(yes) { const q = this.asking; if (!q) return; clearTimeout(q.timer); this.asking = null; this.hush(); this.set(this.busy ? 'thinking' : 'idle'); this.ui({ t: 'answered', yes }); q.ok(yes); }
 
   stopAll(quietly) {
-    this.run = null; this.busy = false; this.halted = true; clearTimeout(this.halt); this.halt = setTimeout(() => { this.halted = false; }, quietly ? 50 : 1500); this.pieces = []; clearTimeout(this.settle); this.awake = 0; if (this.asking) this.answer(false); this.hush(); this.brains.stop(); if (!quietly) { this.set('stopped'); setTimeout(() => this.state === 'stopped' && this.rest(), 1100); }
+    this.run = null; this.busy = false; clearTimeout(this.filler); this.halted = true; clearTimeout(this.halt); this.halt = setTimeout(() => { this.halted = false; }, quietly ? 50 : 1500); this.pieces = []; clearTimeout(this.settle); this.awake = 0; if (this.asking) this.answer(false); this.hush(); this.brains.stop(); if (!quietly) { this.set('stopped'); setTimeout(() => this.state === 'stopped' && this.rest(), 1100); }
   }
 
   // ---- speaking -------------------------------------------------------------
   begin(u) { this.cur = { u, seq: 0, any: false }; this.lastSaid = ''; }
-  speak(u, text) { const c = this.cur; if (!c || c.u !== u) return; const s = speakable(text); if (!s) return; c.any = true; this.lastSaid += ' ' + s; this.speaking = true; this.set(this.asking ? 'asking' : 'speaking', this.asking ? { what: this.asking.what, by: this.asking.by } : {}); this.voice({ t: 'say', id: u, seq: c.seq++, text: s, last: false }); }
+  speak(u, text) { const c = this.cur; if (!c || c.u !== u) return; const s = speakable(text); if (!s) return; c.any = true; this.lastSaid += ' ' + s; this.saidAt = Infinity; this.speaking = true; this.set(this.asking ? 'asking' : 'speaking', this.asking ? { what: this.asking.what, by: this.asking.by } : {}); this.voice({ t: 'say', id: u, seq: c.seq++, text: s, last: false }); }
   finish(u) { const c = this.cur; if (!c || c.u !== u) return; this.voice({ t: 'say', id: u, seq: c.seq++, text: '', last: true }); if (!c.any) this.onSpoken(u); }
   say(text, keep) { const u = ++this.utter; this.begin(u); if (!keep) this.ui({ t: 'reply', id: u, delta: text, whole: true }); const cut = new Sentences((s) => this.speak(u, s)); cut.push(text); cut.end(); this.finish(u); }
-  hush() { this.speaking = false; this.cur = null; this.voice({ t: 'hush' }); this.ui({ t: 'hush' }); }
-  onSpoken(u) { if (this.cur && this.cur.u !== u) return; this.speaking = false; if (this.asking) return; if (!this.busy && this.cfg.get('followUp') && this.did !== null) this.awake = Date.now() + 7000; this.rest(); }
+  hush() { if (this.speaking) this.saidAt = Date.now(); this.speaking = false; this.cur = null; this.voice({ t: 'hush' }); this.ui({ t: 'hush' }); }
+  onSpoken(u) { if (this.cur && this.cur.u !== u) return; this.speaking = false; this.saidAt = Date.now(); if (this.asking) return; if (!this.busy && this.cfg.get('followUp') && this.did !== null) this.awake = Date.now() + (/\?\s*$/.test(this.lastSaid || '') ? 15000 : 9000); this.rest(); }
 }
-module.exports = { Core };
+module.exports = { Core, FILL };
