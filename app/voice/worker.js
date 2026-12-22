@@ -32,12 +32,15 @@ function loadSpot() {
   spot = new s.KeywordSpotter({ featConfig: { sampleRate: RATE, featureDim: 80 }, modelConfig: { transducer: { encoder: k('encoder.onnx'), decoder: k('decoder.onnx'), joiner: k('joiner.onnx') }, tokens: k('tokens.txt'), numThreads: 1, provider: 'cpu', debug: 0 }, maxActivePaths: 4, numTrailingBlanks: 1, keywordsScore: 1.5, keywordsThreshold: 0.12, keywordsFile: k('keywords.txt') });
   spotS = spot.createStream();
 }
+/** Each voice needs the dictionary of its own accent, or it sounds wrong. 20 to 27 are the British ones. */
+const accent = () => { const v = cfg.voice ?? 16; return v >= 20 && v <= 27 ? 'gb' : 'us'; }; let spoken = '', mouthDir = '';
 async function loadMouth(dir) {
-  const d = inner(dir);
+  const d = inner(dir), a = spoken = accent(); mouthDir = dir;
   mouth = await s.OfflineTts.createAsync({
-    model: { kokoro: { model: pick(d, /^model.*onnx$/), voices: path.join(d, 'voices.bin'), tokens: path.join(d, 'tokens.txt'), dataDir: path.join(d, 'espeak-ng-data'), lexicon: path.join(d, 'lexicon-gb-en.txt') }, numThreads: threads, provider: 'cpu', debug: false },
+    model: { kokoro: { model: pick(d, /^model.*onnx$/), voices: path.join(d, 'voices.bin'), tokens: path.join(d, 'tokens.txt'), dataDir: path.join(d, 'espeak-ng-data'), lexicon: path.join(d, `lexicon-${a}-en.txt`) }, numThreads: threads, provider: 'cpu', debug: false },
     maxNumSentences: 1,
   });
+  if (accent() !== a) return loadMouth(dir);   // the voice was changed while this one was loading
 }
 let earLine = Promise.resolve(), cost = 250;
 const hear = (samples) => (earLine = earLine.then(async () => {
@@ -83,10 +86,10 @@ function onAudio(chunk) {
 // Spoken sentences are made one at a time, in order, and thrown away if he is told to stop.
 // Short phrases he uses often are kept ready, so they play at once.
 let epoch = 0, chain = Promise.resolve(), waiting = 0; const ready = new Map();
-const tag = (t) => `${cfg.voice ?? 26}|${cfg.speed || 1}|${t}`;
+const tag = (t) => `${cfg.voice ?? 16}|${cfg.speed || 1}|${t}`;
 async function make(text) {
   const k = tag(text), had = ready.get(k); if (had) return had;
-  const a = await mouth.generateAsync({ text, sid: cfg.voice ?? 26, speed: cfg.speed || 1, enableExternalBuffer: false }), r = { samples: trim(new Float32Array(a.samples), a.sampleRate), rate: a.sampleRate };
+  const a = await mouth.generateAsync({ text, sid: cfg.voice ?? 16, speed: cfg.speed || 1, enableExternalBuffer: false }), r = { samples: trim(new Float32Array(a.samples), a.sampleRate), rate: a.sampleRate };
   if (text.length <= 48) { ready.set(k, r); if (ready.size > 160) ready.delete(ready.keys().next().value); } return r;
 }
 /** Removes the silence the voice adds at both ends, which otherwise sounds like hesitation. */
@@ -104,7 +107,7 @@ port0.on('message', async (e) => {
   const m = e.data;
   try {
     if (m.t === 'ui') { ui = e.ports[0]; ui.on('message', (x) => { if (x.data.t === 'mic') onAudio(x.data.samples); }); ui.start(); }
-    else if (m.t === 'config') { const w = cfg.wake; cfg = { ...cfg, ...m.cfg }; if (ear && w !== cfg.wake) loadSpot(); }
+    else if (m.t === 'config') { const w = cfg.wake; cfg = { ...cfg, ...m.cfg }; if (ear && w !== cfg.wake) loadSpot(); if (mouth && accent() !== spoken) chain = chain.then(() => loadMouth(mouthDir)).catch((err) => tell({ t: 'fault', what: 'voice', msg: String(err.message || err) })); }
     else if (m.t === 'ears') { loadVad(); await loadEar(m.dir); try { loadSpot(); } catch (err) { tell({ t: 'fault', what: 'name', msg: String(err.message || err) }); } tell({ t: 'ready', what: 'ears' }); }
     else if (m.t === 'voice') { await loadMouth(m.dir); tell({ t: 'ready', what: 'voice' }); }
     else if (m.t === 'say') say(m.id, m.seq, m.text, m.last);

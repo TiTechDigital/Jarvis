@@ -5,7 +5,7 @@ const DEFAULTS = {
   wake: 'Jarvis',            // the name he answers to
   userName: '',              // what he calls you
   brain: 'auto',             // auto | chatgpt | claude | muse
-  voice: 26,                 // George, British
+  voice: 16,                 // Michael, American
   speed: 1.0,
   patience: 1.0,             // how long he waits when you pause (0.6 quick, 1.0 normal, 1.8 patient)
   followUp: true,            // keep listening a moment after he answers
@@ -13,6 +13,7 @@ const DEFAULTS = {
   mic: '',
   city: '',
   autostart: false,
+  intro: true,               // the short intro when he opens
   setupDone: false,
   notesDir: '',              // where his notes go, empty = Documents/Jarvis notes
   history: true,
@@ -34,6 +35,7 @@ class Config {
     try { saved = JSON.parse(fs.readFileSync(this.file, 'utf8')); }
     catch (e) { if (e.code !== 'ENOENT') { try { fs.renameSync(this.file, this.file + '.broken'); } catch {} } }
     if (saved.setupDone && saved.planOnly === undefined) saved.planOnly = true;   // 1.0.0 always worked this way
+    if (saved.intro === undefined && saved.voice === 26) saved.voice = DEFAULTS.voice;           // George was the standard voice before the new look
     this.data = { ...DEFAULTS, ...saved };
   }
   get(k) { return this.data[k]; }

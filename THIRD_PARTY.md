@@ -14,7 +14,8 @@ The installers also contain the parts below. One of them, espeak-ng, is under GP
 | [Keyword spotter, zipformer 3.3M](https://github.com/k2-fsa/sherpa-onnx/releases/tag/kws-models) by k2-fsa | Notices his name | Apache 2.0 |
 | [7-Zip](https://www.7-zip.org) (Windows only) | Unpacks downloads | LGPL 2.1 |
 | [Muse Code SDK](https://github.com/meta-models/muse-code-sdk) | Talks to Muse | MIT |
-| [Oxanium](https://github.com/sevmeyer/oxanium), [B612](https://github.com/polarsys/b612) | Fonts | SIL OFL 1.1 |
+| [Mona Sans](https://github.com/github/mona-sans) | Font | SIL OFL 1.1 |
+| Recorded lines in `app/ui/voices`, made with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) | What he says during set up | Apache 2.0 |
 
 Downloaded on first start, straight from the project that publishes them, and checked against a fixed fingerprint:
 
