@@ -1,0 +1,86 @@
+<p align="center"><img src="app/assets/icon.png" width="96" alt=""></p>
+<h1 align="center">Jarvis</h1>
+<p align="center">Say his name and he runs your computer.<br>A voice assistant for Windows and Arch Linux that thinks with the Claude or ChatGPT plan you already pay for.</p>
+
+<p align="center"><img src="docs/demo.webp" width="880" alt="Demo: Jarvis tells the time, files a PDF and asks before emptying a folder"></p>
+
+> "Jarvis, find the PDF I downloaded yesterday and open it."
+>
+> "Jarvis, look at my screen. What does this error mean?"
+>
+> "Jarvis, build me a website for my shop."
+
+## Why another assistant
+
+- **No API bill.** He works through the official Claude Code and Codex programs, signed in with your own Claude or ChatGPT plan. Your plan's usual limits apply.
+- **He does things.** He opens apps, clicks, types, moves windows, sorts files and reads what is on screen.
+- **He listens on your computer.** Hearing and speaking run locally. No recording leaves your machine.
+- **He asks first.** Sending, deleting, installing and buying wait for your yes. A red Stop button ends everything at once.
+- **He remembers in plain notes.** History and memory are Markdown files. If you use Obsidian, they go into your vault.
+- **He saves your allowance.** Opening apps, volume, music, timers and the time never touch an AI.
+
+## Install
+
+Get the latest files from **[Releases](https://github.com/TiTechDigital/Jarvis/releases/latest)**.
+
+**Arch Linux**
+
+```sh
+sudo pacman -U jarvis-*-x86_64.pkg.tar.zst
+```
+
+To let him see your screen on Wayland, add one of these: `grim` (Hyprland, Sway), `spectacle` (KDE) or `gnome-screenshot` (GNOME). Restart once so he may use the virtual mouse and keyboard.
+
+**Windows 10 and 11**
+
+Open the installer. It is not signed, so Windows shows a warning: choose "More info", then "Run anyway".
+
+**First start:** he downloads his voice and hearing once (about 840 MB), then you press Connect next to Claude or ChatGPT and sign in on their own page. One is enough. You need a paid Claude plan (Pro or higher) or a ChatGPT plan.
+
+## What to say
+
+| You want | Say |
+| --- | --- |
+| Open something | "Open Spotify", "Search for lo-fi on YouTube" |
+| Sound and music | "Volume 30", "Next song", "Pause" |
+| Files | "Put my holiday photos in a new folder" |
+| Inside a program | "Reply to this email that I will be there on Friday" |
+| Seeing | "What is wrong on my screen?", "Look through the camera" |
+| Coding | "Build me a landing page", then "make it darker" |
+| Memory | "Remember that the launch is in March" |
+| Stop | "Jarvis, stop", the red button, or <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>Backspace</kbd> |
+
+<kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>Space</kbd> makes him listen without his name. On Wayland, bind a key to `jarvis --listen`.
+
+## How far along it is
+
+This is young software. Honest status:
+
+| | Works | Needs testers |
+| --- | --- | --- |
+| Arch, X11 | Voice, apps, mouse, keyboard, windows, files, screen | |
+| Arch, Wayland | Windows and screen pictures on Sway | Mouse and keyboard, Hyprland, KDE, GNOME |
+| Windows | Installer, voice and PC control, checked under Wine | The whole app on a real PC |
+| Claude, ChatGPT | Full chain, checked with stand-in servers | Daily use with real accounts |
+| Muse | | Everything |
+
+If you try one of the open boxes, [tell us how it went](https://github.com/TiTechDigital/Jarvis/issues/new/choose). That is the best way to help.
+
+## Privacy
+
+What you say is turned into text on your computer. Only sentences meant for him go to the AI you connected, along with window text or screen pictures when he needs them. He refuses to type passwords and card numbers. History is stored as plain text, so do not tell him secrets. More in [SECURITY.md](SECURITY.md).
+
+## Build it yourself
+
+```sh
+git clone https://github.com/TiTechDigital/Jarvis && cd Jarvis
+packaging/build.sh        # both installers, or add: win / arch
+```
+
+Running from source, tests and a map of the code are in [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Licence
+
+The code is [MIT](LICENSE). The ready-made installers include espeak-ng and are distributed under GPL 3.0; see [THIRD_PARTY.md](THIRD_PARTY.md).
+
+Jarvis is an independent project. It is not made or endorsed by Anthropic, OpenAI, Meta, Marvel or Disney.

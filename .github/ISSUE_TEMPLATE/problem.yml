@@ -1,0 +1,19 @@
+name: Something is not working
+description: Tell us what happened
+labels: [bug]
+body:
+  - type: input
+    id: system
+    attributes: { label: Your system, placeholder: "Arch, Hyprland, Wayland / Windows 11" }
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes: { label: Jarvis version, placeholder: "1.1.0" }
+    validations: { required: true }
+  - type: textarea
+    id: what
+    attributes: { label: What did you say or do, and what happened instead? }
+    validations: { required: true }
+  - type: textarea
+    id: log
+    attributes: { label: The last lines of jarvis.log, description: "Settings, Show the log file. Remove anything private first.", render: text }

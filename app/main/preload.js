@@ -1,0 +1,5 @@
+'use strict';
+const { contextBridge, ipcRenderer } = require('electron');
+const names = ['hello', 'text', 'listen', 'stop', 'answer', 'spoken', 'get-parts', 'connect', 'connect-cancel', 'connect-code', 'brains', 'save', 'try-voice', 'notes-open', 'notes-pick', 'folder', 'log-open', 'window', 'camera'];
+contextBridge.exposeInMainWorld('him', { ask: (n, ...a) => names.includes(n) ? ipcRenderer.invoke(n, ...a) : Promise.reject(new Error('no')), on: (f) => ipcRenderer.on('ui', (_, m) => f(m)) });
+ipcRenderer.on('voice', (e) => window.postMessage('voice-port', '*', e.ports));

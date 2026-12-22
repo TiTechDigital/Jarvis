@@ -1,0 +1,27 @@
+# Third-party parts
+
+The code in this repository is under the [MIT licence](LICENSE).
+
+The installers also contain the parts below. One of them, espeak-ng, is under GPL 3.0, so **the ready-made installers as a whole are distributed under GPL 3.0 or later**. This repository is their complete corresponding source, together with the sources linked here.
+
+| Part | What it does | Licence |
+| --- | --- | --- |
+| [Electron and Chromium](https://github.com/electron/electron) | App shell | MIT and others, listed in `LICENSES.chromium.html` |
+| [sherpa-onnx 1.13.8](https://github.com/k2-fsa/sherpa-onnx/tree/v1.13.8) | Speech engine | Apache 2.0 |
+| [espeak-ng](https://github.com/espeak-ng/espeak-ng), inside sherpa-onnx | Pronunciation | GPL 3.0 or later |
+| [ONNX Runtime](https://github.com/microsoft/onnxruntime) | Runs the speech models | MIT |
+| [Silero VAD](https://github.com/snakers4/silero-vad) | Notices when someone speaks | MIT |
+| [7-Zip](https://www.7-zip.org) (Windows only) | Unpacks downloads | LGPL 2.1 |
+| [Muse Code SDK](https://github.com/meta-models/muse-code-sdk) | Talks to Muse | MIT |
+| [Oxanium](https://github.com/sevmeyer/oxanium), [B612](https://github.com/polarsys/b612) | Fonts | SIL OFL 1.1 |
+
+Downloaded on first start, straight from the project that publishes them, and checked against a fixed fingerprint:
+
+| Part | Licence |
+| --- | --- |
+| [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) voices | Apache 2.0 |
+| [Parakeet TDT 0.6b v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) speech recognition by NVIDIA | CC BY 4.0 |
+
+Claude Code (Anthropic), Codex (OpenAI) and Muse Code (Meta) are not part of Jarvis. They are downloaded unmodified from their makers only when you press Connect, and their own terms apply. Weather data comes from [Open-Meteo](https://open-meteo.com) (CC BY 4.0).
+
+Jarvis is an independent project. It is not made, endorsed or sponsored by Anthropic, OpenAI, Meta, NVIDIA, Marvel or Disney. All names belong to their owners.

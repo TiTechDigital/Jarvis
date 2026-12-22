@@ -1,0 +1,14 @@
+ready() {
+  modprobe uinput 2>/dev/null || true
+  udevadm control --reload 2>/dev/null || true
+  udevadm trigger --name-match=uinput 2>/dev/null || true
+  gtk-update-icon-cache -q -t -f usr/share/icons/hicolor 2>/dev/null || true
+}
+post_install() {
+  ready
+  echo "  Start him from the menu, or type: jarvis"
+  echo "  To see your screen he needs one of: grim (Hyprland, Sway), spectacle (KDE), gnome-screenshot (GNOME)."
+  echo "  On Wayland, bind a key to: jarvis --listen"
+  echo "  The package lets programs you run use a virtual mouse and keyboard. He needs that on Wayland."
+}
+post_upgrade() { ready; }

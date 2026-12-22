@@ -1,0 +1,2 @@
+import { Wall } from './wall.js'; const w = new Wall(document.querySelector('#w'), 13, 12); w.set('working', 'yellow'); w.run(); const s = document.querySelector('#s');
+him.on((m) => { if (m.t === 'step' && m.state === 'run') s.textContent = m.label; if (m.t === 'state' && ['thinking', 'working'].includes(m.state)) w.set(m.state, m.state === 'working' ? 'yellow' : 'white'); }); document.querySelector('#x').onclick = () => him.ask('stop');

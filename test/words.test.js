@@ -1,0 +1,7 @@
+const t=require('node:test'),a=require('node:assert');const w=require('../app/main/words.js');
+t('wake',()=>{a.equal(w.findWake('Hey Jarvis, open Spotify.','Jarvis').said,'open Spotify.');a.equal(w.findWake('Jarvis.','Jarvis').said,'');a.equal(w.findWake('Open the browser, Jarvis.','Jarvis').said,'Open the browser');a.equal(w.findWake('I watched a film where Jarvis was funny yesterday','Jarvis'),null);a.equal(w.findWake('Jervis what time is it','Jarvis').said,'what time is it');a.equal(w.findWake('The service is down','Jarvis'),null);a.equal(w.findWake('Good morning, Jarvis.','Jarvis').said,'good morning');a.equal(w.findWake('Friday, lights on','Friday').said,'lights on');});
+t('yes no',()=>{a.equal(w.yesNo('Yes, go ahead.'),true);a.equal(w.yesNo('No, don\'t do it'),false);a.equal(w.yesNo('What is it?'),null);a.equal(w.yesNo('Okay no wait'),false)});
+t('stop',()=>{a.ok(w.isStop('Stop.'));a.ok(w.isStop('Shut up now'));a.ok(!w.isStop('stop the music'))});
+t('unfinished',()=>{a.ok(w.unfinished('Open Spotify and'));a.ok(!w.unfinished('Open Spotify.'));a.ok(w.unfinished('I want you to,'))});
+t('speakable',()=>{a.equal(w.speakable('**Done.** See [the page](https://x.com/a) 😀 at 82%'),'Done. See the page at 82 percent');a.equal(w.speakable('It is -3 °C'),'It is minus 3 degrees')});
+t('sentences',()=>{const o=[];const s=new w.Sentences(x=>o.push(x));for(const c of 'Right away. Dr. Smith wrote back at 3.5 stars. Shall I open it? Fine')s.push(c);s.end();a.deepEqual(o,['Right away.','Dr. Smith wrote back at 3.5 stars.','Shall I open it?','Fine'])});

@@ -1,0 +1,18 @@
+[Desktop Entry]
+Type=Application
+Name=Jarvis
+Comment=Voice assistant for this computer
+Exec=jarvis
+Icon=jarvis
+Terminal=false
+Categories=Utility;
+StartupWMClass=jarvis
+Actions=listen;stop;
+
+[Desktop Action listen]
+Name=Listen now
+Exec=jarvis --listen
+
+[Desktop Action stop]
+Name=Stop everything
+Exec=jarvis --stop

@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob:; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' blob:; worker-src blob:; media-src blob:">
+<title>Jarvis</title>
+<link rel="stylesheet" href="look.css">
+</head>
+<body data-state="idle">
+<canvas id="wall" aria-hidden="true"></canvas>
+<header>
+  <p id="now" role="status">Starting up</p>
+  <nav>
+    <div id="brains" role="group" aria-label="Which AI does the thinking"></div>
+    <button class="plain" id="open-settings">Settings</button>
+    <span class="win"><button data-win="min" aria-label="Minimise"><svg viewBox="0 0 12 12"><path d="M2 6h8"/></svg></button><button data-win="max" aria-label="Maximise"><svg viewBox="0 0 12 12"><path d="M2.5 2.5h7v7h-7z"/></svg></button><button data-win="close" aria-label="Hide"><svg viewBox="0 0 12 12"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></button></span>
+  </nav>
+</header>
+<main>
+  <section id="talk" aria-live="polite">
+    <p id="you"></p>
+    <p id="reply"></p>
+  </section>
+  <aside id="side" aria-label="What he is doing">
+    <div id="ask" hidden><p id="ask-by"></p><p id="ask-what"></p><div class="row"><button class="yes" id="yes">Yes, do it</button><button class="no" id="no">No</button></div><p class="hint">Or just say yes or no.</p></div>
+    <div id="card" hidden><div class="head"><h2 id="card-title"></h2><button class="plain" id="card-close">Close</button></div><pre id="card-text"></pre></div>
+    <img id="seen" alt="What he just saw through the camera" hidden>
+    <ul id="jobs"></ul>
+    <ol id="steps"></ol>
+    <ul id="timers"></ul>
+  </aside>
+</main>
+<footer>
+  <button id="mic" aria-label="Talk"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0013 0M12 18v3"/></svg></button>
+  <form id="form"><input id="text" autocomplete="off" spellcheck="false" aria-label="Type to him" placeholder="Say &quot;Jarvis&quot;, or type here"></form>
+  <dl id="gauges"><div><dt>Processor</dt><dd id="g-cpu"><i></i></dd></div><div><dt>Memory</dt><dd id="g-mem"><i></i></dd></div><div id="g-bat-box" hidden><dt>Battery</dt><dd id="g-bat"><i></i></dd></div></dl>
+  <button id="stop" title="Stops everything at once. Shortcut: Ctrl Alt Backspace"><span>Stop</span></button>
+</footer>
+
+<dialog id="setup">
+  <div class="steps-bar" id="bar"><i></i><i></i><i></i><i></i></div>
+  <section data-page="1"><h1>Good evening. Let us get acquainted.</h1><label>What should I call you?<input id="s-name" autocomplete="off" maxlength="40"></label><label>Your city, for the weather<input id="s-city" autocomplete="off" maxlength="60"></label><div class="row end"><button class="yes" data-go="2">Continue</button></div></section>
+  <section data-page="2" hidden><h1>My voice and my hearing</h1><p id="s-size"></p><ul class="parts"><li data-part="voice"><span>Voice, George</span><b></b><i></i></li><li data-part="ears"><span>Hearing</span><b></b><i></i></li></ul><p class="msg" id="s-msg"></p><div class="row end"><button class="plain" data-go="3">Skip for now</button><button class="yes" id="s-get">Download</button></div></section>
+  <section data-page="3" hidden><h1>Connect my brain</h1><p>Sign in with a plan you already have. One is enough, the others are optional. Each opens its own page in your browser, and I never see your password.</p><div class="links" data-links></div><label class="check"><input type="checkbox" class="o-plan"><span><b>Use my plans only</b>Ignore pay-per-use API keys found on this computer, so nothing extra is billed.</span></label><div class="row end"><button class="yes" data-go="4">Continue</button></div></section>
+  <section data-page="4" hidden><h1>Ready when you are.</h1><p>Say <strong class="wake">Jarvis</strong>, then what you want. A few to start with:</p><ul class="tries"><li>Open Spotify</li><li>What is the weather?</li><li>Find the PDF I downloaded yesterday and open it</li><li>Build me a website for my shop</li></ul><p id="s-notes"></p><p>I ask before I send, delete, install or run anything risky. Red stop button, or <b>Ctrl Alt Backspace</b>, halts me at once. <b>Ctrl Alt Space</b> makes me listen.</p><div class="row end"><button class="yes" id="s-done">Begin</button></div></section>
+</dialog>
+
+<dialog id="settings">
+  <div class="head"><h1>Settings</h1><button class="plain" id="close-settings">Done</button></div>
+  <div class="cols">
+  <section><h2>Brains</h2><div class="links" data-links></div><label class="check"><input type="checkbox" class="o-plan"><span><b>Use my plans only</b>Ignore pay-per-use API keys found on this computer, so nothing extra is billed.</span></label>
+    <h2>Microphone</h2><label>Listen with<select id="o-mic"></select></label><p class="msg" id="o-mic-msg"></p>
+    <label>When you pause, he waits<select id="o-patience"><option value="0.6">A moment</option><option value="1">Normal</option><option value="1.8">Longer</option></select></label>
+    <label class="check"><input type="checkbox" id="o-follow">Keep listening for a few seconds after he answers</label>
+    <h2>Voice</h2><label>Voice<select id="o-voice"><option value="26">George, British</option><option value="25">Fable, British</option><option value="16">Michael, American</option><option value="14">Fenrir, American</option></select></label>
+    <label>Speed<input type="range" id="o-speed" min="0.8" max="1.35" step="0.05"></label><button class="plain" id="o-try">Hear him</button></section>
+  <section><h2>Control</h2>
+    <label class="check"><input type="radio" name="control" value="ask"><span><b>Ask first</b>He checks with you before sending, deleting, installing or running commands.</span></label>
+    <label class="check"><input type="radio" name="control" value="free"><span><b>Free hand</b>He only checks before buying something, shutting down or commands that could do damage.</span></label>
+    <h2>Notes</h2><p id="o-notes"></p><div class="row"><button class="plain" id="o-notes-open">Open the folder</button><button class="plain" id="o-notes-pick">Choose another</button></div><label class="check"><input type="checkbox" id="o-history">Save a history of what we say</label>
+    <h2>You</h2><label>Name<input id="o-name" maxlength="40"></label><label>City<input id="o-city" maxlength="60"></label><label>He answers to<input id="o-wake" maxlength="20"></label>
+    <label class="check"><input type="checkbox" id="o-auto">Start when the computer starts</label></section>
+  <section><h2>Your services</h2><p>He opens these in your browser or app, where you are already signed in.</p><div id="o-services"></div><form id="o-add"><input id="o-add-name" placeholder="Name" aria-label="Service name" maxlength="40"><input id="o-add-url" placeholder="Web address" aria-label="Web address" maxlength="200"><button class="plain">Add</button></form></section>
+  </div>
+  <p class="foot"><span id="o-about"></span><button class="plain" id="o-log">Show the log file</button></p>
+</dialog>
+<script type="module" src="app.js"></script>
+</body>
+</html>

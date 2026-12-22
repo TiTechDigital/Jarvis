@@ -1,0 +1,35 @@
+name: Build
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node --test test/*.test.js
+      - run: for f in $(git ls-files 'app/main/*.js' 'app/brains/*.js' 'app/hands/*.js' 'app/voice/*.js'); do node --check "$f"; done
+  installers:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: test
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends nsis makepkg pacman-package-manager libarchive-tools zstd fakeroot
+      - run: packaging/build.sh
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "Jarvis ${GITHUB_REF_NAME#v}" --notes-file packaging/release-notes.md
+          gh release upload "$GITHUB_REF_NAME" dist/*.exe dist/*.pkg.tar.zst dist/SHA256SUMS.txt --clobber

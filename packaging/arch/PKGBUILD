@@ -1,0 +1,28 @@
+# Maintainer: TiTechDigital
+# Built by packaging/build.sh, which fills src/ first.
+pkgname=jarvis
+pkgver=${JARVIS_VERSION:-1.1.0}
+pkgrel=1
+pkgdesc="Voice assistant that controls this computer, with Claude, ChatGPT or Muse as the brain"
+arch=(x86_64)
+url='https://github.com/TiTechDigital/Jarvis'
+license=(MIT GPL-3.0-or-later)
+depends=(gtk3 nss alsa-lib libxss libxtst libnotify mesa at-spi2-core python-gobject xdg-utils bzip2 xdotool wmctrl playerctl wl-clipboard)
+optdepends=('grim: seeing the screen on Hyprland and Sway'
+            'spectacle: seeing the screen on KDE'
+            'gnome-screenshot: seeing the screen on GNOME'
+            'libappindicator-gtk3: icon near the clock'
+            'obsidian: reading his notes')
+options=(!strip !debug)
+install=jarvis.install
+PKGEXT=.pkg.tar.zst
+package() {
+  install -dm755 "$pkgdir"/{opt,usr/bin,usr/share/applications,usr/share/icons/hicolor/512x512/apps,usr/share/licenses/jarvis,usr/lib/udev/rules.d,usr/lib/modules-load.d}
+  cp -r "$srcdir/jarvis" "$pkgdir/opt/jarvis"; chmod -R u=rwX,go=rX "$pkgdir/opt/jarvis"; chmod 4755 "$pkgdir/opt/jarvis/chrome-sandbox"; chmod 755 "$pkgdir/opt/jarvis/resources/app/hands/bin/jarvis-input"
+  install -m755 "$startdir/jarvis.sh" "$pkgdir/usr/bin/jarvis"
+  install -m644 "$startdir/jarvis.desktop" "$pkgdir/usr/share/applications/"
+  install -m644 "$srcdir/jarvis/resources/app/assets/icon.png" "$pkgdir/usr/share/icons/hicolor/512x512/apps/jarvis.png"
+  install -m644 "$srcdir/jarvis/resources/app/THIRD_PARTY.md" "$pkgdir/usr/share/licenses/jarvis/"
+  install -m644 "$startdir/60-jarvis-input.rules" "$pkgdir/usr/lib/udev/rules.d/"
+  echo uinput > "$pkgdir/usr/lib/modules-load.d/jarvis.conf"
+}

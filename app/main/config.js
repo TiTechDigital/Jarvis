@@ -1,0 +1,39 @@
+'use strict';
+const fs = require('fs'), path = require('path');
+
+const DEFAULTS = {
+  wake: 'Jarvis',            // the name he answers to
+  userName: '',              // what he calls you
+  brain: 'auto',             // auto | chatgpt | claude | muse
+  voice: 26,                 // George, British
+  speed: 1.0,
+  patience: 1.0,             // how long he waits when you pause (0.6 quick, 1.0 normal, 1.8 patient)
+  followUp: true,            // keep listening a moment after he answers
+  control: 'ask',            // ask = checks before risky steps, free = only before things that cannot be undone
+  mic: '',
+  city: '',
+  autostart: false,
+  setupDone: false,
+  notesDir: '',              // where his notes go, empty = Documents/Jarvis notes
+  history: true,
+  planOnly: false,           // ignore pay-per-use access keys found on this computer
+  models: {},                // optional model choice per brain
+  services: null,            // filled from hands/services.js on first start
+  notes: [],                 // things you asked him to remember
+};
+
+class Config {
+  constructor(dir) {
+    this.file = path.join(dir, 'settings.json');
+    fs.mkdirSync(dir, { recursive: true });
+    let saved = {};
+    try { saved = JSON.parse(fs.readFileSync(this.file, 'utf8')); }
+    catch (e) { if (e.code !== 'ENOENT') { try { fs.renameSync(this.file, this.file + '.broken'); } catch {} } }
+    if (saved.setupDone && saved.planOnly === undefined) saved.planOnly = true;   // 1.0.0 always worked this way
+    this.data = { ...DEFAULTS, ...saved };
+  }
+  get(k) { return this.data[k]; }
+  set(patch) { Object.assign(this.data, patch); this.save(); return this.data; }
+  save() { const t = this.file + '.tmp'; fs.writeFileSync(t, JSON.stringify(this.data, null, 2)); fs.renameSync(t, this.file); }
+}
+module.exports = { Config, DEFAULTS };
