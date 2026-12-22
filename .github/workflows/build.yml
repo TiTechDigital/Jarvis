@@ -16,7 +16,7 @@ jobs:
       - run: node --test test/*.test.js
       - run: for f in $(git ls-files 'app/main/*.js' 'app/brains/*.js' 'app/hands/*.js' 'app/voice/*.js'); do node --check "$f"; done
   installers:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name != 'pull_request'
     needs: test
     runs-on: ubuntu-24.04
     permissions:
@@ -27,9 +27,13 @@ jobs:
         with: { node-version: 22 }
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends nsis makepkg pacman-package-manager libarchive-tools zstd fakeroot
       - run: packaging/build.sh
-      - name: Publish
+      - uses: actions/upload-artifact@v4
+        with: { name: installers, path: dist/, retention-days: 14, compression-level: 0 }
+      - name: Attach to the release
+        if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "Jarvis ${GITHUB_REF_NAME#v}" --notes-file packaging/release-notes.md
+          [ -n "$(gh release view "$GITHUB_REF_NAME" --json body --jq .body)" ] || gh release edit "$GITHUB_REF_NAME" --notes-file packaging/release-notes.md
           gh release upload "$GITHUB_REF_NAME" dist/*.exe dist/*.pkg.tar.zst dist/SHA256SUMS.txt --clobber
