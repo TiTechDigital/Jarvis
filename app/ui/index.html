@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob:; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' blob:; worker-src blob:; media-src blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob: 'wasm-unsafe-eval'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' blob:; worker-src 'self' blob:; media-src blob:">
 <title>Jarvis</title>
 <link rel="stylesheet" href="look.css">
 </head>
@@ -13,6 +13,7 @@
   <strong class="wake">Jarvis</strong>
   <nav class="home-only">
     <div id="brains" role="group" aria-label="Which AI does the thinking"></div>
+    <button class="quiet" id="eye" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.8 12 5.8 21.5 12 21.5 12 18 18.2 12 18.2 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.9"/><path class="shut" d="M4 20 20 4"/></svg></button>
     <button class="quiet" id="open-settings">Settings</button>
   </nav>
   <span class="win"><button data-win="min" aria-label="Minimise"><svg viewBox="0 0 12 12"><path d="M2 6h8"/></svg></button><button data-win="max" aria-label="Maximise"><svg viewBox="0 0 12 12"><path d="M2.5 2.5h7v7h-7z"/></svg></button><button data-win="close" aria-label="Hide"><svg viewBox="0 0 12 12"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></button></span>
@@ -54,9 +55,12 @@
   <div class="rail"><div class="track" id="bar"><i></i><i></i><i></i><i></i></div><span id="s-step"></span><button class="quiet" id="s-back">Back</button><button class="quiet" id="s-later">Not now</button><button class="yes" id="s-next">Continue</button></div>
 </section>
 
+<section id="eyes" aria-label="His eyes" hidden><canvas aria-hidden="true"></canvas><div class="names" aria-hidden="true"></div>
+  <div class="told"><p class="big" role="status"></p><p class="line"></p><div class="row"></div><p class="hint" aria-live="polite"></p></div><ol class="path" aria-label="What he can learn to see"></ol></section>
+
 <dialog id="settings" aria-label="Settings">
   <div class="top"><h1>Settings</h1><button class="yes" id="close-settings">Done</button></div>
-  <div class="tabs" role="tablist" aria-orientation="vertical"><button role="tab" data-tab="voice">Voice and hearing</button><button role="tab" data-tab="brains">Brains</button><button role="tab" data-tab="learned">What he learned</button><button role="tab" data-tab="control">Control</button><button role="tab" data-tab="you">You and notes</button><button role="tab" data-tab="services">Services</button></div>
+  <div class="tabs" role="tablist" aria-orientation="vertical"><button role="tab" data-tab="voice">Voice and hearing</button><button role="tab" data-tab="brains">Brains</button><button role="tab" data-tab="learned">What he learned</button><button role="tab" data-tab="eyes">His eyes</button><button role="tab" data-tab="control">Control</button><button role="tab" data-tab="you">You and notes</button><button role="tab" data-tab="services">Services</button></div>
   <div class="panes">
   <section role="tabpanel" data-pane="voice"><h2>His voice</h2><div class="voices" data-voices role="radiogroup" aria-label="Voice"></div><div class="fetch" hidden><p></p><i></i><button class="no" hidden></button></div>
     <div class="pair"><label>Speed<input type="range" id="o-speed" min="0.8" max="1.35" step="0.05"></label><div class="row"><button class="no" id="o-try">Hear him at this speed</button></div></div>
@@ -74,6 +78,10 @@
     <h2>His training</h2><p id="o-train-about" role="status"></p><div id="o-marks" class="marks" hidden></div><div class="row teach"><button class="no" id="o-train">Train now</button></div><details class="fold" id="o-lessons-fold"><summary></summary><ul id="o-lessons" class="known"></ul></details>
     <h2>Teach him something</h2><form id="o-phrase"><label>When I say<input id="o-phrase-say" maxlength="90" placeholder="movie night"></label><label>do this<input id="o-phrase-do" maxlength="200" placeholder="open Netflix and set the volume to 40"></label><button class="yes">Teach him</button></form><p class="msg" id="o-phrase-msg" role="status"></p>
     <h2>What he knows from you</h2><ul id="o-learned" class="known"></ul><div class="row teach"><button class="quiet" id="o-forget" hidden>Forget everything</button></div></section>
+  <section role="tabpanel" data-pane="eyes" hidden><h2>His eyes</h2><p id="o-eyes-about" role="status"></p>
+    <label class="check"><input type="checkbox" id="o-eyes-open"><span><b>Eyes open</b>When this is off, the camera is off. You can also say “close your eyes”.</span></label>
+    <h2>What he may see</h2><div id="o-eyes"></div>
+    <h2>Camera</h2><label class="half">Look with<select id="o-cam"></select></label><div class="row teach"><button class="no" id="o-see">Show me what he sees</button><button class="no" id="o-eyes-again">Go through it again with him</button></div></section>
   <section role="tabpanel" data-pane="control" hidden><h2>What he may do without asking</h2>
     <label class="check pick"><input type="radio" name="control" value="ask"><span><b>Ask first</b>He checks with you before sending, deleting, installing or running commands.</span></label>
     <label class="check pick"><input type="radio" name="control" value="free"><span><b>Free hand</b>He only checks before buying something, shutting down or commands that could do damage.</span></label>

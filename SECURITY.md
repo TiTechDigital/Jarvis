@@ -10,6 +10,8 @@ What protects you today:
 - He refuses to type into password boxes, to type card numbers, and to open files known to hold keys or passwords.
 - The connected AI reaches his tools through a door on `127.0.0.1` with a random key that changes on every start. Requests from web pages are refused.
 - Downloads are checked against fixed fingerprints before they are used.
+- His eyes are off until you switch them on, ability by ability. The picture of the camera is worked on inside his window and is never saved or sent. The AI you connected only gets words, like "one person, a cup". (Separate from this: when you say "look through the camera", one picture does go to that AI, as before.) A small light on the round Jarvis shows when the camera is on, and it is off while the screen is locked.
+- A thumb up is easily misread, so it only counts as a yes for two things that can be undone: putting files in the bin, and one look through the camera. Sending, buying, installing and everything else need your voice or a click.
 - Text on screen, in files and on web pages is treated as information, not as orders. No assistant is immune to being tricked this way, so keep "Ask first" on when you work with untrusted content.
 
 What to know:

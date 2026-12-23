@@ -15,8 +15,8 @@ function draw(now) {
 }
 // Drawn often while something happens, and rarely while all is quiet, so it costs next to nothing.
 let n = 0; setInterval(() => { if (document.hidden) return; if (st === 'idle' && want < .02 && lv < .02 && ++n % 5) return; draw(performance.now()); }, 33);
-him.on((m) => { if (m.t === 'state') { st = m.state === 'off' ? 'idle' : m.state; dress(); } else if (m.t === 'level') want = m.v; else if (m.t === 'ready') { ears = m.ready.ears; dress(); } else if (m.t === 'mic') { mic = m.ok; dress(); } });
-him.ask('hello').then((v) => { st = v.state === 'off' ? 'idle' : v.state; ears = v.ready.ears; mic = v.mic?.ok ?? false; dress(); draw(performance.now()); }); dress();
+him.on((m) => { if (m.t === 'state') { st = m.state === 'off' ? 'idle' : m.state; dress(); } else if (m.t === 'level') want = m.v; else if (m.t === 'ready') { ears = m.ready.ears; dress(); } else if (m.t === 'mic') { mic = m.ok; dress(); } else if (m.t === 'sees') document.body.classList.toggle('sees', m.on); });
+him.ask('hello').then((v) => { st = v.state === 'off' ? 'idle' : v.state; ears = v.ready.ears; mic = v.mic?.ok ?? false; document.body.classList.toggle('sees', !!v.sees); dress(); draw(performance.now()); }); dress();
 
 let from = null, moved = false;
 b.onpointerdown = (e) => { if (e.button) return; b.setPointerCapture(e.pointerId); from = [e.screenX, e.screenY]; moved = false; };

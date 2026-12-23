@@ -10,7 +10,7 @@ him.on((m) => {
     case 'step': if (m.state === 'run') show(m.label, 'step', true); break;
     case 'reply': { const t = (m.id === reply ? s.dataset.all || '' : '') + m.delta; reply = m.id; s.dataset.all = t; show(t.replace(/\*\*|^#+ /gm, '').replace(/\s+/g, ' ').trim(), 'reply'); break; }
     case 'ready': ears = m.ready.ears; break; case 'mic': { const lost = mic.ok && !m.ok; mic = m; if (lost) show(resting(), 'soft', false, 7000); break; }
-    case 'hint': hint = m.on; if (hint && !was) show(resting(), 'hint soft'); else if (!hint && was.startsWith('hint')) hide(); break;
+    case 'eyes': if (m.do === 'did') show(m.text, 'soft', false, 2600); break; case 'hint': hint = m.on; if (hint && !was) show(resting(), 'hint soft'); else if (!hint && was.startsWith('hint')) hide(); break;
     case 'side': document.body.dataset.side = m.left ? 'left' : 'right'; document.body.style.setProperty('--mid', m.mid + 'px'); break; case 'settings': wake = m.view.settings.wake; break;
   }
 });

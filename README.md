@@ -20,6 +20,7 @@
 - **He remembers in plain notes.** History and memory are Markdown files. If you use Obsidian, they go into your vault.
 - **He has a small brain of his own.** A neural network on your computer understands simple requests at once, however you say them, without the internet and without using your plan. [How it is made](training/README.md).
 - **You see that he hears you.** Leave his window and a small round Jarvis stays in the corner. Its ring moves with every sound he hears, and a bubble shows your words and his answer. Click it to open him, drag it anywhere, or switch it off in the settings. It hides during full-screen films and games until you call him. Not on Wayland, which does not let programs place their own windows.
+- **He can see you.** If you like, he uses your webcam: face detection, body tracking, movement, gestures and objects, and your hand as the mouse. He asks for each one, shows you how it is switched on, and you can skip any of them. Everything happens on your computer. No picture is saved or sent.
 - **He learns.** Tell him "when I say movie night, open Netflix and set the volume to 40". He also remembers how simple requests were solved, and does them himself next time. Settings shows all of it, and you can delete any of it.
 - **He keeps a notebook.** While Claude codes or ChatGPT works through a task, he writes down how it was done: the steps, what went wrong and what solved it, how the project starts, and what you thought of it. Next time Claude and ChatGPT get the fitting notes first, and "start my shop project" works without either of them. The notes are plain Markdown in the folder `Know-how`, next to his other notes. Delete a page and he has forgotten it.
 - **He trains on your words.** When you are away he practises on what you said, on your computer. He then tests himself on sentences of yours he had not practised, and keeps the result only if he got better without new mistakes.
@@ -51,6 +52,8 @@ Open the installer. It is not signed, so Windows shows a warning: choose "More i
 | Files | "Put my holiday photos in a new folder" |
 | Inside a program | "Reply to this email that I will be there on Friday" |
 | Seeing | "What is wrong on my screen?", "Look through the camera" |
+| His eyes | "Open your eyes", "What do you see?", "What am I holding?", "Watch the room", "Close your eyes" |
+| Switching on an ability | "Implement face detection", "Use my hand as the mouse", "Turn off gesture recognition" |
 | Coding | "Build me a landing page", then "make it darker" |
 | Teaching him | "When I say work mode, open Obsidian and mute the sound" |
 | Correcting him | "No, I meant Firefox" |

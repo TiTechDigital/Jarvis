@@ -4,6 +4,8 @@
 const { EventEmitter } = require('events');
 const { findWake, dropName, couldBeName, fixWords, yesNo, isStop, unfinished, dangling, speakable, Sentences, flat } = require('./words');
 const quick = require('./quick');
+// A thumb is easily misread. It may only allow what can be undone: putting files in the bin, or one look through the camera.
+const THUMB = new Set(['move_files', 'look_through_camera']);
 
 // Short sounds that mean "go on", not "stop".
 const FILLER = new Set('mm mhm hm hmm uh um ah oh yeah yes yep ok okay right sure cool nice wow haha aha great good'.split(' '));
@@ -22,10 +24,10 @@ class Core extends EventEmitter {
     else { if (this.pieces.length) this.wait(); clearTimeout(this.lift); this.lift = setTimeout(() => this.ui({ t: 'duck', on: false }), 900); }
   }
   /** The name detector: reacts while you are still speaking, before the sentence is even over. */
-  onName() { if (this.speaking && flat(this.lastSaid || '').includes(flat(this.cfg.get('wake')))) return; this.named = Date.now(); if (this.asking || this.teaching) return; if (this.speaking || this.busy) this.stopAll(true); this.pieces = []; if (this.state !== 'listening') { this.awake = Date.now() + 9000; this.set('listening'); } this.awake = Date.now() + 9000; }
+  onName() { if (this.speaking && flat(this.lastSaid || '').includes(flat(this.cfg.get('wake')))) return; this.named = Date.now(); if (this.asking || this.teaching || this.guide) return; if (this.speaking || this.busy) this.stopAll(true); this.pieces = []; if (this.state !== 'listening') { this.awake = Date.now() + 9000; this.set('listening'); } this.awake = Date.now() + 9000; }
   /** What he has understood so far, while you are still talking. */
   onPartial(text) {
-    if (this.asking || this.teaching) return;
+    if (this.asking || this.teaching || this.guide) return;
     if (this.speaking) { if (this.cfg.get('interrupt') && this.meantForHim(text)) this.interrupt(); return; }
     if (!this.awake && !this.pieces.length) return;
     this.ui({ t: 'heard', text: [...this.pieces, text].join(' '), live: true });
@@ -37,6 +39,7 @@ class Core extends EventEmitter {
     if (loud !== undefined && text) { this.quietCount = loud < 0.008 ? this.quietCount + 1 : 0; if (this.quietCount === 6) this.ui({ t: 'mic-low' }); }
     if (!text || !/[\p{L}\p{N}]/u.test(text)) return;
     if (this.teaching) return this.learnName(text);
+    if (this.guide && !this.asking) return this.guide(findWake(text, this.cfg.get('wake'), this.cfg.get('taught'))?.said || text);   // he is asking you something of his own, like whether to switch on his eyes
     const name = this.cfg.get('wake'), taught = this.cfg.get('taught'), byEar = Date.now() - this.named < 7000; let called = findWake(text, name, taught); if (!called && byEar) { if (couldBeName(text)) called = { said: dropName(text) }; else if (!this.busy && !this.speaking && !this.pieces.length) { this.awake = 0; this.rest(); return this.ui({ t: 'overheard', text }); } } this.named = 0;
     if (this.asking) { const a = yesNo(called ? called.said || text : text); if (a !== null) this.answer(a); return; }
     if (this.speaking) { if (!called && (!this.cfg.get('interrupt') || !this.meantForHim(text))) return this.ui({ t: 'duck', on: false }); if (isStop(called ? called.said : text)) return this.stopAll(); const run = this.run; this.interrupt(); if (!called) { this.pieces = this.sameBreath(run, text) ? [run.text, text] : [text]; return this.wait(); } }
@@ -95,6 +98,7 @@ class Core extends EventEmitter {
   /** What he can do himself: taught phrases, simple commands, then his own network. Null means: ask the big brain. */
   async own(text, run) {
     const M = this.mind, alive = () => run === this.run, ctx = this.quickCtx, act = (p) => M.act(p, { call: (n, a) => ctx.call(n, a, 'quick'), ctx, alive }), done = (p, r, how) => { M.done(text, p); return { ...r, how }; };
+    const e = this.eyes?.command(text); if (e) return { how: 'simple', ...e };
     if (M) { const c = await M.command(text, act); if (c || !alive()) return c && { how: 'simple', ...c }; const p = await M.recall(text); if (p) { const r = await act(p); if (r || !alive()) return r && done(p, r, 'learned'); } }
     if (!M?.memory.isWrong(text)) { let q; try { q = await quick(text, ctx); } catch (e) { q = String(e.message || e); } if (q !== null) { const r = typeof q === 'string' ? { say: q } : q; return M && this.trace.length ? done({ steps: this.trace.map((x) => [x.name, x.args]), opens: this.trace[0].name === 'open_app' && !this.trace[0].args.query }, r, 'simple') : { ...r, how: 'simple' }; } }
     if (M) { const p = await M.understand(text).catch((e) => { this.log(`own brain: ${e.message}`); return null; }); if (p && alive()) { const r = await act(p); if (r) return done(p, r, 'understood'); } }
@@ -109,16 +113,17 @@ class Core extends EventEmitter {
     for (const k of tool.schema.required || []) if (args[k] === undefined) throw new Error(`Missing "${k}"`);
     if (this.halted && scope !== 'quick') throw new Error('The owner pressed stop. Do nothing more.');
     const label = tool.say(args), risk = await tool.risk(args);
-    if (risk === 2 || (risk === 1 && this.cfg.get('control') !== 'free')) { if (!await this.permission(label, '', gone)) throw new Error('The owner said no to this. Do not try another way.'); }
+    if (risk === 2 || (risk === 1 && this.cfg.get('control') !== 'free')) { if (!await this.permission(label, '', gone, risk === 1 && THUMB.has(name))) throw new Error('The owner said no to this. Do not try another way.'); }
     this.toolRuns = (this.toolRuns || 0) + 1; const id = ++this.toolN || (this.toolN = 1); this.step(label, 'run', id); if (!this.speaking) this.set('working'); this.emit('hands', true);
     const seen = { name, args, label, ok: false }; if (scope !== 'code' && this.busy) this.trace.push(seen);
     try { const r = await tool.run(args); seen.ok = true; if (name === 'sound' || name === 'brightness') seen.got = r; if (name === 'open_app' && !args.query) this.mind?.memory.open(args.name); this.step(label, 'done', id); return r; }
     catch (e) { seen.err = String(e.message || e); this.step(label, 'fail', id); this.log(`tool ${name}: ${e.message}`); throw e; }
     finally { this.emit('hands', false); if (this.busy && !this.speaking) this.set('thinking'); }
   }
-  permission(what, by, gone) {
+  /** light: something that can be undone, so a thumb up may allow it. */
+  permission(what, by, gone, light = false) {
     const next = () => new Promise((ok) => {
-      const q = { what, by, ok }; this.asking = q; this.set('asking', { what, by }); this.say(`${by ? 'A question from ' + by + '. ' : ''}Shall I? ${what.replace(/\(command: .*\)$/, '').slice(0, 180)}.`, true);
+      const q = { what, by, ok, light }; this.asking = q; this.set('asking', { what, by }); this.say(`${by ? 'A question from ' + by + '. ' : ''}Shall I? ${what.replace(/\(command: .*\)$/, '').slice(0, 180)}.`, true);
       q.timer = setTimeout(() => this.asking === q && this.answer(false), 120000); gone?.addEventListener('abort', () => this.asking === q && this.answer(false));
     });
     return (this.line = (this.line || Promise.resolve()).then(next, next));
@@ -133,8 +138,8 @@ class Core extends EventEmitter {
   begin(u) { this.cur = { u, seq: 0, any: false }; this.lastSaid = ''; }
   speak(u, text) { const c = this.cur; if (!c || c.u !== u) return; const s = speakable(text); if (!s) return; c.any = true; this.lastSaid += ' ' + s; this.saidAt = Infinity; this.speaking = true; this.set(this.asking ? 'asking' : 'speaking', this.asking ? { what: this.asking.what, by: this.asking.by } : {}); this.voice({ t: 'say', id: u, seq: c.seq++, text: s, last: false }); }
   finish(u) { const c = this.cur; if (!c || c.u !== u) return; this.voice({ t: 'say', id: u, seq: c.seq++, text: '', last: true }); if (!c.any) this.onSpoken(u); }
-  say(text, keep) { const u = ++this.utter; this.begin(u); if (!keep) this.ui({ t: 'reply', id: u, delta: text, whole: true }); const cut = new Sentences((s) => this.speak(u, s)); cut.push(text); cut.end(); this.finish(u); }
+  say(text, keep) { const u = ++this.utter; this.begin(u); if (!keep) this.ui({ t: 'reply', id: u, delta: text, whole: true }); const cut = new Sentences((s) => this.speak(u, s)); cut.push(text); cut.end(); this.finish(u); return u; }
   hush() { if (this.speaking) this.saidAt = Date.now(); this.speaking = false; this.cur = null; this.voice({ t: 'hush' }); this.ui({ t: 'hush' }); }
-  onSpoken(u) { if (this.cur && this.cur.u !== u) return; this.speaking = false; this.saidAt = Date.now(); if (this.asking) return; if (!this.busy && this.cfg.get('followUp') && this.did !== null) this.awake = Date.now() + (/\?\s*$/.test(this.lastSaid || '') ? 15000 : 9000); this.rest(); }
+  onSpoken(u) { if (this.cur && this.cur.u !== u) return; this.speaking = false; this.saidAt = Date.now(); this.emit('spoken', u); if (this.asking) return; if (!this.busy && this.cfg.get('followUp') && this.did !== null) this.awake = Date.now() + (/\?\s*$/.test(this.lastSaid || '') ? 15000 : 9000); this.rest(); }
 }
 module.exports = { Core, FILL };

@@ -15,7 +15,7 @@ electron() { # platform
   (cd "$C" && grep " \*\?$f\$" SHASUMS256.txt | sed 's/ \*/  /' | sha256sum -c -)
 }
 native() { [ -f "$C/$1-$SHERPA.tgz" ] || (cd "$C" && npm pack "$1@$SHERPA" >/dev/null); }   # speech engine, one build per system
-[ -d "$ROOT/app/node_modules/@muse-code/sdk" ] && [ -d "$ROOT/app/node_modules/onnxruntime-web" ] || (cd "$ROOT/app" && npm ci --ignore-scripts --no-audit --no-fund)
+[ -d "$ROOT/app/node_modules/@muse-code/sdk" ] && [ -d "$ROOT/app/node_modules/onnxruntime-web" ] && [ -d "$ROOT/app/node_modules/@mediapipe/tasks-vision" ] || (cd "$ROOT/app" && npm ci --ignore-scripts --no-audit --no-fund)
 [ -d "$ROOT/packaging/node_modules/resedit" ] || (cd "$ROOT/packaging" && npm ci --ignore-scripts --no-audit --no-fund)
 
 fill() { # target folder, system
@@ -25,6 +25,8 @@ fill() { # target folder, system
   # The engine his own brain runs on: one file for every system, and only the parts that are used.
   mkdir -p "$1"/node_modules/{onnxruntime-web/dist,onnxruntime-common/dist}; cp "$N"/onnxruntime-web/dist/{ort.node.min.js,ort-wasm-simd-threaded.mjs,ort-wasm-simd-threaded.wasm} "$1/node_modules/onnxruntime-web/dist/"; cp "$N/onnxruntime-web/package.json" "$1/node_modules/onnxruntime-web/"
   cp -r "$N/onnxruntime-common/dist/cjs" "$1/node_modules/onnxruntime-common/dist/"; cp "$N/onnxruntime-common/package.json" "$1/node_modules/onnxruntime-common/"; find "$1/node_modules/onnxruntime-common" -name '*.map' -delete
+  # The engine behind his eyes: one of its four builds, the one that runs in a worker.
+  mkdir -p "$1/node_modules/@mediapipe/tasks-vision/wasm"; cp "$N"/@mediapipe/tasks-vision/{package.json,LICENSE,NOTICE,vision_bundle.mjs} "$1/node_modules/@mediapipe/tasks-vision/"; cp "$N"/@mediapipe/tasks-vision/wasm/vision_wasm_module_internal.{js,wasm} "$1/node_modules/@mediapipe/tasks-vision/wasm/"; chmod -R u=rwX,go=rX "$1/node_modules/@mediapipe"
   cp -r "$N/sherpa-onnx-node" "$1/node_modules/"; mkdir -p "$1/node_modules/sherpa-onnx-$2-x64"
   native sherpa-onnx-$2-x64; tar xzf "$C/sherpa-onnx-$2-x64-$SHERPA.tgz" -C "$1/node_modules/sherpa-onnx-$2-x64" --strip-components=1
   if [ "$2" = win ]; then

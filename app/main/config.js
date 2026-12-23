@@ -16,6 +16,10 @@ const DEFAULTS = {
   intro: true,               // the short intro when he opens
   badge: true,               // the small round Jarvis on the screen when his window is not in front
   badgeAt: null,             // where you dragged it
+  eyes: {},                  // what he may see: face, body, move, hands, things, mouse
+  eyesOpen: true,            // his eyes can be closed without forgetting what they can do
+  eyesAsked: false,          // whether he has offered to switch them on
+  camera: '',
   setupDone: false,
   awake: false,              // whether you have seen him wake up
   notesDir: '',              // where his notes go, empty = Documents/Jarvis notes
