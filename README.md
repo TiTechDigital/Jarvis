@@ -2,7 +2,7 @@
 <h1 align="center">TiJarvis</h1>
 <p align="center">Meet Jarvis. Say his name and he runs your computer.<br>A voice assistant for Windows and Arch Linux that thinks with the Claude or ChatGPT plan you already pay for.</p>
 
-<p align="center"><img src="docs/demo.webp" width="880" alt="Demo: Jarvis tells the time, files a PDF and asks before emptying a folder"></p>
+<p align="center"><img src="docs/demo.webp" width="880" alt="Demo: Jarvis opens Spotify, files a PDF and asks before emptying a folder. Then TiTech Man, a 3D suit, is built plate by plate"></p>
 
 > "Jarvis, find the PDF I downloaded yesterday and open it."
 >
