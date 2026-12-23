@@ -46,6 +46,11 @@ function dropName(text) { const t = [...text.matchAll(/[\p{L}\p{N}']+/gu)]; let 
 /** Puts names you gave him, and apps you have, back where a similar-sounding word came out. */
 const squash = (w) => flat(w).replace(/[ ']/g, '').replace(/ph/g, 'f').replace(/ck|q|c(?![eihy])/g, 'k').replace(/[yi]e?s?$/, 'i').replace(/(.)\1/g, '$1');
 const alike = (a, b) => { a = squash(a); b = squash(b); const n = Math.max(a.length, b.length); return n < 3 ? 0 : 1 - distance(a, b) / n; };
+/** "Jarvis, open Spotify" is often heard as "Jarvis opened Spotify", because the two sound the same. Nobody tells him what was opened, so it is a request. */
+const TOLD = { opened: 'open', opens: 'open', played: 'play', plays: 'play', closed: 'close', closes: 'close', clicked: 'click', typed: 'type', pressed: 'press', paused: 'pause', started: 'start', launched: 'launch', searched: 'search', showed: 'show', turned: 'turn', scrolled: 'scroll', switched: 'switch', created: 'create', wrote: 'write' };
+const WISH = new Set(Object.values(TOLD)), told = (lead) => new RegExp(`(${lead})(${Object.keys(TOLD).join('|')})(?= +(?!of\\b|by\\b|captions?\\b|with\\b)[\\p{L}\\p{N}"'])`, 'giu'), FIRST = told('^\\s*(?:(?:and|then|now|please|so)[, ]+)*'), NEXT = told('\\b(?:and|then)(?: then)? ');
+const wish = (m, a, v) => { const w = TOLD[v.toLowerCase()]; return a + (/^\p{Lu}/u.test(v) ? w[0].toUpperCase() + w.slice(1) : w); };
+function asWish(text) { const t = text.replace(FIRST, wish); return WISH.has(flat(t).replace(/^(?:(?:and|then|now|please|so) )*/, '').split(' ')[0]) ? t.replace(NEXT, wish) : t; }
 function fixWords(text, vocab) {
   if (!vocab.length) return text; let out = text;
   for (const v of vocab) {
@@ -113,4 +118,4 @@ class Sentences {
   }
   end() { const t = this.buf.trim(); this.buf = ''; if (t) this.emit(t); }
 }
-module.exports = { flat, findWake, dropName, couldBeName, fixWords, alike, yesNo, isStop, unfinished, dangling, speakable, Sentences, distance };
+module.exports = { flat, findWake, dropName, couldBeName, fixWords, asWish, alike, yesNo, isStop, unfinished, dangling, speakable, Sentences, distance };

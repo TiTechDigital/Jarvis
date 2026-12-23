@@ -2,7 +2,7 @@
 // Decides what happens with every sentence: his name, waiting for you to finish,
 // permission, quick commands, the brain, and speaking the answer.
 const { EventEmitter } = require('events');
-const { findWake, dropName, couldBeName, fixWords, yesNo, isStop, unfinished, dangling, speakable, Sentences, flat } = require('./words');
+const { findWake, dropName, couldBeName, fixWords, asWish, yesNo, isStop, unfinished, dangling, speakable, Sentences, flat } = require('./words');
 const quick = require('./quick'), hand = require('./hand'), { findService } = require('../hands/services'), { aloud } = require('../voice/aloud');
 // A thumb is easily misread. It may only allow what can be undone: putting files in the bin, or one look through the camera.
 const THUMB = new Set(['move_files', 'look_through_camera']);
@@ -72,9 +72,9 @@ class Core extends EventEmitter {
   wait() {
     clearTimeout(this.settle); if (this.talking) return; const so = this.pieces.join(' '), k = this.cfg.get('patience') || 1;
     this.ui({ t: 'heard', text: so }); if (this.state !== 'listening') this.set('listening');
-    const go = () => { clearTimeout(this.settle); const s = this.pieces.join(' ').trim(); this.pieces = []; if (s) this.take(fixWords(s, this.vocab())); }; this.settle = setTimeout(go, (dangling(so) ? 2800 : unfinished(so) ? 1000 : 180) * k);
+    const go = () => { clearTimeout(this.settle); const s = this.pieces.join(' ').trim(); this.pieces = []; if (s) this.take(fixWords(asWish(s), this.vocab())); }; this.settle = setTimeout(go, (dangling(so) ? 2800 : unfinished(so) ? 1000 : 180) * k);
     // When his own brain already knows what to do, there is nothing to wait for.
-    if (this.mind && !dangling(so) && k <= 1) { const mine = this.settle; this.mind.peek(fixWords(so, this.vocab())).then((sure) => { if (sure && mine === this.settle && !this.talking && this.pieces.join(' ') === so) go(); }).catch(() => {}); }
+    if (this.mind && !dangling(so) && k <= 1) { const mine = this.settle; this.mind.peek(fixWords(asWish(so), this.vocab())).then((sure) => { if (sure && mine === this.settle && !this.talking && this.pieces.join(' ') === so) go(); }).catch(() => {}); }
   }
   vocab() { return String(this.cfg.get('words') || '').split(/[\n,]+/).map((x) => x.trim()).filter((x) => x.length > 2); }
   /** You began while he was still talking: his words stand in front of yours. Whole sentences of his own are dropped, never yours. */
