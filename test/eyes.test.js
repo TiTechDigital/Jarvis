@@ -121,3 +121,9 @@ test('being there, leaving, and things that flicker', async () => {
   const { Presence, Things, called, row, single } = await load(), p = new Presence({ come: 500, go: 2000 }); let t = 0; const l = []; for (let i = 0; i < 100; i++) { const r = p.put(i < 20 || i > 70 ? 1 : 0, t += 100); if (r) l.push(r.here); } assert.deepEqual(l, [true, false, true]);
   const k = new Things(); k.put([{ name: 'cup' }], 1); k.put([{ name: 'cup' }, { name: 'dog' }], 2); k.put([{ name: 'cup' }], 3); k.put([{ name: 'cup' }], 4); assert.deepEqual(k.sure(), [{ name: 'cup', count: 1 }]); assert.deepEqual(single([{ name: 'cat', sure: .5, box: [.1, .1, .3, .4] }, { name: 'dog', sure: .8, box: [.11, .1, .3, .4] }, { name: 'cat', sure: .6, box: [.6, .1, .3, .4] }]).map((x) => x.name), ['dog', 'cat']); assert.equal(row(['a cup', 'a dog', 'a phone']), 'a cup, a dog and a phone'); assert.equal(called({ name: 'cell phone' }), 'a phone'); assert.equal(called({ name: 'knife', count: 2 }), 'two knives');
 });
+
+test('whoever is looked at only now and then does not fade between two looks', async () => {
+  const { Seen, there } = await import('../app/ui/seen.js'), face = Array.from({ length: 478 * 3 }, () => .5), look = (every) => { const s = new Seen({ moved() {} }); let t = 1000; for (let i = 0; i < 8; i++) { s.put('face', [face], t); t += every; } return there(s.faces[0], t); };
+  assert.equal(look(60), 1); assert.equal(look(700), 1); assert.equal(look(1200), 1);
+  const s = new Seen({ moved() {} }); s.put('face', [face], 1000); s.put('face', [face], 1060); s.glide(1900); assert.equal(s.faces.length, 0);
+});
