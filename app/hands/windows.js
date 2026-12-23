@@ -29,6 +29,8 @@ module.exports = function windows({ resources, shell }) {
     launch: (app) => new Promise((ok, no) => { const c = spawn(path.join(ROOT, 'explorer.exe'), ['shell:AppsFolder\\' + app.id], { detached: true, stdio: 'ignore' }); c.on('error', no); c.on('spawn', () => { c.unref(); ok(); }); }),
     windows: async () => ((await ask('windows')) || []).map((w) => ({ id: String(w.id), title: w.title, app: w.app, pid: w.pid, active: w.active, minimized: w.minimized, rect: [w.x, w.y, w.w, w.h] })),
     windowDo: (w, action) => ask('windowDo', { id: w.id, action }), showDesktop: () => ask('desktop'),
+    // For your hand as the mouse: a button that stays down until it is let go.
+    point: (p) => ask('move', { x: p.px[0], y: p.px[1] }), press: (button, down) => ask('press', { button, down }),
     async mouse(kind, a) {
       if (a.px) await ask('move', { x: Math.round(a.px[0]), y: Math.round(a.px[1]) });
       if (kind === 'click') return ask('click', { button: a.button || 'left', count: a.count || 1 });

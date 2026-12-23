@@ -128,6 +128,10 @@ module.exports = function linux({ clipboard, resources }) {
     if (kind === 'drag') { await pointer.send('b 272 1'); await sleep(80); await go(a.toAt); await sleep(80); await pointer.send('b 272 0'); }
     if (kind === 'scroll') for (let i = 0; i < Math.min(40, Math.abs(a.steps)); i++) await pointer.send(`w ${a.steps > 0 ? -1 : 1} 0`);
   }
+  /** For your hand as the mouse: many small moves, so one helper stays open for all of them. */
+  let quickHand = null; const swift = (l) => { need('xdotool', 'Using the mouse'); if (!quickHand) { const p = quickHand = spawn('xdotool', ['-'], { stdio: ['pipe', 'ignore', 'ignore'] }); p.on('error', () => { quickHand = null; }); p.on('close', () => { if (quickHand === p) quickHand = null; }); p.stdin.on('error', () => {}); } quickHand.stdin.write(l + '\n'); };
+  const point = async (p) => wayland ? pointer.send(`m ${Math.round(p.at[0] * 65535)} ${Math.round(p.at[1] * 65535)}`) : swift(`mousemove ${p.px[0]} ${p.px[1]}`);
+  const press = async (b, down) => wayland ? pointer.send(`b ${b === 'right' ? 273 : 272} ${down ? 1 : 0}`) : swift(`mouse${down ? 'down' : 'up'} ${b === 'right' ? 3 : 1}`);
   async function keys(list) {
     if (!wayland) { need('xdotool', 'Typing'); return sh('xdotool', ['key', '--clearmodifiers', list.map((k) => XKEY[k] || (/^f\d+$/.test(k) ? k.toUpperCase() : k)).join('+')]); }
     const codes = list.map((k) => { if (!KEY[k]) throw new Error(`I do not know the key "${k}"`); return KEY[k]; });
@@ -167,7 +171,7 @@ module.exports = function linux({ clipboard, resources }) {
   const command = (c, cwd) => new Promise((ok) => { const clean = { ...env }; delete clean.ELECTRON_RUN_AS_NODE; delete clean.LD_LIBRARY_PATH; execFile('bash', ['-c', c], { cwd: cwd || os.homedir(), timeout: 120000, maxBuffer: 8 << 20, env: clean }, (e, out, err) => ok({ code: e ? e.code ?? 1 : 0, out: String(out), err: String(err) })); });
 
   return {
-    os: 'linux', name: `Linux (${wayland ? 'Wayland' : 'X11'}, ${desk})`, shell: 'bash', wayland, desk, listApps, launch, start: () => sh('busctl', ['--user', 'set-property', 'org.a11y.Bus', '/org/a11y/bus', 'org.a11y.Status', 'IsEnabled', 'b', 'true']).catch(() => {}), windows, windowDo, showDesktop, mouse, keys, type, screenshot,
+    os: 'linux', name: `Linux (${wayland ? 'Wayland' : 'X11'}, ${desk})`, shell: 'bash', wayland, desk, listApps, launch, start: () => sh('busctl', ['--user', 'set-property', 'org.a11y.Bus', '/org/a11y/bus', 'org.a11y.Status', 'IsEnabled', 'b', 'true']).catch(() => {}), windows, windowDo, showDesktop, mouse, point, press, keys, type, screenshot,
     // Wayland hides who is in front and where, so the desktop is asked for that part.
     async readWindow(window) {
       let r = await reader.ask('read', { window }); const w = wayland ? (await windows().catch(() => [])).find((x) => window ? (x.title + ' ' + x.app).toLowerCase().includes(window.toLowerCase()) : x.active) : null;
@@ -175,6 +179,6 @@ module.exports = function linux({ clipboard, resources }) {
       off = w?.rect ? [w.rect[0], w.rect[1]] : [0, 0]; for (const i of r.items) i.at = [i.at[0] + off[0], i.at[1] + off[1]]; return r;
     },
     async item(id, what) { const r = await reader.ask('act', { id, do: what }); if (r.at) r.at = [r.at[0] + off[0], r.at[1] + off[1]]; return r; }, focused: () => reader.ask('focused', {}, 2500).catch(() => ({ secret: false })),
-    volume, media, nowPlaying, brightness, power, battery, command, stop() { reader.stop(); pointer.stop(); },
+    volume, media, nowPlaying, brightness, power, battery, command, stop() { reader.stop(); pointer.stop(); try { quickHand?.stdin.end(); } catch {} },
   };
 };

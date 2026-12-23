@@ -1,0 +1,8 @@
+@font-face { font-family: 'Mona Sans'; src: url(fonts/mona-sans-latin-wdth-normal.woff2) format('woff2'); font-weight: 200 900; font-stretch: 75% 125%; }
+@font-face { font-family: 'Mona Sans'; src: url(fonts/mona-sans-latin-ext-wdth-normal.woff2) format('woff2'); font-weight: 200 900; font-stretch: 75% 125%; unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+1E00-1E9F, U+1EF2-1EFF, U+20A0-20AB, U+20AD-20C0; }
+* { margin: 0; box-sizing: border-box; } [hidden] { display: none !important; } html, body { height: 100%; overflow: hidden; background: transparent; user-select: none; }
+#b { position: absolute; top: var(--mid, 66px); right: 4px; translate: 0 -50%; display: flex; align-items: center; gap: 14px; max-width: 366px; min-height: 48px; padding: 11px 20px; border-radius: 24px 24px 6px 24px; background: #101923; color: #f4f6ff; font: 440 15px/1.4 'Mona Sans', 'Noto Sans', 'Segoe UI', sans-serif; opacity: 0; transform: translateX(10px); transition: opacity .16s, transform .2s cubic-bezier(.2, .8, .3, 1); }
+body[data-side=right] #b { right: auto; left: 4px; border-radius: 24px 24px 24px 6px; transform: translateX(-10px); } #b.on, body[data-side=right] #b.on { opacity: 1; transform: none; }
+p { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; } #b.you p { color: #46eea6; } #b.live p { opacity: .72; } #b.soft p { color: #b9c4d3; }
+button { flex: none; height: 36px; padding: 0 17px; margin-right: -9px; border: 0; border-radius: 99px; background: #f0362a; color: #fff; font: 600 14px 'Mona Sans', sans-serif; cursor: pointer; } button:hover { background: #ff4a3d; }
+@media (prefers-reduced-motion: reduce) { #b { transition: none; } }

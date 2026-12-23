@@ -71,7 +71,8 @@ async function install(item, root, onProgress, signal) {
   const file = path.join(root, item.url.split('/').pop());
   await download(item, file, (a, b) => onProgress?.({ stage: 'download', done: a, total: b }), signal);
   onProgress?.({ stage: 'unpack' });
-  await unpack(file, dir); fs.writeFileSync(stamp, tag); fs.rmSync(file, { force: true });
+  if (item.file) { fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true }); fs.renameSync(file, path.join(dir, path.basename(file))); } else await unpack(file, dir);
+  fs.writeFileSync(stamp, tag); fs.rmSync(file, { force: true });
   return dir;
 }
 function isInstalled(item, root) {

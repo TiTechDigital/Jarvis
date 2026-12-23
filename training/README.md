@@ -13,6 +13,7 @@ It starts from [all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/a
 | `lessons.py` | Writes about 51,000 practice sentences, and mixes in real ones from Amazon's MASSIVE as examples of what to leave alone |
 | `train.py` | Trains the network. No graphics card needed |
 | `pack.py` | Shrinks it to a quarter and puts it in `app/assets/brain` |
+| `basics.py`, `basics.js` | Turns about 2,100 general sentences into numbers (`app/assets/brain/basics.bin`), so he forgets nothing when he trains on your words. Run both again whenever `brain.onnx` changes |
 | `exam.txt`, `exam.js` | 241 sentences written by hand that it has never practised. The half called `final` is only for the last check, never for improving anything |
 
 ## How good it is
@@ -33,4 +34,15 @@ node training/exam.js practice data/en-US.jsonl
 
 To teach him a new kind of request, add its name to `INTENTS` in `lessons.py`, write a few patterns for it, say what to do in `app/mind/plan.js`, and train again.
 
-What he learns from you is not in here. It stays in `learned.json` on your own computer.
+## Night school
+
+What he learns from you is not in here. It stays on your own computer: phrases in `learned.json`, the sentences he trains with in `lessons.json`, and what training made of them in `training.json`.
+
+`app/mind/school.js` puts one more layer on top of the finished network, 13,860 numbers that belong to one owner. It learns from what you said and what turned out to be right: something simple that Claude or ChatGPT did for you, or a correction from you. It never learns to write text or code. It only gets better at the 36 kinds of request.
+
+- Every sentence of yours is judged by a version that has not practised it. From that he also picks how sure he must be.
+- The layer only counts near things you really said. Everywhere else he stays as he was.
+- It can make him more careful about closing, locking, restarting and shutting down, never bolder.
+- It is kept only if he got better, made no extra mistakes and still knows the basics.
+
+Tried on 141 sentences by made-up owners, about a sixth of them Italian, in six runs that practised 32 each: of the 231 sentences he had not practised he understood 186 instead of 156, with 4 wrong actions before and 4 after. Of 903 real sentences from MASSIVE that belong to the big brain he took 10 to 12 by mistake, instead of 10. Ways of asking in English work best. Italian works for some things only, because the network underneath only knows English.

@@ -10,10 +10,11 @@ The installers also contain the parts below. One of them, espeak-ng, is under GP
 | [sherpa-onnx 1.13.8](https://github.com/k2-fsa/sherpa-onnx/tree/v1.13.8) | Speech engine | Apache 2.0 |
 | [espeak-ng](https://github.com/espeak-ng/espeak-ng), inside sherpa-onnx | Pronunciation | GPL 3.0 or later |
 | [ONNX Runtime](https://github.com/microsoft/onnxruntime) | Runs the speech models and his own brain | MIT |
+| [MediaPipe Tasks Vision](https://github.com/google-ai-edge/mediapipe) by Google | The engine behind his eyes | Apache 2.0 |
 | [Silero VAD](https://github.com/snakers4/silero-vad) | Notices when someone speaks | MIT |
 | [Keyword spotter, zipformer 3.3M](https://github.com/k2-fsa/sherpa-onnx/releases/tag/kws-models) by k2-fsa | Notices his name | Apache 2.0 |
 | [all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2), in `app/assets/brain` | The base of his own brain. We trained it further on simple requests, see `training`, so it is a changed version | Apache 2.0 |
-| [MASSIVE](https://github.com/alexa/massive) by Amazon | Part of the sentences he was trained on. The data itself is not included | CC BY 4.0 |
+| [MASSIVE](https://github.com/alexa/massive) by Amazon | Part of the sentences he was trained on. The data itself is not included, only numbers his network made from about 550 of the sentences (`basics.bin`) | CC BY 4.0 |
 | [7-Zip](https://www.7-zip.org) (Windows only) | Unpacks downloads | LGPL 2.1 |
 | [Muse Code SDK](https://github.com/meta-models/muse-code-sdk) | Talks to Muse | MIT |
 | [Mona Sans](https://github.com/github/mona-sans) | Font | SIL OFL 1.1 |
@@ -25,8 +26,9 @@ Downloaded on first start, straight from the project that publishes them, and ch
 | --- | --- |
 | [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) voices by Supertone (Robert, James, Oliver, Sarah, Grace; the names are ours) | OpenRAIL-M, which has rules for use |
 | [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) voices, only if you choose one of them | Apache 2.0 |
+| [MediaPipe models](https://ai.google.dev/edge/mediapipe/solutions/guide) by Google for faces, bodies, hands and objects, only for the abilities you activate | Apache 2.0 |
 | [Parakeet TDT 0.6b v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) speech recognition by NVIDIA | CC BY 4.0 |
 
-Claude Code (Anthropic), Codex (OpenAI) and Muse Code (Meta) are not part of Jarvis. They are downloaded unmodified from their makers only when you press Connect, and their own terms apply. Weather data comes from [Open-Meteo](https://open-meteo.com) (CC BY 4.0).
+Claude Code (Anthropic), Codex (OpenAI) and Muse Code (Meta) are not part of TiJarvis. They are downloaded unmodified from their makers only when you press Connect, and their own terms apply. Weather data comes from [Open-Meteo](https://open-meteo.com) (CC BY 4.0).
 
-Jarvis is an independent project. It is not made, endorsed or sponsored by Anthropic, OpenAI, Meta, NVIDIA, Marvel or Disney. All names belong to their owners.
+TiJarvis is an independent project. It is not made, endorsed or sponsored by Anthropic, OpenAI, Meta, NVIDIA, Marvel or Disney. All names belong to their owners.

@@ -1,11 +1,12 @@
 [Desktop Entry]
 Type=Application
-Name=Jarvis
+Name=TiJarvis
 Comment=Voice assistant for this computer
 Exec=jarvis
 Icon=jarvis
 Terminal=false
 Categories=Utility;
+Keywords=jarvis;voice;assistant;
 StartupWMClass=jarvis
 Actions=listen;stop;
 

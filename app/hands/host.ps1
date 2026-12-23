@@ -62,6 +62,7 @@ namespace Jv {
       uint d = b == "right" ? 0x0008u : b == "middle" ? 0x0020u : 0x0002u;
       for (int i = 0; i < n; i++) { Send(Mouse(d, 0, 0, 0)); Thread.Sleep(30); Send(Mouse(d * 2, 0, 0, 0)); Thread.Sleep(60); }
     }
+    public static void Press(string b, bool down) { uint d = b == "right" ? 0x0008u : 0x0002u; Send(Mouse(down ? d : d * 2, 0, 0, 0)); }
     public static void Drag(int x, int y) { Send(Mouse(0x0002, 0, 0, 0)); Thread.Sleep(80); Move(x, y); Thread.Sleep(80); Send(Mouse(0x0004, 0, 0, 0)); }
     public static void Scroll(int steps) { for (int i = 0; i < Math.Min(40, Math.Abs(steps)); i++) { Send(Mouse(0x0800, 0, 0, steps > 0 ? -120 : 120)); Thread.Sleep(12); } }
     public static void Type(string s) {
@@ -179,6 +180,7 @@ $ops = @{
   desktop    = { (New-Object -ComObject Shell.Application).MinimizeAll(); $true }
   move       = { param($a) [Jv.Native]::Move($a.x, $a.y); $true }
   click      = { param($a) [Jv.Native]::Click($a.button, $a.count); $true }
+  press      = { param($a) [Jv.Native]::Press($a.button, [bool]$a.down); $true }
   drag       = { param($a) [Jv.Native]::Drag($a.x, $a.y); $true }
   scroll     = { param($a) [Jv.Native]::Scroll($a.steps); $true }
   type       = { param($a) [Jv.Native]::Type($a.text); $true }
