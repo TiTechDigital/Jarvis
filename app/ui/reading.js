@@ -56,6 +56,10 @@ export const over = (a, b) => { const x = Math.max(0, Math.min(a[0] + a[2], b[0]
 /** One thing sometimes gets two names. The surer one stays. */
 export const single = (l) => [...l].sort((a, b) => b.sure - a.sure).filter((x, i, s) => !s.slice(0, i).some((y) => over(x.box, y.box) > .6));
 
+/** The frame around 21 points of a hand. An empty hand is sometimes taken for an umbrella or a kite, so what is just the hand itself does not count. */
+export const frame = (p) => { let a = 1, b = 1, c = 0, d = 0; for (let i = 0; i < p.length; i += 3) { a = Math.min(a, p[i]); c = Math.max(c, p[i]); b = Math.min(b, p[i + 1]); d = Math.max(d, p[i + 1]); } return [a, b, c - a, d - b]; };
+export const apart = (l, hands) => l.filter((x) => x.name === 'person' || !hands.some((h) => over(x.box, h) > .45));
+
 /** Things flicker in and out of sight. Only what was seen in most of the last looks counts. */
 export class Things {
   constructor(keep = 5, need = 3) { this.keep = keep; this.need = need; this.looks = []; }

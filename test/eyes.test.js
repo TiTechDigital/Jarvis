@@ -104,6 +104,9 @@ test('a sign counts once, after it was held', async () => {
   const { Signs } = await load(), s = new Signs(); let n = 0, t = 0; for (let i = 0; i < 60; i++) if (s.put([{ sign: 'Thumb_Up', sure: .9 }], t += 50).now) n++; assert.equal(n, 1);
   const q = new Signs(); n = 0; for (let i = 0; i < 6; i++) if (q.put([{ sign: 'Thumb_Up', sure: .9 }], t += 50).now) n++; for (let i = 0; i < 20; i++) q.put([], t += 50); assert.equal(n, 0);
 });
+test('an empty hand is not an umbrella, but a cup in a hand is a cup', async () => {
+  const { frame, apart } = await load(), h = frame(points()), box = [h[0] - .01, h[1] - .02, h[2] + .02, h[3] + .04]; assert.deepEqual(apart([{ name: 'umbrella', box }, { name: 'cup', box: [h[0] + .02, h[1] - .25, .1, .3] }, { name: 'person', box: [0, 0, 1, 1] }], [h]).map((x) => x.name), ['cup', 'person']);
+});
 test('being there, leaving, and things that flicker', async () => {
   const { Presence, Things, called, row, single } = await load(), p = new Presence({ come: 500, go: 2000 }); let t = 0; const l = []; for (let i = 0; i < 100; i++) { const r = p.put(i < 20 || i > 70 ? 1 : 0, t += 100); if (r) l.push(r.here); } assert.deepEqual(l, [true, false, true]);
   const k = new Things(); k.put([{ name: 'cup' }], 1); k.put([{ name: 'cup' }, { name: 'dog' }], 2); k.put([{ name: 'cup' }], 3); k.put([{ name: 'cup' }], 4); assert.deepEqual(k.sure(), [{ name: 'cup', count: 1 }]); assert.deepEqual(single([{ name: 'cat', sure: .5, box: [.1, .1, .3, .4] }, { name: 'dog', sure: .8, box: [.11, .1, .3, .4] }, { name: 'cat', sure: .6, box: [.6, .1, .3, .4] }]).map((x) => x.name), ['dog', 'cat']); assert.equal(row(['a cup', 'a dog', 'a phone']), 'a cup, a dog and a phone'); assert.equal(called({ name: 'cell phone' }), 'a phone'); assert.equal(called({ name: 'knife', count: 2 }), 'two knives');
