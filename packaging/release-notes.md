@@ -1,9 +1,14 @@
-The first public release.
-
 **Arch Linux:** download the `.pkg.tar.zst` file, then `sudo pacman -U` it.
 **Windows 10 and 11:** download and open the `.exe`. Windows will warn you because it is not signed: choose "More info", then "Run anyway".
 
-On first start he downloads his voice and hearing once, about 840 MB, and then you sign in to Claude or ChatGPT.
+On first start he downloads his voice and hearing once, about 620 MB with Robert or 840 MB with Heart, and then you sign in to Claude or ChatGPT.
+
+## New in 1.2.0
+
+- **A brain of his own.** A small neural network on your computer understands simple requests by meaning and does them at once, without the internet. What it is not sure about goes to Claude or ChatGPT as before. English only for now.
+- **He learns.** "When I say movie night, open Netflix and set the volume to 40." "No, I meant Chrome." Settings shows everything he learned, and you can delete any of it.
+- **Human voices.** Eighteen to choose from. We recommend Robert or Heart. Numbers, dates and prices are read properly.
+- **A new look**, a new set-up, and an intro where he wakes up.
 
 ## New in 1.1.1
 
