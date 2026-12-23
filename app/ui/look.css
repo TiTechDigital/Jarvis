@@ -18,6 +18,9 @@ h1, #now, #reply, #ask-what { font-stretch: 125%; font-weight: 340; text-wrap: b
 h1 { font-size: clamp(30px, 3.4vw, 46px); line-height: 1.12; letter-spacing: -.015em; } h2 { font-size: 20px; font-stretch: 118%; font-weight: 480; line-height: 1.25; }
 body > :is(header, main, footer, section) { grid-column: 1; min-width: 0; }
 #threads { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; }
+#wake { position: fixed; inset: 0; background: #02040b; opacity: 0; transition: opacity .5s; overflow: hidden; } #wake[hidden] { display: none; } #wake.on { opacity: 1; transition-duration: .12s; } #wake canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+body[data-scene=intro] header { position: relative; z-index: 2; }
+#wake .tag { position: absolute; opacity: 0; white-space: nowrap; } #wake .r { text-align: right; } #wake b { display: block; font-weight: 300; font-stretch: 125%; font-size: 3.7vh; letter-spacing: -.01em; line-height: 1.1; } #wake span { display: block; font-size: max(13px, 1.9vh); color: #9fd4ff; margin-top: .5vh; } #wake .hint { position: absolute; left: 5.4vh; bottom: 7vh; margin: 0; color: #eef4ff; font-weight: 300; font-stretch: 125%; font-size: 5.4vh; letter-spacing: -.02em; opacity: 0; }
 
 /* What is on stage: dark, intro, setup or home. */
 #home, footer, .home-only { transition: opacity .7s; } body:not([data-scene=home]) :is(#home, footer, .home-only) { opacity: 0; visibility: hidden; }
@@ -40,6 +43,7 @@ header strong { font-stretch: 125%; font-weight: 560; margin-right: auto; } head
 .talking #now { font: 500 15px/1.5 'Mona Sans', sans-serif; font-stretch: 100%; letter-spacing: 0; color: var(--tone); margin-bottom: 10px; }
 #you { color: var(--soft); } #you:empty { display: none; } #you:not(:empty)::before { content: 'You: '; }
 #reply { font-size: clamp(22px, 2.3vw, 32px); line-height: 1.28; letter-spacing: -.01em; margin-top: 4px; max-width: 27em; white-space: pre-line; text-wrap: pretty; }
+#own { color: var(--soft); font-size: 14px; margin-top: 12px; } #own:empty { display: none; }
 #side { width: 344px; overflow: auto; align-self: end; max-height: 100%; padding: 4px 4px 20px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; display: flex; flex-direction: column; gap: 14px; }
 #side:not(:has(> :not([hidden], :empty))) { display: none; } #side ol, #side ul { list-style: none; padding: 0; } #side > :empty { display: none; }
 #steps, #timers, #card, #jobs li, #side .fetch, .panes .fetch { background: var(--pane); border-radius: 18px; padding: 14px 18px !important; }
@@ -83,6 +87,7 @@ input[type=range] { display: block; width: 100%; height: 44px; margin-top: 4px; 
 .check { display: flex; gap: 14px; align-items: flex-start; margin-top: 14px; cursor: pointer; } .check b { display: block; font-weight: 520; color: var(--ink); } .check span { color: var(--soft); }
 .check input[type=checkbox] { appearance: none; flex: none; width: 40px; height: 24px; border-radius: 99px; background: var(--line); position: relative; cursor: pointer; transition: background .2s; } .check input[type=checkbox]::after { content: ''; position: absolute; inset: 3px auto 3px 3px; width: 18px; border-radius: 50%; background: var(--ink); transition: transform .2s, background .2s; } .check input[type=checkbox]:checked { background: var(--light); } .check input[type=checkbox]:checked::after { transform: translateX(16px); background: #0c1226; }
 .pick { background: var(--pane); border-radius: 18px; padding: 16px 20px; } .pick:has(:checked) { box-shadow: inset 0 0 0 2px var(--light); } .check input[type=radio] { flex: none; width: 18px; height: 18px; margin: 3px 0 0; accent-color: var(--light); }
+#o-phrase { display: grid; grid-template-columns: 1fr 1.7fr auto; gap: 14px; align-items: end; } #o-phrase label { margin: 0; } #o-learned { list-style: none; padding: 0; margin: 0; } #o-learned li { display: flex; justify-content: space-between; align-items: center; gap: 20px; padding: 14px 0; border-top: 1px solid var(--line); } #o-learned li:first-child { border: 0; } #o-learned b { display: block; font-size: 18px; font-stretch: 112%; font-weight: 480; } #o-learned :is(span, .none) { color: var(--soft); } #o-learned small { display: block; color: var(--soft); font-size: 14px; margin-top: 2px; }
 #o-notes { overflow-wrap: anywhere; margin-bottom: 12px; } #o-services { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 0 16px; } #o-add { display: grid; grid-template-columns: 1fr 1.6fr auto; gap: 10px; margin-top: 26px; align-items: end; } .foot { display: flex; justify-content: space-between; align-items: center; margin-top: 36px; }
 
 @media (max-width: 1060px) { #gauges { display: none; } #side { width: 300px; } }

@@ -14,7 +14,7 @@ On Linux, build the small input helper once: `mkdir -p app/hands/bin && gcc -O2 
 ## Tests
 
 ```sh
-node --test test/words.test.js test/notes.test.js test/risk.test.js
+node --test test/*.test.js
 ```
 
 `test/brains.manual.js` runs the real Claude Code and Codex programs against stand-in servers, so you can test the whole chain without an account.
@@ -25,9 +25,12 @@ node --test test/words.test.js test/notes.test.js test/risk.test.js
 | --- | --- |
 | `app/main` | Start-up, conversation logic, quick commands, notes, downloads |
 | `app/brains` | Claude, ChatGPT, Muse, the coder, and his character |
+| `app/mind` | His own brain. `net.js` runs the network, `plan.js` turns meaning into actions, `memory.js` keeps what he learned, `mind.js` decides |
 | `app/hands` | Everything he can do on the computer, per system |
 | `app/voice` | Hearing and speaking, in their own process. `aloud.js` writes numbers and prices out in words before he says them |
-| `app/ui` | The screen. `threads.js` draws his threads of light, `intro.js` is the opening, `voices` holds the lines he says before his voice is downloaded |
+| `app/ui` | The screen. `threads.js` draws his threads of light, `wake.js` draws him waking up, `awaken.js` plays it with music and voice, `intro.js` is the simple version for slow computers, `voices` holds the lines he says before his voice is downloaded |
+| `training` | How his own brain is trained and examined |
+| `studio` | Makes the music and the recorded lines of the intro |
 | `packaging` | Windows installer and Arch package |
 
 ## Adding an ability

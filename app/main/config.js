@@ -15,8 +15,10 @@ const DEFAULTS = {
   autostart: false,
   intro: true,               // the short intro when he opens
   setupDone: false,
+  awake: false,              // whether you have seen him wake up
   notesDir: '',              // where his notes go, empty = Documents/Jarvis notes
   history: true,
+  learn: true,               // he remembers how simple requests were solved and does them himself next time
   interrupt: true,           // talking over him makes him stop
   pace: 'quick',             // quick = faster brain, smart = stronger one
   taught: [],                // how his name comes out when you say it

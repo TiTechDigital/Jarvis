@@ -1,2 +1,2 @@
 { "name": "jarvis", "productName": "Jarvis", "version": "1.1.1", "description": "Voice assistant for this computer", "main": "main/main.js", "private": true, "license": "MIT",
-  "dependencies": { "7zip-bin": "5.2.0", "@muse-code/sdk": "1.5.1", "sherpa-onnx-node": "1.13.8" } }
+  "dependencies": { "7zip-bin": "5.2.0", "@muse-code/sdk": "1.5.1", "onnxruntime-web": "1.31.1", "sherpa-onnx-node": "1.13.8" } }

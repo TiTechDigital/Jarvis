@@ -1,0 +1,245 @@
+# What a person might really say. "practice" may be looked at while improving, "final" is only for the last check.
+# sentence | intent | slot=words ...      "other" means: leave it to the big brain
+[practice]
+Get Spotify up for me, would you? | open | target=spotify
+Fire up Steam, it's game night. | open | target=steam
+I feel like watching something on Netflix. | open | target=netflix
+Chrome, please. | open | target=chrome
+Can we have a look at my calendar? | open | target=my calendar
+Pop open the calculator. | open | target=the calculator
+I gotta check my Gmail real quick. | open | target=my gmail
+Bring me to YouTube. | open | target=youtube
+Would you kindly launch Photoshop? | open | target=photoshop
+Let's hop on Discord. | open | target=discord
+Open up my downloads. | open | target=my downloads
+I need Excel. | open | target=excel
+Start Visual Studio Code. | open | target=visual studio code
+Give me the terminal. | open | target=the terminal
+Get rid of Chrome. | close | target=chrome
+I'm finished with Photoshop, shut it. | close | target=photoshop
+You can kill Discord now. | close | target=discord
+Close this thing. | close |
+Shut Spotify down. | close | target=spotify
+Take me back to Firefox. | focus | target=firefox
+Bring Word to the front. | focus | target=word
+Look up the best pizza in Naples. | search | query=the best pizza in naples
+Find me some drum lessons on YouTube. | search | query=some drum lessons;service=youtube
+Google how tall Mount Everest is. | search | query=how tall mount everest is
+Search Amazon for a desk lamp. | search | query=a desk lamp;service=amazon
+Can you find videos about sharks on YouTube? | search | query=videos about sharks;service=youtube
+Search the web for used forklifts. | search | query=used forklifts
+Put some tunes on. | media_play |
+Alright, let the song keep going. | media_play |
+Hit play. | media_play |
+Hold on, pause the film. | media_pause |
+Stop that song for a second. | media_pause |
+Ugh, skip this one. | media_next |
+I hate this song, next. | media_next |
+Play me the one before. | media_prev |
+Go back to the song before this. | media_prev |
+Bring the volume to 40. | volume_set | value=40
+Volume at seventy five percent. | volume_set | value=seventy five
+Set the sound to twenty. | volume_set | value=twenty
+I can barely hear this. | volume_up |
+Pump it up a bit. | volume_up |
+It's way too quiet. | volume_up |
+Man, that's loud. | volume_down |
+Turn that down, I'm on the phone. | volume_down |
+A little softer, please. | volume_down |
+Kill the sound. | mute |
+Put yourself on mute. | mute |
+Turn the sound back on. | unmute |
+Give me the audio back. | unmute |
+Brightness to 30 percent. | bright_set | value=30
+The screen is way too dark. | bright_up |
+Make my screen a bit brighter. | bright_up |
+This screen is killing my eyes. | bright_down |
+Could you dim the display a little? | bright_down |
+Do you happen to know what time it is? | time |
+What's the time right now? | time |
+Which day are we on? | date |
+What's the date again? | date |
+How much juice does the laptop have left? | battery |
+Is my battery nearly empty? | battery |
+How's the computer holding up? | status |
+Is it cold outside? | weather |
+What's it like outside in Turin? | weather | city=turin
+Do I need a jacket today? | weather |
+Give me ten minutes for the pasta. | timer_set | duration=ten minutes;label=the pasta
+Remind me in half an hour to move the car. | timer_set | duration=half an hour;label=move the car
+Wake me at seven thirty. | timer_set | clock=seven thirty
+Set a 5 minute timer. | timer_set | duration=5 minute
+Forget the timer. | timer_cancel |
+How long left on my timer? | timer_list |
+Tuck this window away. | minimize |
+Make this window as big as it goes. | maximize |
+Put this on the left side. | snap_left |
+Throw Chrome on the right half. | snap_right | target=chrome
+Get all these windows out of my face. | show_desktop |
+Lock my screen, I'm grabbing coffee. | lock |
+Put the machine to sleep. | sleep |
+Give it a reboot. | restart |
+Turn the computer off for tonight. | shutdown |
+That was great, thanks. | thanks |
+Hey there, are you listening? | greet |
+Find the PDF I downloaded yesterday and open it. | other |
+What does this error mean? | other |
+Reply to this email that I will be there on Friday. | other |
+Build me a landing page for a bakery. | other |
+Remember that the launch is in March. | other |
+Put my holiday photos in a new folder. | other |
+What do you think about Chrome? | other |
+How do I close a pull request? | other |
+Why is Spotify so slow today? | other |
+Don't close anything. | other |
+I closed the window because it was cold. | other |
+Tell Marco the music was too loud. | other |
+Play Bohemian Rhapsody. | other |
+Is the shop open? | other |
+Open the second result. | other |
+What's the weather going to be on Saturday? | other |
+What time is it in Tokyo? | other |
+Write a reminder about the timer bug. | other |
+Uninstall Discord. | other |
+Who invented the light bulb? | other |
+Make the heading a bit bigger. | other |
+Delete the last sentence. | other |
+Summarise this page for me. | other |
+My brother opened a restaurant in Tirana. | other |
+How many people live in Milan? | other |
+Turn the kitchen lights off. | other |
+Search my documents for the lease. | other |
+Remind me tomorrow morning to call the bank. | other |
+Send Luca the file that is on my desktop. | other |
+What is eighteen percent of 240? | other |
+Translate good morning into Albanian. | other |
+Can you help me choose a new monitor? | other |
+Shut the window when it starts raining. | other |
+Click on the play button. | other |
+Mark all my emails as read. | other |
+Is it better to lock or to sleep the computer? | other |
+Explain how a battery works. | other |
+Apri la mia posta e rispondi a Luca. | other |
+Che tempo fa domani? | other |
+[final]
+Yo, throw YouTube on. | open | target=youtube
+I'd like to use Blender now. | open | target=blender
+Can you get WhatsApp going? | open | target=whatsapp
+Hand me the notepad. | open | target=the notepad
+Let me into Outlook. | open | target=outlook
+Show my pictures folder. | open | target=my pictures folder
+I want to go on Reddit for a bit. | open | target=reddit
+Could you load Figma? | open | target=figma
+Get the browser up. | open | target=the browser
+OBS, start it. | open | target=obs
+Take me over to LinkedIn. | open | target=linkedin
+Need Telegram open. | open | target=telegram
+Start my email. | open | target=my email
+Let's see what's on Twitch. | open | target=twitch
+I don't need Slack any longer, close it. | close | target=slack
+Exit Steam please. | close | target=steam
+Close that window. | close |
+Turn Zoom off. | close | target=zoom
+Make Teams disappear, close it. | close | target=teams
+Flip over to Excel. | focus | target=excel
+I want the Telegram window in front. | focus | target=telegram
+Look for cheap flights to Barcelona. | search | query=cheap flights to barcelona
+Pull up trailers on YouTube for the new Batman. | search | service=youtube
+Check Wikipedia for Alan Turing. | search | query=alan turing;service=wikipedia
+Google the opening hours of Ikea. | search | query=the opening hours of ikea
+Find wireless earbuds on Amazon. | search | query=wireless earbuds;service=amazon
+Look online for a plumber. | search | query=a plumber
+Get the music going again. | media_play |
+You can carry on with the film. | media_play |
+Start the video. | media_play |
+Freeze the video there. | media_pause |
+Music off for a moment please. | media_pause |
+Nah, next track. | media_next |
+Give me a different song. | media_next |
+What came before that? Play the previous track. | media_prev |
+Once more the last song. | media_prev |
+Drop the volume to 15. | volume_set | value=15
+Sound to a hundred percent. | volume_set | value=a hundred
+Set volume sixty. | volume_set | value=sixty
+I can't make out what they're saying, louder. | volume_up |
+Give it some more volume. | volume_up |
+Could you turn this up? | volume_up |
+My ears are bleeding, turn it down. | volume_down |
+It's too loud in here. | volume_down |
+Not so loud. | volume_down |
+Silence the computer. | mute |
+Sound off, please. | mute |
+Bring the sound back. | unmute |
+You can unmute now. | unmute |
+Put the brightness at fifty. | bright_set | value=fifty
+Screen brightness 80. | bright_set | value=80
+I can hardly see my display, brighten it. | bright_up |
+Too bright, dim the screen. | bright_down |
+Turn the brightness down a touch. | bright_down |
+Got the time? | time |
+Tell me how late it is. | time |
+What day of the week is it today? | date |
+Today's date, please. | date |
+How's my battery? | battery |
+Do I have enough battery? | battery |
+How much memory is in use? | status |
+How's the weather looking? | weather |
+How warm is it in Rome today? | weather | city=rome
+Is it going to rain today? | weather |
+Start a timer, fifteen minutes. | timer_set | duration=fifteen minutes
+Ping me in 20 minutes to check the oven. | timer_set | duration=20 minutes;label=check the oven
+Alarm for 6:45. | timer_set | clock=6:45
+Three minutes for the tea, go. | timer_set | duration=three minutes;label=the tea
+Kill the alarm. | timer_cancel |
+How much time is left on the timer? | timer_list |
+Hide this window. | minimize |
+Blow this window up to full size. | maximize |
+Move the window to the left half. | snap_left |
+Stick Word on the right. | snap_right | target=word
+Let me see my desktop. | show_desktop |
+Lock the PC while I'm gone. | lock |
+Send the laptop to sleep. | sleep |
+Reboot the machine, please. | restart |
+Power the PC down. | shutdown |
+Cheers, mate. | thanks |
+Good evening, Jarvis. | greet |
+Open the folder with my invoices and sort them by date. | other |
+Look at my screen and tell me what's wrong. | other |
+Write an email to my landlord about the heating. | other |
+Create a small game about a frog. | other |
+What did I ask you yesterday about the contract? | other |
+Rename these files with today's date. | other |
+Is Firefox better than Chrome? | other |
+How can I make my battery last longer? | other |
+Why did the music stop? | other |
+Never open Steam during work. | other |
+She turned the volume up and danced. | other |
+Ask Anna if the meeting is closed. | other |
+Play the new Dua Lipa album. | other |
+When does the pharmacy open? | other |
+Close the third tab. | other |
+Will it snow in Turin next week? | other |
+What's the time difference with New York? | other |
+Fix the timer in my website. | other |
+Update Photoshop. | other |
+Who won the match last night? | other |
+Move the logo to the left. | other |
+Copy this text into a new document. | other |
+Read me the first paragraph. | other |
+We opened a new warehouse in Durres. | other |
+How far is the moon? | other |
+Switch the heating on. | other |
+Find the contract in my downloads. | other |
+Wake me up every weekday at seven. | other |
+Post this picture on Instagram. | other |
+What's 45 times 12? | other |
+How do you say thank you in Japanese? | other |
+Which laptop should I buy? | other |
+If Anna calls, pause the music. | other |
+Type my address here. | other |
+Archive the newsletter mails. | other |
+Should I restart or shut down? | other |
+What does the battery icon mean? | other |
+Cerca un volo per Londra e mandalo a Marco. | other |
+Metti la musica e abbassa le luci. | other |
+I'm so tired of this project. | other |

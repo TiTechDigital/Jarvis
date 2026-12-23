@@ -8,6 +8,7 @@
 </head>
 <body data-state="idle" data-scene="dark">
 <canvas id="threads" aria-hidden="true"></canvas>
+<div id="wake" aria-hidden="true" hidden></div>
 <header>
   <strong class="wake">Jarvis</strong>
   <nav class="home-only">
@@ -23,6 +24,7 @@
     <p id="now" role="status">Starting up</p>
     <p id="you"></p>
     <p id="reply"></p>
+    <p id="own"></p>
   </section>
   <aside id="side" aria-label="What he is doing">
     <div id="ask" hidden><p id="ask-by"></p><p id="ask-what"></p><div class="row"><button class="yes" id="yes">Yes, do it</button><button class="no" id="no">No</button></div><p class="hint">Or just say yes or no.</p></div>
@@ -54,7 +56,7 @@
 
 <dialog id="settings" aria-label="Settings">
   <div class="top"><h1>Settings</h1><button class="yes" id="close-settings">Done</button></div>
-  <div class="tabs" role="tablist" aria-orientation="vertical"><button role="tab" data-tab="voice">Voice and hearing</button><button role="tab" data-tab="brains">Brains</button><button role="tab" data-tab="control">Control</button><button role="tab" data-tab="you">You and notes</button><button role="tab" data-tab="services">Services</button></div>
+  <div class="tabs" role="tablist" aria-orientation="vertical"><button role="tab" data-tab="voice">Voice and hearing</button><button role="tab" data-tab="brains">Brains</button><button role="tab" data-tab="learned">What he learned</button><button role="tab" data-tab="control">Control</button><button role="tab" data-tab="you">You and notes</button><button role="tab" data-tab="services">Services</button></div>
   <div class="panes">
   <section role="tabpanel" data-pane="voice"><h2>His voice</h2><div class="voices" data-voices role="radiogroup" aria-label="Voice"></div><div class="fetch" hidden><p></p><i></i><button class="no" hidden></button></div>
     <div class="pair"><label>Speed<input type="range" id="o-speed" min="0.8" max="1.35" step="0.05"></label><div class="row"><button class="no" id="o-try">Hear him at this speed</button></div></div>
@@ -65,12 +67,16 @@
     <label>Names and words he should know<textarea id="o-words" rows="3" placeholder="One per line: people, places, projects"></textarea></label></section>
   <section role="tabpanel" data-pane="brains" hidden><h2>Brains</h2><div class="links" data-links></div><label class="check"><input type="checkbox" class="o-plan"><span><b>Use my plans only</b>Ignore pay-per-use API keys found on this computer, so nothing extra is billed.</span></label>
     <label class="half">How he thinks<select id="o-pace"><option value="quick">Quick, answers sooner</option><option value="smart">Smart, takes longer</option></select></label></section>
+  <section role="tabpanel" data-pane="learned" hidden><h2>His own brain</h2><p id="o-mind"></p>
+    <label class="check"><input type="checkbox" id="o-learn"><span><b>Learn from what I ask</b>When the big brain has done something simple for you, he remembers how and does it himself next time. Needs the history to be on.</span></label>
+    <h2>Teach him something</h2><form id="o-phrase"><label>When I say<input id="o-phrase-say" maxlength="90" placeholder="movie night"></label><label>do this<input id="o-phrase-do" maxlength="200" placeholder="open Netflix and set the volume to 40"></label><button class="yes">Teach him</button></form><p class="msg" id="o-phrase-msg" role="status"></p>
+    <h2>What he knows from you</h2><ul id="o-learned"></ul><div class="row teach"><button class="quiet" id="o-forget" hidden>Forget everything</button></div></section>
   <section role="tabpanel" data-pane="control" hidden><h2>What he may do without asking</h2>
     <label class="check pick"><input type="radio" name="control" value="ask"><span><b>Ask first</b>He checks with you before sending, deleting, installing or running commands.</span></label>
     <label class="check pick"><input type="radio" name="control" value="free"><span><b>Free hand</b>He only checks before buying something, shutting down or commands that could do damage.</span></label>
     <h2>Starting</h2><label class="check"><input type="checkbox" id="o-auto"><span><b>Start when the computer starts</b></span></label>
     <label class="check"><input type="checkbox" id="o-intro"><span><b>Play the short intro when he opens</b></span></label>
-    <div class="row teach"><button class="no" id="o-again">Watch the full intro and set up again</button></div></section>
+    <div class="row teach"><button class="no" id="o-watch">Watch him wake up</button><button class="no" id="o-again">Set up again</button></div></section>
   <section role="tabpanel" data-pane="you" hidden><h2>You</h2><div class="pair"><label>Name<input id="o-name" maxlength="40"></label><label>City<input id="o-city" maxlength="60"></label><label>He answers to<input id="o-wake" maxlength="20"></label></div>
     <h2>Notes</h2><p id="o-notes"></p><div class="row"><button class="no" id="o-notes-open">Open the folder</button><button class="no" id="o-notes-pick">Choose another</button></div><label class="check"><input type="checkbox" id="o-history"><span><b>Save a history of what we say</b></span></label>
     <p class="foot"><span id="o-about"></span><button class="quiet" id="o-log">Show the log file</button></p></section>

@@ -136,6 +136,7 @@ port0.on('message', async (e) => {
     else if (m.t === 'ears') { loadVad(); await loadEar(m.dir); try { loadSpot(); } catch (err) { tell({ t: 'fault', what: 'name', msg: String(err.message || err) }); } tell({ t: 'ready', what: 'ears' }); }
     else if (m.t === 'voice') { const p = chain.then(() => loadMouth(m.dir, m.kind)); chain = p.catch(() => {}); await p; tell({ t: 'ready', what: 'voice' }); }
     else if (m.t === 'say') say(m.id, m.seq, m.text, m.last);
+    else if (m.t === 'line') chain = chain.then(async () => { const r = await make(m.text); if (r.samples.length) ui?.postMessage({ t: 'line', key: m.key, ...r }); }).catch((err) => tell({ t: 'fault', what: 'voice', msg: String(err.message || err) }));
     else if (m.t === 'prepare') prepare(m.list);
     else if (m.t === 'hush') epoch++;
     else if (m.t === 'hearing') hearing = m.on;

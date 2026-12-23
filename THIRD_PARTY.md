@@ -9,13 +9,15 @@ The installers also contain the parts below. One of them, espeak-ng, is under GP
 | [Electron and Chromium](https://github.com/electron/electron) | App shell | MIT and others, listed in `LICENSES.chromium.html` |
 | [sherpa-onnx 1.13.8](https://github.com/k2-fsa/sherpa-onnx/tree/v1.13.8) | Speech engine | Apache 2.0 |
 | [espeak-ng](https://github.com/espeak-ng/espeak-ng), inside sherpa-onnx | Pronunciation | GPL 3.0 or later |
-| [ONNX Runtime](https://github.com/microsoft/onnxruntime) | Runs the speech models | MIT |
+| [ONNX Runtime](https://github.com/microsoft/onnxruntime) | Runs the speech models and his own brain | MIT |
 | [Silero VAD](https://github.com/snakers4/silero-vad) | Notices when someone speaks | MIT |
 | [Keyword spotter, zipformer 3.3M](https://github.com/k2-fsa/sherpa-onnx/releases/tag/kws-models) by k2-fsa | Notices his name | Apache 2.0 |
+| [all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2), in `app/assets/brain` | The base of his own brain. We trained it further on simple requests, see `training`, so it is a changed version | Apache 2.0 |
+| [MASSIVE](https://github.com/alexa/massive) by Amazon | Part of the sentences he was trained on. The data itself is not included | CC BY 4.0 |
 | [7-Zip](https://www.7-zip.org) (Windows only) | Unpacks downloads | LGPL 2.1 |
 | [Muse Code SDK](https://github.com/meta-models/muse-code-sdk) | Talks to Muse | MIT |
 | [Mona Sans](https://github.com/github/mona-sans) | Font | SIL OFL 1.1 |
-| Recorded lines in `app/ui/voices`, made with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) and [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) | What he says during set up | See the voices below |
+| Recorded lines in `app/ui/voices`, made with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) and [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) | What he says during set up and when he wakes up | See the voices below |
 
 Downloaded on first start, straight from the project that publishes them, and checked against a fixed fingerprint:
 

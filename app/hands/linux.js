@@ -48,8 +48,9 @@ module.exports = function linux({ clipboard, resources }) {
 
   // ---- apps -----------------------------------------------------------------
   let apps = null, appsAt = 0;
-  function listApps() {
-    if (apps && Date.now() - appsAt < 60000) return apps;
+  function listApps(fresh = false) {
+    // The list you have is used at once. A fresh one is read just after, so opening never waits for it.
+    if (apps && !fresh) { if (Date.now() - appsAt > 60000) { appsAt = Date.now(); setTimeout(() => { try { listApps(true); } catch {} }, 1500).unref(); } return apps; }
     const dirs = [path.join(os.homedir(), '.local/share'), ...(env.XDG_DATA_DIRS || '/usr/local/share:/usr/share').split(':'), '/var/lib/flatpak/exports/share', path.join(os.homedir(), '.local/share/flatpak/exports/share')];
     const seen = new Map();
     for (const d of [...new Set(dirs)]) {

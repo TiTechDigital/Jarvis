@@ -2,7 +2,7 @@
 export class Sound {
   constructor({ onLevel, onSpoken, onWord, onMic, onClip }) { Object.assign(this, { onLevel, onSpoken, onWord, onMic, onClip }); this.port = null; this.playing = new Map(); this.spec = new Float32Array(32); this.gen = 0; this.dead = -1; }
   out() { if (!this.ac) { this.ac = new AudioContext({ latencyHint: 'interactive' }); this.an = this.ac.createAnalyser(); this.an.fftSize = 1024; this.an.smoothingTimeConstant = .55; this.bus = this.ac.createGain(); this.bus.connect(this.an); this.an.connect(this.ac.destination); this.bins = new Uint8Array(this.an.frequencyBinCount); this.next = 0; } if (this.ac.state === 'suspended') this.ac.resume(); return this.ac; }
-  attach(port) { this.port = port; port.onmessage = (e) => { if (e.data.t === 'pcm') this.play(e.data); }; port.start(); }
+  attach(port) { this.port = port; port.onmessage = (e) => { if (e.data.t === 'pcm') this.play(e.data); else if (e.data.t === 'line') this.onLine?.(e.data); }; port.start(); }
   play({ id, rate, samples, last, text }) {
     if (id <= this.dead) return; const ac = this.out(), p = this.playing.get(id) || { left: 0, last: false, nodes: [] }; this.playing.set(id, p); if (last) p.last = true;
     if (samples.length) { const b = ac.createBuffer(1, samples.length, rate); b.copyToChannel(samples, 0); const n = ac.createBufferSource(); n.buffer = b; n.connect(this.bus); const at = Math.max(ac.currentTime + .015, this.next); n.start(at); this.next = at + b.duration + .03; p.left++; p.nodes.push(n); const wait = Math.max(0, (at - ac.currentTime) * 1000); setTimeout(() => id > this.dead && this.onWord?.(id, text), wait); let over = false; n.onended = () => { if (over) return; over = true; p.left--; this.done(id, p); }; setTimeout(() => n.onended?.(), wait + b.duration * 1000 + 700); }
@@ -19,6 +19,22 @@ export class Sound {
     this.quiet(); const mine = this.clipN = (this.clipN || 0) + 1, ac = this.out(); let b; try { b = await ac.decodeAudioData(await (await fetch(`voices/${name}.ogg`)).arrayBuffer()); } catch (e) { console.warn('clip', name, e.message); return; } if (mine !== this.clipN) return;
     const n = ac.createBufferSource(); n.buffer = b; n.connect(this.bus); this.clipping = n; this.muted = true; n.start(); this.onClip?.(); return new Promise((ok) => { n.onended = () => { if (this.clipping === n) { this.clipping = null; this.muted = false; this.onClip?.(); } ok(); }; });
   }
+  async file(name) { return this.out().decodeAudioData(await (await fetch(name)).arrayBuffer()); }
+  /** All his lines for the awakening are in one file per voice. This cuts it into single lines. */
+  async cut(id) {
+    const ac = this.out(), o = {}; try { const at = (await (await fetch('voices/awaken.json')).json())[id], b = await this.file(`voices/${id}-awaken.ogg`), r = b.sampleRate; for (const [k, [from, secs]] of Object.entries(at)) { const c = ac.createBuffer(1, Math.ceil(secs * r), r); c.copyToChannel(b.getChannelData(0).subarray(Math.floor(from * r), Math.floor(from * r) + c.length), 0); o[k] = c; } } catch (e) { console.warn('lines', e.message); } return o;
+  }
+  /** Says one ready-made line over the music. */
+  line(b) { const n = this.out().createBufferSource(); n.buffer = b; const g = this.ac.createGain(); let e = 0, m = 0, k = 0; for (const v of b.getChannelData(0)) { const a = Math.abs(v); if (a > .02) { e += a * a; k++; } if (a > m) m = a; } g.gain.value = Math.min(.9 / (m || 1), .15 / Math.sqrt(e / (k || 1) || 1));   // every line equally loud
+    n.connect(g).connect(this.bus); this.clipping = n; this.muted = true; n.onended = () => { if (this.clipping === n) { this.clipping = null; this.muted = false; } }; n.start(); }
+  /** The music of the intro. time() is its clock, back() makes room for a line. */
+  async score(name) {
+    const ac = this.out(), g = ac.createGain(), n = ac.createBufferSource(); let b = null; try { b = await this.file(`music/${name}.ogg`); } catch (e) { console.warn('music', e.message); } g.connect(ac.destination); if (b) { n.buffer = b; n.connect(g); }
+    const t0 = ac.currentTime + .06, w0 = performance.now(); if (b) n.start(t0); const late = () => (ac.outputLatency || 0) * (ac.outputLatency < .5);
+    return { time: () => ac.state === 'running' ? Math.max(0, ac.currentTime - t0 - late()) : (performance.now() - w0) / 1000, back: (secs) => { const t = ac.currentTime; g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(.5, t, .05); g.gain.setTargetAtTime(1, t + secs, .22); }, stop: (secs) => { const t = ac.currentTime; g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, secs / 4); setTimeout(() => { try { n.stop(); } catch {} g.disconnect(); }, secs * 1000 + 200); } };
+  }
+  /** How loud he is right now, 0 to 1. */
+  loud() { if (!this.clipping) return this.lv = (this.lv || 0) * .86; const x = this.wavy ||= new Float32Array(1024); this.an.getFloatTimeDomainData(x); let e = 0; for (const v of x) e += v * v; const l = Math.min(1, Math.sqrt(e / x.length) * 6); this.lv = (this.lv || 0) + (l - (this.lv || 0)) * (l > (this.lv || 0) ? .6 : .18); return this.lv; }
   quiet() { this.clipN = (this.clipN || 0) + 1; const n = this.clipping; if (n) { this.clipping = null; this.muted = false; try { n.stop(); } catch {} this.onClip?.(); } }
   /** The sound under the intro: a low note that opens into a chord. */
   swell(secs) {

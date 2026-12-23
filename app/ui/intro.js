@@ -1,5 +1,5 @@
-// The first thing you see. One thread is drawn across the dark, opens into the whole
-// bundle and spells his name. Long with his voice the first time, three seconds after that.
+// The simple intro, for computers that cannot show the awakening: one thread is drawn across the
+// dark, opens into the whole bundle and spells his name.
 const wait = (ms, signal) => new Promise((ok) => { if (signal.aborted) return ok(); const t = setTimeout(ok, ms); signal.addEventListener('abort', () => { clearTimeout(t); ok(); }, { once: true }); });
 
 export async function intro({ threads, sound, name, long, line, signal }) {
