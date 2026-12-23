@@ -64,8 +64,8 @@ class Eyes {
   // ---- your hand as the mouse ------------------------------------------------------------------
   hand(m) {
     if (!this.on.mouse || !this.live) { this.letGo(); return false; } const now = Date.now(), H = this.hands, bad = (e) => { if (!this.sore) { this.sore = true; this.log('hand mouse: ' + e.message); this.ui({ t: 'eyes', do: 'did', text: e.message }); } };
-    if (!H.wayland && this.put.length && !this.down) { const c = this.screen.getCursorScreenPoint(); if (this.put.every((p) => Math.hypot(p[0] - c.x, p[1] - c.y) > 60)) { this.pause = now + 1500; this.put = []; } }   // you took the real mouse, so the hand waits
-    if (now < this.pause && !this.down) return false;
+    if (!H.wayland && this.put.length) { const c = this.screen.getCursorScreenPoint(); if (this.put.every((p) => Math.hypot(p[0] - c.x, p[1] - c.y) > 60)) { this.letGo(); this.pause = now + 1500; } }   // you took the real mouse, so the hand waits
+    if (now < this.pause) return false;
     if (m.at) { const d = this.screen.getPrimaryDisplay().bounds, x = d.x + Math.min(1, Math.max(0, m.at[0])) * (d.width - 1), y = d.y + Math.min(1, Math.max(0, m.at[1])) * (d.height - 1); this.put.push([x, y]); if (this.put.length > 12) this.put.shift(); this.want = [x, y]; if (!this.going) this.go(bad); }
     if (m.press && !this.down) { this.down = m.press; Promise.resolve(H.press(m.press, true)).catch(bad); } if (m.release && this.down) { H.press(this.down, false)?.catch?.(bad); this.down = ''; } if (m.wheel) H.mouse('scroll', { steps: Math.max(-8, Math.min(8, Math.round(m.wheel))) }).catch(bad); return true;
   }
