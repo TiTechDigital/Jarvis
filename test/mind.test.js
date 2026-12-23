@@ -7,9 +7,9 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'jarvis-mind-')); let n = 0; c
 const APPS = ['Spotify', 'Firefox', 'Google Chrome', 'Discord', 'Calculator', 'Obsidian', 'Visual Studio Code', 'Steam'].map((name) => ({ name, words: '' }));
 
 /** A whole Jarvis without a screen: every tool only writes down what it would do. */
-async function him({ brain = async () => 'Very well.', file = path.join(dir, `${++n}.json`), learn = true } = {}) {
+async function him({ brain = async () => 'Very well.', file = path.join(dir, `${++n}.json`), learn = true, open = [] } = {}) {
   const did = [], said = [], asked = [], shown = [], values = { wake: 'Jarvis', userName: '', services: DEFAULT_SERVICES, control: 'ask', followUp: false, patience: 1, words: '', taught: [], city: 'Milan', learn };
-  const cfg = { get: (k) => values[k], set: (p) => Object.assign(values, p) }, hands = { name: 'test', shell: 'bash', listApps: async () => APPS, windows: async () => [{ id: '1', app: 'Spotify', title: 'Jazz', active: true }, { id: '2', app: 'Firefox', title: 'News' }], battery: async () => null };
+  const cfg = { get: (k) => values[k], set: (p) => Object.assign(values, p) }, hands = { name: 'test', shell: 'bash', listApps: async () => APPS, windows: async () => [{ id: '1', app: 'Spotify', title: 'Jazz', active: true }, { id: '2', app: 'Firefox', title: 'News' }, ...open], battery: async () => null };
   const real = makeTools({ hands, cfg, notes: { recall: () => [] }, shell: {}, folder: (k) => '/home/x/' + k }), wrong = new Set();
   const list = real.list.map((t) => ({ ...t, run: async (a) => { if (wrong.has(t.name)) throw new Error('did not work'); if (t.name === 'open_app' && !real.matchApp(APPS, a.name) && !DEFAULT_SERVICES.some((s) => s.name.toLowerCase() === a.name.toLowerCase())) throw new Error('I could not find it'); did.push([t.name, t.name === 'open_app' ? { ...a, name: a.name.replace(/(^| )[a-z]/g, (c) => c.toUpperCase()) } : a]); return 'ok'; } })), tools = { list, get: (x) => list.find((t) => t.name === x) };
   const mind = new Mind({ dir: path.join(__dirname, '..', 'app', 'assets', 'brain'), file, hands, tools, services: () => DEFAULT_SERVICES, on: () => values.learn }); assert.ok(await mind.start(), 'the network must start');
@@ -23,6 +23,10 @@ test('numbers, lengths and times, said or written', () => {
   for (const [s, w] of [['30', 30], ['thirty five', 35], ['35%', 35], ['max', 100], ['a hundred', 100], ['banana', null]]) assert.equal(number(s), w, s);
   for (const [s, w] of [['ten minutes', 10], ['an hour and a half', 90], ['1.5 hours', 90], ['half an hour', 30], ['1 hour and 20 minutes', 80], ['30 seconds', .5], ['tea', null]]) assert.equal(minutes(s), w, s);
   const now = new Date(2026, 11, 23, 14, 0); for (const [s, o, w] of [['7', { morning: true }, '07:00'], ['7:30 pm', {}, '19:30'], ['half past six', {}, '18:30'], ['quarter to 8', {}, '19:45'], ['noon', {}, '12:00'], ['12 am', {}, '00:00'], ['3 p.m.', {}, '15:00'], ['1', {}, '01:00'], ['banana', {}, null]]) assert.equal(clock(s, { ...o, now }), w, s);
+});
+
+test('leaves his own window alone, under the old name and the new one', async () => {
+  for (const app of ['Jarvis', 'TiJarvis', 'tijarvis']) { const j = await him({ open: [{ id: '3', app, title: app }] }); for (const t of ['minimize TiJarvis', 'put TiJarvis on the left side']) assert.deepEqual((await j.say(t)).did, [], `${t} (${app})`); assert.deepEqual((await j.say('minimize Spotify')).did, [['window', { action: 'minimize', name: 'Spotify' }]]); }
 });
 
 test('understands the same wish in many words, and does it himself', async () => {

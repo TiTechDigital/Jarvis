@@ -107,7 +107,7 @@ module.exports.make = ({ hands, tools, services, memory, project = () => null })
   }
   /** An open window of that program. The title alone does not count: it could be one tab of many. */
   async function windowOf(raw) {
-    const l = (await hands.windows().catch(() => [])).filter((w) => !/^jarvis$/i.test(w.app)); if (!l.length) return { l }; const f = await find(raw), want = [plain(raw), f && flat(f.name)].filter(Boolean);
+    const l = (await hands.windows().catch(() => [])).filter((w) => !/^(ti)?jarvis$/i.test(w.app)); if (!l.length) return { l }; const f = await find(raw), want = [plain(raw), f && flat(f.name)].filter(Boolean);
     const hit = l.find((w) => want.some((n) => score(w.app, n) >= 74 || flat(w.app).split(' ').includes(n) || (n.split(' ').pop().length > 3 && flat(w.app).split(' ').includes(n.split(' ').pop())))); return { l, hit, f };
   }
   const service = (raw) => { const n = plain(raw || ''); const [s, k] = best(services().filter((x) => x.on), n); return k >= 66 ? s : /^maps?$/.test(n) ? services().find((x) => x.on && x.name === 'Google Maps') : null; };

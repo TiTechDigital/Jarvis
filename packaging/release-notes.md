@@ -3,6 +3,19 @@
 
 On first start he downloads his voice and hearing once, about 620 MB with Robert or 840 MB with Heart, and then you sign in to Claude or ChatGPT.
 
+The program is now called **TiJarvis**. The one you talk to is still Jarvis: say "Jarvis", as before. An update keeps your name, settings, voices and notes.
+
+## New in 1.3.0
+
+- **He can see you, if you want.** Face detection, body tracking, movement, gestures, objects, and your hand as the mouse. He asks for each one, and you can skip any and switch it on later in Settings. The picture stays on your computer and is never saved.
+- **TiTech Man.** A 3D suit that is built in front of you and then closes around you in the picture.
+- **He keeps a notebook.** While Claude codes or ChatGPT works through a task, he writes down how it was done and uses it next time.
+- **He trains on your words** when you are away, on your computer, and keeps the result only if he got better.
+- **You see that he hears you.** A small round Jarvis stays on the screen when you leave his window. On Wayland the icon near the clock shows it.
+- **A new logo.**
+
+Switching on all of his eyes downloads about 23 MB, once.
+
 ## New in 1.2.0
 
 - **A brain of his own.** A small neural network on your computer understands simple requests by meaning and does them at once, without the internet. What it is not sure about goes to Claude or ChatGPT as before. English only for now.

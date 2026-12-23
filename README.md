@@ -1,6 +1,6 @@
 <p align="center"><img src="app/assets/icon.png" width="96" alt=""></p>
-<h1 align="center">Jarvis</h1>
-<p align="center">Say his name and he runs your computer.<br>A voice assistant for Windows and Arch Linux that thinks with the Claude or ChatGPT plan you already pay for.</p>
+<h1 align="center">TiJarvis</h1>
+<p align="center">Meet Jarvis. Say his name and he runs your computer.<br>A voice assistant for Windows and Arch Linux that thinks with the Claude or ChatGPT plan you already pay for.</p>
 
 <p align="center"><img src="docs/demo.webp" width="880" alt="Demo: Jarvis tells the time, files a PDF and asks before emptying a folder"></p>
 
@@ -19,8 +19,8 @@
 - **He asks first.** Sending, deleting, installing and buying wait for your yes. A red Stop button ends everything at once.
 - **He remembers in plain notes.** History and memory are Markdown files. If you use Obsidian, they go into your vault.
 - **He has a small brain of his own.** A neural network on your computer understands simple requests at once, however you say them, without the internet and without using your plan. [How it is made](training/README.md).
-- **You see that he hears you.** Leave his window and a small round Jarvis stays in the corner. Its ring moves with every sound he hears, and a bubble shows your words and his answer. Click it to open him, drag it anywhere, or switch it off in the settings. It hides during full-screen films and games until you call him. Not on Wayland, which does not let programs place their own windows.
-- **He can see you.** If you like, he uses your webcam: face detection, body tracking, movement, gestures and objects, and your hand as the mouse. He asks for each one, shows you how it is switched on, and you can skip any of them. While you decide, TiTech Man stands on the screen, a suit of 251 plates; say yes and it is built in front of you, then closes around you in the picture. Everything happens on your computer. No picture is saved or sent.
+- **You see that he hears you.** Leave his window and a small round Jarvis stays in the corner. Its ring moves with every sound he hears, and a bubble shows your words and his answer. Click it to open him, drag it anywhere, or switch it off in the settings. It hides during full-screen films and games until you call him. On Wayland programs may not place their own windows; there the icon near the clock turns blue when he listens and grey when he cannot hear you.
+- **He can see you.** If you like, he uses your webcam: face detection, body tracking, movement, gestures and objects, and your hand as the mouse. He asks for each one, shows you how it is switched on, and you can skip any of them. While you decide, TiTech Man stands on the screen, a suit of 291 plates; say yes and it is built in front of you, then closes around you in the picture. Everything happens on your computer. No picture is saved or sent.
 - **He learns.** Tell him "when I say movie night, open Netflix and set the volume to 40". He also remembers how simple requests were solved, and does them himself next time. Settings shows all of it, and you can delete any of it.
 - **He keeps a notebook.** While Claude codes or ChatGPT works through a task, he writes down how it was done: the steps, what went wrong and what solved it, how the project starts, and what you thought of it. Next time Claude and ChatGPT get the fitting notes first, and "start my shop project" works without either of them. The notes are plain Markdown in the folder `Know-how`, next to his other notes. Delete a page and he has forgotten it.
 - **He trains on your words.** When you are away he practises on what you said, on your computer. He then tests himself on sentences of yours he had not practised, and keeps the result only if he got better without new mistakes.
@@ -99,4 +99,4 @@ Running from source, tests and a map of the code are in [CONTRIBUTING.md](CONTRI
 
 The code is [MIT](LICENSE). The ready-made installers include espeak-ng and are distributed under GPL 3.0; see [THIRD_PARTY.md](THIRD_PARTY.md).
 
-Jarvis is an independent project. It is not made or endorsed by Anthropic, OpenAI, Meta, Marvel or Disney.
+TiJarvis is an independent project. It is not made or endorsed by Anthropic, OpenAI, Meta, Marvel or Disney.

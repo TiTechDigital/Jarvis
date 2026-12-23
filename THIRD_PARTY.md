@@ -29,6 +29,6 @@ Downloaded on first start, straight from the project that publishes them, and ch
 | [MediaPipe models](https://ai.google.dev/edge/mediapipe/solutions/guide) by Google for faces, bodies, hands and objects, only for the abilities you activate | Apache 2.0 |
 | [Parakeet TDT 0.6b v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) speech recognition by NVIDIA | CC BY 4.0 |
 
-Claude Code (Anthropic), Codex (OpenAI) and Muse Code (Meta) are not part of Jarvis. They are downloaded unmodified from their makers only when you press Connect, and their own terms apply. Weather data comes from [Open-Meteo](https://open-meteo.com) (CC BY 4.0).
+Claude Code (Anthropic), Codex (OpenAI) and Muse Code (Meta) are not part of TiJarvis. They are downloaded unmodified from their makers only when you press Connect, and their own terms apply. Weather data comes from [Open-Meteo](https://open-meteo.com) (CC BY 4.0).
 
-Jarvis is an independent project. It is not made, endorsed or sponsored by Anthropic, OpenAI, Meta, NVIDIA, Marvel or Disney. All names belong to their owners.
+TiJarvis is an independent project. It is not made, endorsed or sponsored by Anthropic, OpenAI, Meta, NVIDIA, Marvel or Disney. All names belong to their owners.

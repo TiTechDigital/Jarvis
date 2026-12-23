@@ -1,6 +1,6 @@
 # Security
 
-Jarvis can control a computer, so security reports matter here.
+TiJarvis can control a computer, so security reports matter here.
 
 **Report a problem privately** through the repository's Security tab, "Report a vulnerability". Please do not open a public issue for it.
 
