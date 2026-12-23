@@ -5,7 +5,7 @@ const DEFAULTS = {
   wake: 'Jarvis',            // the name he answers to
   userName: '',              // what he calls you
   brain: 'auto',             // auto | chatgpt | claude | muse
-  voice: 16,                 // Michael, American
+  voice: 107,                // Robert. From 100 up: the newer engine, below: Kokoro
   speed: 1.0,
   patience: 1.0,             // how long he waits when you pause (0.6 quick, 1.0 normal, 1.8 patient)
   followUp: true,            // keep listening a moment after he answers

@@ -26,7 +26,7 @@ node --test test/words.test.js test/notes.test.js test/risk.test.js
 | `app/main` | Start-up, conversation logic, quick commands, notes, downloads |
 | `app/brains` | Claude, ChatGPT, Muse, the coder, and his character |
 | `app/hands` | Everything he can do on the computer, per system |
-| `app/voice` | Hearing and speaking, in their own process |
+| `app/voice` | Hearing and speaking, in their own process. `aloud.js` writes numbers and prices out in words before he says them |
 | `app/ui` | The screen. `threads.js` draws his threads of light, `intro.js` is the opening, `voices` holds the lines he says before his voice is downloaded |
 | `packaging` | Windows installer and Arch package |
 

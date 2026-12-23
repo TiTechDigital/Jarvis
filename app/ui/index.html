@@ -56,7 +56,7 @@
   <div class="top"><h1>Settings</h1><button class="yes" id="close-settings">Done</button></div>
   <div class="tabs" role="tablist" aria-orientation="vertical"><button role="tab" data-tab="voice">Voice and hearing</button><button role="tab" data-tab="brains">Brains</button><button role="tab" data-tab="control">Control</button><button role="tab" data-tab="you">You and notes</button><button role="tab" data-tab="services">Services</button></div>
   <div class="panes">
-  <section role="tabpanel" data-pane="voice"><h2>His voice</h2><div class="voices" data-voices role="radiogroup" aria-label="Voice"></div>
+  <section role="tabpanel" data-pane="voice"><h2>His voice</h2><div class="voices" data-voices role="radiogroup" aria-label="Voice"></div><div class="fetch" hidden><p></p><i></i><button class="no" hidden></button></div>
     <div class="pair"><label>Speed<input type="range" id="o-speed" min="0.8" max="1.35" step="0.05"></label><div class="row"><button class="no" id="o-try">Hear him at this speed</button></div></div>
     <h2>Microphone</h2><div class="pair"><label>Listen with<select id="o-mic"></select></label><label>When you pause, he waits<select id="o-patience"><option value="0.6">A moment</option><option value="1">Normal</option><option value="1.8">Longer</option></select></label></div><p class="msg" id="o-mic-msg"></p>
     <label class="check"><input type="checkbox" id="o-interrupt"><span><b>Stop talking when I talk over him</b></span></label>

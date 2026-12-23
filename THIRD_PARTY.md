@@ -15,13 +15,14 @@ The installers also contain the parts below. One of them, espeak-ng, is under GP
 | [7-Zip](https://www.7-zip.org) (Windows only) | Unpacks downloads | LGPL 2.1 |
 | [Muse Code SDK](https://github.com/meta-models/muse-code-sdk) | Talks to Muse | MIT |
 | [Mona Sans](https://github.com/github/mona-sans) | Font | SIL OFL 1.1 |
-| Recorded lines in `app/ui/voices`, made with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) | What he says during set up | Apache 2.0 |
+| Recorded lines in `app/ui/voices`, made with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) and [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) | What he says during set up | See the voices below |
 
 Downloaded on first start, straight from the project that publishes them, and checked against a fixed fingerprint:
 
 | Part | Licence |
 | --- | --- |
-| [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) voices | Apache 2.0 |
+| [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) voices by Supertone (Robert, James, Oliver, Sarah, Grace; the names are ours) | OpenRAIL-M, which has rules for use |
+| [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) voices, only if you choose one of them | Apache 2.0 |
 | [Parakeet TDT 0.6b v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) speech recognition by NVIDIA | CC BY 4.0 |
 
 Claude Code (Anthropic), Codex (OpenAI) and Muse Code (Meta) are not part of Jarvis. They are downloaded unmodified from their makers only when you press Connect, and their own terms apply. Weather data comes from [Open-Meteo](https://open-meteo.com) (CC BY 4.0).
