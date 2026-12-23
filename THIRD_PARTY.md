@@ -13,7 +13,7 @@ The installers also contain the parts below. One of them, espeak-ng, is under GP
 | [Silero VAD](https://github.com/snakers4/silero-vad) | Notices when someone speaks | MIT |
 | [Keyword spotter, zipformer 3.3M](https://github.com/k2-fsa/sherpa-onnx/releases/tag/kws-models) by k2-fsa | Notices his name | Apache 2.0 |
 | [all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2), in `app/assets/brain` | The base of his own brain. We trained it further on simple requests, see `training`, so it is a changed version | Apache 2.0 |
-| [MASSIVE](https://github.com/alexa/massive) by Amazon | Part of the sentences he was trained on. The data itself is not included | CC BY 4.0 |
+| [MASSIVE](https://github.com/alexa/massive) by Amazon | Part of the sentences he was trained on. The data itself is not included, only numbers his network made from about 550 of the sentences (`basics.bin`) | CC BY 4.0 |
 | [7-Zip](https://www.7-zip.org) (Windows only) | Unpacks downloads | LGPL 2.1 |
 | [Muse Code SDK](https://github.com/meta-models/muse-code-sdk) | Talks to Muse | MIT |
 | [Mona Sans](https://github.com/github/mona-sans) | Font | SIL OFL 1.1 |

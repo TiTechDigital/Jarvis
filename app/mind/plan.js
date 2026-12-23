@@ -80,7 +80,7 @@ function queryOf(text, s) {
   const from = lead && lead[0].length <= at && !(s.service && q.slice(lead[0].length, at).toLowerCase().includes(s.service.toLowerCase())) ? lead[0].length : at; return q.slice(from).replace(/^to (show|tell|find|give) (me )?/i, '').trim();
 }
 
-module.exports.make = ({ hands, tools, services, memory }) => {
+module.exports.make = ({ hands, tools, services, memory, project = () => null }) => {
   const often = (n) => memory.opened[flat(n)] || 0;
   const best = (l, n) => l.map((x) => [x, score(x.name, n, x.words)]).filter((x) => x[1]).sort((a, b) => b[1] - a[1] || often(b[0].name) - often(a[0].name))[0] || [null, 0];
   /** The thing a name stands for, as a step to open it. */
@@ -96,7 +96,14 @@ module.exports.make = ({ hands, tools, services, memory }) => {
       if (l.length && !(kind[3] && l.length > 1 && !often(l[0].name))) return { name: l[0].name, step: ['open_app', { name: l[0].name }] };   // several browsers and no habit yet: the system knows which one is yours
       if (Array.isArray(kind[2])) return { name: n, step: kind[2] }; const sv = services().find((x) => x.on && x.name === kind[2]); if (sv) return { name: sv.name, step: ['open_app', { name: sv.name }] };
     }
+    const mine = /\bprojects?$/.test(n) || top < 55 ? project(raw) : null; if (mine && (/\bprojects?$/.test(n) || mine.exact)) return { name: mine.key.replace(/-/g, ' '), step: ['project', { action: 'start', name: mine.key }] };
     return top >= 55 ? { name: it.name, step: ['open_app', { name: it.name }] } : null;
+  }
+  /** A program or site you named somewhere in the sentence, for ways of asking he learned from you. Only an exact name, and only one. */
+  async function named(text) {
+    const w = String(text).replace(/[^\p{L}\p{N} .+#-]/gu, ' ').split(/\s+/).filter(Boolean), out = new Map(); if (w.length > 10) return null; const apps = await hands.listApps(), sites = services().filter((x) => x.on);
+    for (let n = Math.min(4, w.length); n; n--) for (let i = 0; i + n <= w.length; i++) { const t = plain(w.slice(i, i + n).join(' ')); if (t.length < 3) continue; const f = [...apps, ...sites].find((x) => flat(x.name) === t) || (n === 1 && [...apps].find((x) => flat(x.name).split(' ').length > 1 && flat(x.name).split(' ').pop() === t && t.length > 4)); const k = !f && KINDS.some((x) => x[0].test(t)) ? await find(t) : null, hit = f ? { name: f.name, step: ['open_app', { name: f.name }] } : k; if (hit && ![...out.keys()].some((x) => flat(x).includes(t))) out.set(hit.name, hit); }
+    return out.size === 1 ? [...out.values()][0] : null;
   }
   /** An open window of that program. The title alone does not count: it could be one tab of many. */
   async function windowOf(raw) {
@@ -112,7 +119,7 @@ module.exports.make = ({ hands, tools, services, memory }) => {
     const q = (what) => ({ steps: [['quick', what]] }), tool = (name, args, say) => ({ steps: [[name, args]], say });
     if (!plausible(t, r)) return null;
     switch (r.intent) {
-      case 'open': { const f = await find(s.target); return f && { steps: [f.step], opens: f.name }; }
+      case 'open': { const f = await find(s.target) || (r.mine ? await named(text) : null); return f && { steps: [f.step], opens: f.name }; }
       case 'close': { if (!s.target || /^(it|this|that|(this|that|the) (window|app|program|thing))$/.test(flat(s.target))) return HERE.test(t) ? tool('window', { action: 'close', name: '' }, 'Closed.') : null; const { l, hit, f } = await windowOf(s.target); return hit ? tool('window', { action: 'close', name: hit.app }, 'Closed.') : l.length && f?.step[0] === 'open_app' && !l.some((w) => flat(w.title).includes(flat(f.name))) ? { steps: [], say: `${f.name} is not open.` } : null; }
       case 'focus': { const { hit, f } = await windowOf(s.target || ''); return hit ? tool('window', { action: 'focus', name: hit.app }) : f && { steps: [f.step], opens: f.name }; }
       case 'minimize': case 'maximize': case 'snap_left': case 'snap_right': { if (!s.target && !/\b(window|it|this|that|app|screen|side|half|snap|split|one)\b/.test(t)) return null;   // "move the logo to the left" is work in a program
@@ -135,6 +142,6 @@ module.exports.make = ({ hands, tools, services, memory }) => {
     }
     return null;
   }
-  return { find, one, windowOf };
+  return { find, one, windowOf, kind: (n) => KINDS.some((k) => k[0].test(n)) };
 };
 Object.assign(module.exports, { number, minutes, clock, score, plausible, queryOf });

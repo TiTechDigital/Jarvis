@@ -72,7 +72,7 @@ class Core extends EventEmitter {
   // ---- doing ----------------------------------------------------------------
   async take(text) {
     if (isStop(text)) return this.stopAll(); if (this.busy) this.stopAll(true);
-    const run = this.run = { id: Date.now(), text }; this.toolRuns = 0; this.trace = []; this.busy = true; this.awake = 0; this.did = []; this.ui({ t: 'you', text }); this.set('thinking'); let reply = '';
+    this.usedAt = Date.now(); this.mind?.notebook?.heard(text); const run = this.run = { id: Date.now(), text }; this.toolRuns = 0; this.trace = []; this.busy = true; this.awake = 0; this.did = []; this.ui({ t: 'you', text }); this.set('thinking'); let reply = '';
     try {
       const t0 = performance.now(), q = await this.own(text, run);
       if (run !== this.run) return;
@@ -82,9 +82,9 @@ class Core extends EventEmitter {
         if (!brain) { reply = 'I can do simple things on my own, but for that I need a brain. Open settings and connect Claude.'; this.say(reply); this.ui({ t: 'open', page: 'settings' }); }
         else {
           const u = ++this.utter; this.begin(u); clearTimeout(this.filler); this.filler = setTimeout(() => { if (run === this.run && this.cur?.u === u && !this.cur.any && !this.asking) this.speak(u, FILL[u % FILL.length]); }, 1500); const cut = new Sentences((s) => run === this.run && this.speak(u, s));
-          const d = new Date(), aside = [this.aside.length ? `Already done by your quick side since your last answer: ${this.aside.join(', ')}.` : '', this.did.length ? `Already done for this request: ${this.did.join('; ')}.` : '', q?.note || ''].filter(Boolean).join(' '); this.aside = []; this.trace = [];
+          const d = new Date(), aside = [this.aside.length ? `Already done by your quick side since your last answer: ${this.aside.join(', ')}.` : '', this.did.length ? `Already done for this request: ${this.did.join('; ')}.` : '', q?.note || '', await this.mind?.notebook?.forTask(text).catch(() => '')].filter(Boolean).join(' '); if (run !== this.run) return; this.aside = []; this.trace = [];
           reply = await brain.ask(`[${d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })} ${d.toTimeString().slice(0, 5)}] ${aside ? `[${aside.replace(/[[\]]/g, '')}] ` : ''}${text}`, { onDelta: (d) => { if (run !== this.run) return; clearTimeout(this.filler); this.ui({ t: 'reply', id: u, delta: d }); cut.push(d); }, onTool: (l) => run === this.run && this.step(l, 'done') });
-          if (run !== this.run) return; clearTimeout(this.filler); cut.end(); this.finish(u); this.brains.used(brain); if (this.mind && !q?.note?.length && await this.mind.watch(text, this.trace, reply)) this.ui({ t: 'learned', said: text }); else if (q?.note) this.mind?.settleFix(this.trace.filter((x) => x.ok).map((x) => [x.name, x.args]));
+          if (run !== this.run) return; clearTimeout(this.filler); cut.end(); this.finish(u); this.brains.used(brain); if (await this.mind?.notebook?.task(text, this.trace, reply, brain.name).catch((e) => { this.log(`notebook: ${e.message}`); })) this.ui({ t: 'noted', title: text }); if (run !== this.run) return; if (this.mind && !q?.note?.length && await this.mind.watch(text, this.trace, reply)) this.ui({ t: 'learned', said: text }); else if (q?.note) this.mind?.settleFix(this.trace.filter((x) => x.ok).map((x) => [x.name, x.args]));
           if (run !== this.run) return;
         }
       }
@@ -111,9 +111,9 @@ class Core extends EventEmitter {
     const label = tool.say(args), risk = await tool.risk(args);
     if (risk === 2 || (risk === 1 && this.cfg.get('control') !== 'free')) { if (!await this.permission(label, '', gone)) throw new Error('The owner said no to this. Do not try another way.'); }
     this.toolRuns = (this.toolRuns || 0) + 1; const id = ++this.toolN || (this.toolN = 1); this.step(label, 'run', id); if (!this.speaking) this.set('working'); this.emit('hands', true);
-    const seen = { name, args, ok: false }; if (scope !== 'code' && this.busy) this.trace.push(seen);
-    try { const r = await tool.run(args); seen.ok = true; if (name === 'open_app' && !args.query) this.mind?.memory.open(args.name); this.step(label, 'done', id); return r; }
-    catch (e) { this.step(label, 'fail', id); this.log(`tool ${name}: ${e.message}`); throw e; }
+    const seen = { name, args, label, ok: false }; if (scope !== 'code' && this.busy) this.trace.push(seen);
+    try { const r = await tool.run(args); seen.ok = true; if (name === 'sound' || name === 'brightness') seen.got = r; if (name === 'open_app' && !args.query) this.mind?.memory.open(args.name); this.step(label, 'done', id); return r; }
+    catch (e) { seen.err = String(e.message || e); this.step(label, 'fail', id); this.log(`tool ${name}: ${e.message}`); throw e; }
     finally { this.emit('hands', false); if (this.busy && !this.speaking) this.set('thinking'); }
   }
   permission(what, by, gone) {

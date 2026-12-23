@@ -18,7 +18,7 @@ const DEFAULTS = {
   awake: false,              // whether you have seen him wake up
   notesDir: '',              // where his notes go, empty = Documents/Jarvis notes
   history: true,
-  learn: true,               // he remembers how simple requests were solved and does them himself next time
+  learn: true,               // learning mode: he keeps a notebook of how things were done, remembers simple requests, and trains on your words
   interrupt: true,           // talking over him makes him stop
   pace: 'quick',             // quick = faster brain, smart = stronger one
   taught: [],                // how his name comes out when you say it

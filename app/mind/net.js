@@ -16,7 +16,7 @@ if (!isMainThread && workerData?.mind) {
     // The first piece of a word decides for the whole word.
     words.forEach((w, i) => { const k = of.indexOf(i); if (k < 0) return; let best = 0; for (let j = 1; j < T; j++) if (tags[k * T + j] > tags[k * T + best]) best = j; const [, bi, name] = /^(.)-(.+)$/.exec(about.tags[best]) || []; if (!name) { open = null; return; } if (open?.name === name) open.to = w.to; else if (!slots[name]) { open = slots[name] = { name, from: w.from, to: w.to }; } else open = null; });
     const v = r.vec.data; let len = 0; for (const x of v) len += x * x; len = Math.sqrt(len) || 1;
-    return { intent: about.intents[o[0]], sure: long ? 0 : p[o[0]], not: p[0], second: about.intents[o[1]], slots: Object.fromEntries(Object.entries(slots).map(([k, x]) => [k, text.slice(x.from, x.to)])), vec: Float32Array.from(v, (x) => x / len) };
+    return { intent: about.intents[o[0]], sure: long ? 0 : p[o[0]], not: p[0], second: about.intents[o[1]], p: Float32Array.from(p), slots: Object.fromEntries(Object.entries(slots).map(([k, x]) => [k, text.slice(x.from, x.to)])), vec: Float32Array.from(v, (x) => x / len) };
   }
   up.then(() => parentPort.postMessage({ ready: true }), (e) => parentPort.postMessage({ dead: String(e.message || e) }));
   let line = Promise.resolve(); parentPort.on('message', ({ id, text }) => { line = line.then(() => read(text)).then((r) => parentPort.postMessage({ id, r }), (e) => parentPort.postMessage({ id, e: String(e.message || e) })); });
@@ -35,7 +35,7 @@ class Net {
   async read(text) {
     if (!this.ready) return null; if (this.kept.has(text)) return this.kept.get(text);
     const id = ++this.n, r = await new Promise((ok) => { const t = setTimeout(() => { this.wait.delete(id); ok(null); }, 1500); this.wait.set(id, (v) => { clearTimeout(t); ok(v); }); this.w.postMessage({ id, text }); });
-    if (r) { this.kept.set(text, r); if (this.kept.size > 300) this.kept.delete(this.kept.keys().next().value); } return r;
+    if (r) { r.said = text; this.kept.set(text, r); if (this.kept.size > 300) this.kept.delete(this.kept.keys().next().value); } return r;
   }
   stop() { this.w?.terminate(); this.w = null; this.ready = false; }
 }

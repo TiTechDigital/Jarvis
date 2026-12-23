@@ -67,10 +67,12 @@
     <label>Names and words he should know<textarea id="o-words" rows="3" placeholder="One per line: people, places, projects"></textarea></label></section>
   <section role="tabpanel" data-pane="brains" hidden><h2>Brains</h2><div class="links" data-links></div><label class="check"><input type="checkbox" class="o-plan"><span><b>Use my plans only</b>Ignore pay-per-use API keys found on this computer, so nothing extra is billed.</span></label>
     <label class="half">How he thinks<select id="o-pace"><option value="quick">Quick, answers sooner</option><option value="smart">Smart, takes longer</option></select></label></section>
-  <section role="tabpanel" data-pane="learned" hidden><h2>His own brain</h2><p id="o-mind"></p>
-    <label class="check"><input type="checkbox" id="o-learn"><span><b>Learn from what I ask</b>When the big brain has done something simple for you, he remembers how and does it himself next time. Needs the history to be on.</span></label>
+  <section role="tabpanel" data-pane="learned" hidden><h2>Learning mode</h2>
+    <label class="check"><input type="checkbox" id="o-learn"><span><b>Learn while Claude and ChatGPT work</b>He watches what they do for you, writes down how it was done, and trains on what you say while you are away. It all stays on this computer, and passwords are never written down. Needs the history to be on.</span></label><p id="o-mind"></p>
+    <h2>His notebook</h2><p id="o-book-about"></p><ul id="o-book" class="book"></ul><div class="row teach"><button class="no" id="o-book-open">Open the folder</button><button class="quiet" id="o-book-clear" hidden>Delete all notes</button></div>
+    <h2>His training</h2><p id="o-train-about" role="status"></p><div id="o-marks" class="marks" hidden></div><div class="row teach"><button class="no" id="o-train">Train now</button></div><details class="fold" id="o-lessons-fold"><summary></summary><ul id="o-lessons" class="known"></ul></details>
     <h2>Teach him something</h2><form id="o-phrase"><label>When I say<input id="o-phrase-say" maxlength="90" placeholder="movie night"></label><label>do this<input id="o-phrase-do" maxlength="200" placeholder="open Netflix and set the volume to 40"></label><button class="yes">Teach him</button></form><p class="msg" id="o-phrase-msg" role="status"></p>
-    <h2>What he knows from you</h2><ul id="o-learned"></ul><div class="row teach"><button class="quiet" id="o-forget" hidden>Forget everything</button></div></section>
+    <h2>What he knows from you</h2><ul id="o-learned" class="known"></ul><div class="row teach"><button class="quiet" id="o-forget" hidden>Forget everything</button></div></section>
   <section role="tabpanel" data-pane="control" hidden><h2>What he may do without asking</h2>
     <label class="check pick"><input type="radio" name="control" value="ask"><span><b>Ask first</b>He checks with you before sending, deleting, installing or running commands.</span></label>
     <label class="check pick"><input type="radio" name="control" value="free"><span><b>Free hand</b>He only checks before buying something, shutting down or commands that could do damage.</span></label>

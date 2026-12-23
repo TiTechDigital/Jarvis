@@ -20,6 +20,8 @@
 - **He remembers in plain notes.** History and memory are Markdown files. If you use Obsidian, they go into your vault.
 - **He has a small brain of his own.** A neural network on your computer understands simple requests at once, however you say them, without the internet and without using your plan. [How it is made](training/README.md).
 - **He learns.** Tell him "when I say movie night, open Netflix and set the volume to 40". He also remembers how simple requests were solved, and does them himself next time. Settings shows all of it, and you can delete any of it.
+- **He keeps a notebook.** While Claude codes or ChatGPT works through a task, he writes down how it was done: the steps, what went wrong and what solved it, how the project starts, and what you thought of it. Next time Claude and ChatGPT get the fitting notes first, and "start my shop project" works without either of them. The notes are plain Markdown in the folder `Know-how`, next to his other notes. Delete a page and he has forgotten it.
+- **He trains on your words.** When you are away he practises on what you said, on your computer. He then tests himself on sentences of yours he had not practised, and keeps the result only if he got better without new mistakes.
 
 ## Install
 
@@ -52,6 +54,8 @@ Open the installer. It is not signed, so Windows shows a warning: choose "More i
 | Teaching him | "When I say work mode, open Obsidian and mute the sound" |
 | Correcting him | "No, I meant Firefox" |
 | Memory | "Remember that the launch is in March" |
+| Your projects | "Start my shop project", "Test the shop project", "How did Claude build my shop?" |
+| Learning | "Learning mode off", "Train yourself", "What did you learn about coding?" |
 | Changing your mind | Just talk over him: "No, open Firefox instead" |
 | More thought, or more speed | "Be smarter", "Be faster" |
 | Stop | "Jarvis, stop", the red button, or <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>Backspace</kbd> |
