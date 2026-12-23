@@ -6,18 +6,25 @@ export const haveSuit = () => !!kit;
 const H = '#version 300 es\nprecision highp float;\n';
 const VS = H + `layout(location=0) in vec3 p; layout(location=1) in vec2 mo; layout(location=2) in vec3 n; uniform float asp; uniform vec2 view; uniform vec4 box; uniform mat3 M; uniform vec3 at; out vec3 P,N,O; out vec2 a;
 void main(){ O=p*box.w+box.xyz; P=M*O+at; N=M*n; a=mo; float w=max(.05,1.-P.z/3.); gl_Position=vec4((P.x+view.x*P.z)/asp,P.y+view.y*P.z,1.1739*w-.4348,w); }`;
-const FS = H + `in vec3 P,N,O; in vec2 a; uniform vec2 view; uniform vec3 look; uniform float on,heat,ghost,lum,scan,T; out vec4 o;
+const FS = H + `in vec3 P,N,O; in vec2 a; uniform vec2 view; uniform float on,heat,ghost,lum,T,grain; out vec4 o;
 float soft(vec3 r,vec3 d,vec3 u,vec2 s,float k){ float f=dot(r,d); if(f<=0.) return 0.; vec3 v=cross(d,u); vec2 q=abs(vec2(dot(r,v),dot(r,u))/f)-s; return smoothstep(k,-k,max(q.x,q.y)); }
-vec3 room(vec3 r,float k){ vec3 c=mix(vec3(.010,.014,.026),vec3(.085,.115,.18),smoothstep(-.35,.95,r.y));
-  c+=vec3(1.,.98,.95)*2.6*soft(r,normalize(vec3(-.55,.72,.62)),normalize(vec3(.4,.75,-.5)),vec2(.40,.28),.10+k);
-  c+=vec3(.75,.87,1.)*1.2*soft(r,normalize(vec3(.85,.22,.55)),vec3(0.,1.,0.),vec2(.13,.75),.08+k);
-  c+=vec3(.10,.42,1.)*1.5*soft(r,normalize(vec3(.92,.08,-.50)),vec3(0.,1.,0.),vec2(.30,1.1),.08+k); c+=vec3(.08,.36,1.)*1.4*soft(r,normalize(vec3(-.95,.0,-.42)),vec3(0.,1.,0.),vec2(.26,1.1),.08+k);
-  c+=vec3(.05,.12,.30)*smoothstep(-.2,-1.,r.y); return c; }
-void main(){ vec3 n=normalize(N), V=normalize(vec3(-view*3.,3.)-P); float f=dot(n,V); if(f<0.) { n=-n; f=-f; } int m=int(a.x*255.+.5); float ao=a.y; vec3 r=reflect(-V,n); float fr=pow(1.-clamp(f,0.,1.),5.);
-  vec3 base,f0; float k,co=0.; if(m==0){ base=vec3(.25,.27,.305); f0=vec3(.20,.22,.25); k=.13; co=.18; } else if(m==1){ base=vec3(.006,.022,.135); f0=vec3(.030,.110,.60); k=.13; co=.12; } else if(m==2){ base=vec3(.010,.014,.022); f0=vec3(.045,.05,.06); k=.30; } else if(m==4){ base=vec3(.02,.026,.036); f0=vec3(.22,.26,.32); k=.22; } else { base=vec3(.01,.05,.12); f0=vec3(.05); k=.1; }
-  vec3 key=normalize(vec3(-.55,.72,.62)); float d=max(0.,dot(n,key)), side=max(0.,dot(n,normalize(vec3(.85,.22,.55)))); vec3 lit=vec3(1.,.98,.95)*d*.95+vec3(.7,.85,1.)*side*.30+vec3(.10,.45,1.)*(max(0.,dot(n,normalize(vec3(.92,.08,-.5))))+max(0.,dot(n,normalize(vec3(-.95,0.,-.42)))))*.26+mix(vec3(.015,.03,.06),vec3(.09,.12,.18),n.y*.5+.5);
-  float occ=clamp(ao*ao*1.15,0.,1.); vec3 c=base*lit*occ+room(r,k)*(f0+(1.-f0)*fr*.8)*mix(.25,1.,ao)+co*room(r,.05)*(.04+.6*fr)*ao;
-  if(m==3){ c=mix(vec3(.004,.012,.03),mix(vec3(.03,.34,1.),vec3(.45,.82,1.),.10+.55*f*f)*1.9*lum,min(1.,lum)); }
+vec3 room(vec3 r,float k){ vec3 c=mix(vec3(.016,.020,.028),vec3(.13,.145,.175),smoothstep(-.45,.95,r.y));
+  c+=vec3(1.,.985,.96)*1.55*soft(r,normalize(vec3(-.55,.72,.62)),normalize(vec3(.4,.75,-.5)),vec2(.46,.34),.14+k);
+  c+=vec3(.88,.94,1.)*.75*soft(r,normalize(vec3(.85,.22,.55)),vec3(0.,1.,0.),vec2(.16,.8),.10+k);
+  c+=vec3(.92,.95,1.)*.20*soft(r,normalize(vec3(0.,-.25,1.)),vec3(0.,1.,0.),vec2(.8,.35),.30+k);
+  c+=vec3(.25,.55,1.)*.45*soft(r,normalize(vec3(.92,.08,-.50)),vec3(0.,1.,0.),vec2(.30,1.1),.08+k); c+=vec3(.22,.50,1.)*.42*soft(r,normalize(vec3(-.95,.0,-.42)),vec3(0.,1.,0.),vec2(.26,1.1),.08+k);
+  c+=vec3(.03,.05,.09)*smoothstep(-.2,-1.,r.y); return c; }
+float h1(vec3 p){ p=fract(p*.3183+.1); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
+vec2 cell(vec2 p){ vec2 s=vec2(1.,1.732),a=mod(p,s)-s*.5,b=mod(p+s*.5,s)-s*.5; vec2 g=dot(a,a)<dot(b,b)?a:b; vec2 q=abs(g); return vec2(.5-max(q.x,dot(q,normalize(s))),0.); }
+void main(){ vec3 n=normalize(N), V=normalize(vec3(-view*3.,3.)-P); float f=dot(n,V); if(f<0.) { n=-n; f=-f; } int m=int(a.x*255.+.5); float ao=a.y; vec3 q=O*grain;
+  // titanium, dark blue, black, light, dark steel, honeycomb, white letters
+  vec3 base,f0; float k,co=0.; if(m==0){ base=vec3(.034,.034,.036); f0=vec3(.36,.36,.37); k=.30; co=.04; } else if(m==1){ base=vec3(.003,.006,.017); f0=vec3(.026,.041,.088); k=.24; co=.05; } else if(m==2){ base=vec3(.006,.008,.011); f0=vec3(.030,.034,.042); k=.34; } else if(m==4){ base=vec3(.012,.013,.016); f0=vec3(.085,.089,.100); k=.30; co=.03; } else if(m==5){ base=vec3(.007,.008,.010); f0=vec3(.045,.048,.055); k=.34; } else if(m==6){ base=vec3(.75,.80,.86); f0=vec3(.05); k=.3; } else { base=vec3(.01,.05,.12); f0=vec3(.05); k=.1; }
+  float far=length(fwidth(q)); if(m==5){ vec3 w=abs(n); vec2 u=w.x>w.y&&w.x>w.z?q.zy:w.y>w.z?q.xz:q.xy; float e=smoothstep(.02,.16,cell(u*11.).x), v=smoothstep(.10,.02,far); base*=mix(1.,1.9-1.6*e,v); f0*=mix(1.,2.6-2.3*e,v); }
+  if((m==0||m==1||m==4)&&far<.03) n=normalize(n+(vec3(h1(floor(q*240.)),h1(floor(q*240.)+7.),h1(floor(q*240.)+13.))-.5)*.012*smoothstep(.03,.006,far));
+  vec3 r=reflect(-V,n); float fr=pow(1.-clamp(f,0.,1.),5.);
+  vec3 key=normalize(vec3(-.55,.72,.62)); float d=max(0.,dot(n,key)), side=max(0.,dot(n,normalize(vec3(.85,.22,.55)))); vec3 lit=vec3(1.,.98,.95)*d*.95+vec3(.7,.85,1.)*side*.30+vec3(.14,.45,1.)*.5*(max(0.,dot(n,normalize(vec3(.92,.08,-.5))))+max(0.,dot(n,normalize(vec3(-.95,0.,-.42)))))*.26+mix(vec3(.03,.04,.06),vec3(.12,.14,.18),n.y*.5+.5);
+  float occ=clamp(ao*ao*1.15,0.,1.); vec3 c=base*lit*occ+room(r,k)*(f0+(1.-f0)*fr*.5)*mix(.10,1.,ao*ao)+co*room(r,.05)*(.10+.7*fr)*ao;
+  if(m==3){ c=mix(vec3(.004,.012,.03),mix(vec3(.02,.36,1.),vec3(.45,.84,1.),.12+.55*f*f)*1.9*lum,min(1.,lum)); }
   vec3 e=vec3(.10,.46,1.); c+=mix(vec3(1.,.47,.1),vec3(.75,.92,1.),.35)*heat*(.05+2.4*pow(1.-f,1.8));
   float line=.5+.5*sin(O.y*90.-T*3.); vec3 g=e*(pow(1.-f,1.7)*1.05+.030+.05*line*(1.-f))*mix(.6,1.,ao); if(m==3) g+=e*.35; c=mix(c,g,ghost); o=vec4(c*on,on*(1.-ghost)); }`;
 // ---- the skeleton: the body stands 2 high with its feet at 0, and every limb hangs from its own joint --------------
@@ -26,7 +33,7 @@ const LONG = { arm: .335, fore: .285, thigh: .47, shin: .46 }, HEAD = .128;
 const BONE = { pad: 'pad', upper: 'arm', upperplates: 'arm', fore: 'fore', foreplates: 'fore', thigh: 'thigh', thighplates: 'thigh', shin: 'shin', knee: 'shin', shinplates: 'shin', foot: 'foot', footplates: 'foot' };
 /** Standing, breathing a little. Each joint is [x, y, z] on the side of positive x, the other side is its mirror image. */
 export function stand(t = 0, { open = 1 } = {}) {
-  const b = Math.sin(t * 1.5) * .004, one = (k) => ({ shoulder: [k * .252, 1.600 + b, -.006], elbow: [k * (.280 + .085 * open), 1.284 + b, -.030], wrist: [k * (.290 + .110 * open), 1.020 + b * .6, .060], hip: [k * .106, 1.036, 0], knee: [k * .142, .568, .022], ankle: [k * .172, .104, -.012], toe: [k * .235, .060, .18] });
+  const b = Math.sin(t * 1.5) * .004, one = (k) => ({ shoulder: [k * .262, 1.600 + b, -.006], elbow: [k * (.292 + .070 * open), 1.284 + b, -.030], wrist: [k * (.300 + .095 * open), 1.020 + b * .6, .060], hip: [k * .106, 1.036, 0], knee: [k * .142, .568, .022], ankle: [k * .172, .104, -.012], toe: [k * .235, .060, .18] });
   return { chest: [0, b, 0], head: [0, 1.846 + b * 1.4, .012], turn: Math.sin(t * .4) * .10, nod: Math.sin(t * .55) * .025, sides: [one(1), one(-1)] };
 }
 const flat = (x, y, z, w = 1, h = 1, d = w) => [x[0] * w, x[1] * w, x[2] * w, y[0] * h, y[1] * h, y[2] * h, z[0] * d, z[1] * d, z[2] * d];
@@ -36,17 +43,17 @@ const hang = (a, b, front, side, long, wide) => {
 };
 /** From joints to places for the plates: { bone: [{ m, at }, ...] }, before the whole body is turned and moved. torso, hips and skull may bring their own place. */
 export function bones(j) {
-  const o = {}, put = (k, x) => (o[k] ||= []).push(x), front = j.front || [0, 0, 1], up = j.up || [0, 1, 0]; put('torso', j.torso || { m: [1, 0, 0, 0, 1, 0, 0, 0, 1], at: j.chest }); put('hips', j.hips || { m: [1, 0, 0, 0, 1, 0, 0, 0, 1], at: [0, 0, 0] });
+  const o = {}, put = (k, x, s) => (o[k] ||= []).push(s === undefined ? x : { ...x, s }), front = j.front || [0, 0, 1], up = j.up || [0, 1, 0]; put('torso', j.torso || { m: [1, 0, 0, 0, 1, 0, 0, 0, 1], at: j.chest }); put('hips', j.hips || { m: [1, 0, 0, 0, 1, 0, 0, 0, 1], at: [0, 0, 0] });
   if (j.skull) put('head', j.skull); else { const c = Math.cos(j.turn), s = Math.sin(j.turn), C = Math.cos(j.nod), S = Math.sin(j.nod), h = HEAD; put('head', { m: [c * h, 0, -s * h, s * S * h, C * h, c * S * h, s * C * h, -S * h, c * C * h], at: j.head }); }
   j.sides.forEach((q, i) => {
     const k = i ? -1 : 1, away = (v, a) => v.map((x, n) => x + (j.right ? j.right[n] : n ? 0 : 1) * k * a), bend = away(front, .22), u = unit(sub(q.shoulder, q.elbow)), low = Math.max(.4, dot(u, up)); q.k = k;
-    const pad = [0, 1, 2].map((n) => u[n] * .45 + up[n] * low); put('pad', hang(q.shoulder, [0, 1, 2].map((n) => q.shoulder[n] - pad[n]), front, k, len(pad), 1)); put('arm', hang(q.shoulder, q.elbow, front, k, LONG.arm, 1.10)); put('fore', hang(q.elbow, q.wrist, bend, k, LONG.fore, 1.14)); { const w = unit(sub(q.elbow, q.wrist)), e = [0, 1, 2].map((n) => q.wrist[n] - w[n] - up[n] * .15); put('hand', hang(q.wrist, e, bend, k, len(sub(q.wrist, e)), 1)); }
-    put('thigh', hang(q.hip, q.knee, away(front, .12), k, LONG.thigh, 1.08)); put('shin', hang(q.knee, q.ankle, away(front, .16), k, LONG.shin, 1.06)); const t = unit([q.toe[0] - q.ankle[0], 0, q.toe[2] - q.ankle[2]]); put('foot', { m: [t[2] * k, 0, -t[0] * k, 0, 1, 0, t[0], 0, t[2]], at: q.ankle });
+    const pad = [0, 1, 2].map((n) => u[n] * .45 + up[n] * low); put('pad', hang(q.shoulder, [0, 1, 2].map((n) => q.shoulder[n] - pad[n]), front, k, len(pad), 1), i); put('arm', hang(q.shoulder, q.elbow, front, k, LONG.arm, 1.22), i); put('fore', hang(q.elbow, q.wrist, bend, k, LONG.fore, 1.22), i); { const w = unit(sub(q.elbow, q.wrist)), e = [0, 1, 2].map((n) => q.wrist[n] - w[n] - up[n] * .15); put('hand', hang(q.wrist, e, bend, k, len(sub(q.wrist, e)), 1)); }
+    put('thigh', hang(q.hip, q.knee, away(front, .12), k, LONG.thigh, 1.10), i); put('shin', hang(q.knee, q.ankle, away(front, .16), k, LONG.shin, 1.20), i); const t = unit([q.toe[0] - q.ankle[0], 0, q.toe[2] - q.ankle[2]]); put('foot', { m: [t[2] * k, 0, -t[0] * k, 0, 1, 0, t[0], 0, t[2]], at: q.ankle });
   });
   return o;
 }
 // ---- the hand: 21 points as he sees them on yours. Lengths are measured from the wrist to the knuckle of the middle finger ----
-export const GLOVE = .088;
+export const GLOVE = .096;
 const KNUCKLES = [[0, -.98, .36], [0, -1, .12], [0, -.97, -.12], [0, -.9, -.35]], FINGER = [[.46, .28, .24], [.5, .32, .25], [.46, .3, .25], [.36, .22, .22]], SPREAD = [.15, .03, -.09, -.22];
 const THUMB = { open: [[-.04, -.16, .36], [-.12, -.42, .62], [-.14, -.68, .8], [-.13, -.92, .9]], fist: [[-.04, -.16, .34], [-.2, -.45, .5], [-.36, -.74, .38], [-.42, -.86, .1]] };
 /** curl: how far each of the four fingers is closed, 0 to 1. thumb: 0 open, 1 closed. pinch: how close the thumb is to the tip of the first finger. */
@@ -56,8 +63,8 @@ export function fingers(curl, thumb = 0, pinch = 0) {
 }
 /** side: 1 when the back of the hand is where the back of a right hand would be, -1 for the other. */
 export function glove(p, side = 1) {
-  const o = {}, put = (k, x) => (o[k] ||= []).push(x), long = len(sub(p[0], p[9])), across = sub(p[5], p[17]), W = (long + len(across) / .71) / 2, y = unit(sub(p[0], p[9])), palm = hang(p[0], p[9], unit(across), side, 1, W), out = unit(cross(y, across)).map((v) => v * side), z = unit(across), nail = unit([0, 1, 2].map((n) => out[n] * .5 + z[n] * .85)); put('palm', palm);
-  for (let f = 0; f < 5; f++) for (let i = 0; i < 3; i++) { const a = p[1 + f * 4 + i], b = p[2 + f * 4 + i], u = unit(sub(a, b)); put(i === 2 ? 'tip' : 'seg', { ...hang(a, b, f ? z : unit(cross(nail, u)).map((v) => v * side), side, 1, W * (f ? f === 4 ? .44 : .5 : .56)), f }); } return o;
+  const o = {}, put = (k, x) => (o[k] ||= []).push(x), long = len(sub(p[0], p[9])), across = sub(p[5], p[17]), W = (long + len(across) / .71) / 2, y = unit(sub(p[0], p[9])), palm = hang(p[0], p[9], unit(across), side, 1, W * 1.2), out = unit(cross(y, across)).map((v) => v * side), z = unit(across), nail = unit([0, 1, 2].map((n) => out[n] * .5 + z[n] * .85)); put('palm', palm);
+  for (let f = 0; f < 5; f++) for (let i = 0; i < 3; i++) { const a = p[1 + f * 4 + i], q = p[2 + f * 4 + i], b = i === 2 ? q.map((v, n) => v + (v - a[n]) * .3) : q, u = unit(sub(a, b)); put(i === 2 ? 'tip' : 'seg', { ...hang(a, b, f ? z : unit(cross(nail, u)).map((v) => v * side), side, 1, W * (f ? f === 4 ? .56 : .63 : .7)), f }); } return o;
 }
 export const boneOf = (p) => p.set === 'head' ? 'head' : p.set === 'glove' ? { back: 'palm', heart: 'palm' }[p.group] || p.group : BONE[p.group] || (['pelvis', 'hipplates'].includes(p.group) ? 'hips' : 'torso');
 /** a after b, for places like { m, at }. */
@@ -70,14 +77,17 @@ export function suit(g, { prog, use }) {
   const p = prog(VS, FS), raw = kit.raw, list = kit.parts.map(([name, set, group, mat, n, i, x, y, z, s, at]) => {
     const vao = g.createVertexArray(); g.bindVertexArray(vao); const b = g.createBuffer(); g.bindBuffer(g.ARRAY_BUFFER, b); g.bufferData(g.ARRAY_BUFFER, new Uint8Array(raw, at, n * 12), g.STATIC_DRAW); const e = g.createBuffer(); g.bindBuffer(g.ELEMENT_ARRAY_BUFFER, e); g.bufferData(g.ELEMENT_ARRAY_BUFFER, new Uint8Array(raw, at + n * 12, i * 2), g.STATIC_DRAW);
     g.enableVertexAttribArray(0); g.vertexAttribPointer(0, 3, g.SHORT, true, 12, 0); g.enableVertexAttribArray(1); g.vertexAttribPointer(1, 2, g.UNSIGNED_BYTE, true, 12, 6); g.enableVertexAttribArray(2); g.vertexAttribPointer(2, 3, g.BYTE, true, 12, 8); g.bindVertexArray(null);
-    return { name, set, group, mat, vao, n: i, box: [x, y, z, s], mid: [x, y, z] };
+    return { name, set, group, mat, vao, n: i, box: [x, y, z, s], mid: [x, y, z], side: name.endsWith('+') ? 0 : name.endsWith('-') ? 1 : -1, grain: set === 'head' ? 1 : set === 'glove' ? .75 : 7.8 };
   });
   return {
     list,
     /** pose(part) says where a plate is: { m: nine numbers, at, on, heat, ghost, lum }, or null when it is not there. */
     draw(o, pose) {
       g.useProgram(p.p); use(p, { asp: o.asp, view: o.view, T: o.T });
-      for (const pass of [0, 1]) { if (pass) { g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE); g.depthMask(false); } for (const x of list) { const all = pose(x); if (!all) continue; for (const q of Array.isArray(all) ? all : [all]) { if ((q.ghost > .001) !== !!pass) continue; g.uniformMatrix3fv(p.u.M, false, q.m); g.uniform3f(p.u.at, ...q.at); g.uniform4f(p.u.box, ...x.box); g.uniform1f(p.u.on, q.on ?? 1); g.uniform1f(p.u.heat, q.heat || 0); g.uniform1f(p.u.ghost, q.ghost || 0); g.uniform1f(p.u.lum, q.lum ?? 1); g.bindVertexArray(x.vao); g.drawElements(g.TRIANGLES, x.n, g.UNSIGNED_SHORT, 0); } } } g.depthMask(true); g.disable(g.BLEND);
+      // What is nearest comes first: what it hides then costs nothing.
+      const solid = [], light = [], depth = (x, q) => q.m[2] * x.mid[0] + q.m[5] * x.mid[1] + q.m[8] * x.mid[2] + q.at[2]; for (const x of list) { const all = pose(x); if (all) for (const q of Array.isArray(all) ? all : [all]) (q.ghost > .001 ? light : solid).push([x, q, depth(x, q)]); } solid.sort((a, b) => b[2] - a[2]); let was = null;
+      const one = ([x, q]) => { g.uniformMatrix3fv(p.u.M, false, q.m); g.uniform3f(p.u.at, ...q.at); g.uniform1f(p.u.on, q.on ?? 1); g.uniform1f(p.u.heat, q.heat || 0); g.uniform1f(p.u.ghost, q.ghost || 0); g.uniform1f(p.u.lum, q.lum ?? 1); if (was !== x) { was = x; g.uniform4f(p.u.box, ...x.box); g.uniform1f(p.u.grain, x.grain); g.bindVertexArray(x.vao); } g.drawElements(g.TRIANGLES, x.n, g.UNSIGNED_SHORT, 0); };
+      solid.forEach(one); if (light.length) { g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE); g.depthMask(false); light.forEach(one); g.depthMask(true); g.disable(g.BLEND); }
     },
   };
 }

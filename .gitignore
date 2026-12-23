@@ -5,3 +5,4 @@ dist/
 app/hands/bin/
 __pycache__/
 *.log
+studio/suit/out/

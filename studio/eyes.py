@@ -1,6 +1,6 @@
 """The sounds while his eyes are switched on. Made here from scratch, in the key of the intro (studio/music.py).
 
-  python eyes.py app/ui/music      bed, lock, online, tick, ask and skip
+  python eyes.py app/ui/music      bed, lock, online, tick, ask, skip, and open and suit for TiTech Man
 
 bed: what lies under everything, 36 seconds, its ends are meant to overlap by 4 seconds.
 lock: one second of drawing in, then the hit when something is built. Needs ffmpeg."""
@@ -42,3 +42,13 @@ o.put(boom(1.6,80,41,3),0,.3,0,.3); o.pad([N(50),N(57),N(62),N(66)],0,4,.15,2.8,
 k=Take(1.6); k.put(bell(N(86),1.2,.5),0,.1,-.2,.7); k.put(bell(N(93),.9,.4),.05,.05,.3,.8); w=band(rng.normal(0,1,int(.05*R)),1800,8000)*np.exp(-np.arange(int(.05*R))/R*120); k.put(w,0,.12,0,.4); k.save('eyes-tick',.34,.6)
 a=Take(2.2); a.put(bell(N(69),1.7,.5),0,.09,-.25,.8); a.put(bell(N(74),1.7,.5),.14,.09,.25,.8); a.save('eyes-ask',.3,.8)
 z=Take(1.8); z.put(bell(N(62),1.2,.3),0,.09,.2,.7); z.put(bell(N(57),1.4,.3),.12,.09,-.2,.7); z.save('eyes-skip',.26,.7)
+# plates of metal: a click with a little body, and the small motors that move them
+def plate(size=1.): t=np.arange(int(.22*R))/R; x=sum(np.sin(2*np.pi*f*(1+rng.normal(0,.03))/size*t+rng.random()*6)*np.exp(-t*k)*g for f,k,g in ((410,38,.5),(1130,52,.4),(2270,70,.32),(3650,95,.22),(5900,130,.12))); return (x+band(rng.normal(0,1,len(t)),900,9000)*np.exp(-t*150)*.9)*np.minimum(1,t*4000)
+def motor(d,f0,f1): t=np.arange(int(d*R))/R; f=f0+(f1-f0)*sm(0,d,t); p=2*np.pi*np.cumsum(f)/R; return (np.sin(p)+.5*np.sin(2*p+1)+.3*np.sin(5.02*p))*(.8+.2*np.sin(2*np.pi*31*t))*np.sin(np.pi*np.clip(t/d,0,1))**.7
+q=Take(2.2); h=band(rng.normal(0,1,int(.9*R)),1400,9000)*np.exp(-np.arange(int(.9*R))/R*4.5)*np.minimum(1,np.arange(int(.9*R))/R*40); q.put(h,0,.16,-.2,.6); q.put(motor(.9,190,420),.04,.035,.25,.5)
+for i,t in enumerate((0,.05,.13,.19,.3,.38,.52,.7)): q.put(plate(1.1-.05*i),t,.17-.012*i,(-1)**i*.6,.5)
+q.put(boom(.8,90,48,6),0,.35,0,.3); q.save('eyes-open',.42,.8)
+y=Take(3.4)
+for i in range(22): t=1.62*(i/22)**.8; y.put(plate(1.25-.6*rng.random()),t+rng.normal(0,.012)*(i>0),.10+.05*rng.random()+.003*i,rng.uniform(-.8,.8),.45)
+for a,b,c,p in ((0,520,240,-.5),(.45,260,560,.5),(.95,300,640,0)): y.put(motor(.62,b,c),a,.03,p,.5)
+y.put(plate(1.9),1.74,.42,0,.7); y.put(boom(1.4,120,40,3.4),1.74,.6,0,.35); y.put(bell(N(74),1.5,.4),1.8,.05,-.3,.9); y.put(bell(N(81),1.5,.4),1.84,.045,.3,.9); y.save('eyes-suit',.52,1.)
