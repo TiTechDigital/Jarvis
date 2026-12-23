@@ -18,7 +18,8 @@
 - **You can interrupt him.** Start talking and he stops, listens and does the new thing.
 - **He asks first.** Sending, deleting, installing and buying wait for your yes. A red Stop button ends everything at once.
 - **He remembers in plain notes.** History and memory are Markdown files. If you use Obsidian, they go into your vault.
-- **He saves your allowance.** Opening apps, volume, music, timers and the time never touch an AI.
+- **He has a small brain of his own.** A neural network on your computer understands simple requests at once, however you say them, without the internet and without using your plan. [How it is made](training/README.md).
+- **He learns.** Tell him "when I say movie night, open Netflix and set the volume to 40". He also remembers how simple requests were solved, and does them himself next time. Settings shows all of it, and you can delete any of it.
 
 ## Install
 
@@ -36,7 +37,7 @@ To let him see your screen on Wayland, add one of these: `grim` (Hyprland, Sway)
 
 Open the installer. It is not signed, so Windows shows a warning: choose "More info", then "Run anyway".
 
-**First start:** he downloads his voice and hearing once (about 840 MB), then you press Connect next to Claude or ChatGPT and sign in on their own page. One is enough. You need a paid Claude plan (Pro or higher) or a ChatGPT plan.
+**First start:** he asks your name. You choose one of eighteen voices (we recommend Robert or Heart), and his voice and hearing download once (about 620 MB with Robert, 840 MB with Heart) while you carry on. Then you press Connect next to Claude or ChatGPT and sign in on their own page. One is enough. You need a paid Claude plan (Pro or higher) or a ChatGPT plan. Once his voice and hearing are there, he wakes up and greets you by name.
 
 ## What to say
 
@@ -48,6 +49,8 @@ Open the installer. It is not signed, so Windows shows a warning: choose "More i
 | Inside a program | "Reply to this email that I will be there on Friday" |
 | Seeing | "What is wrong on my screen?", "Look through the camera" |
 | Coding | "Build me a landing page", then "make it darker" |
+| Teaching him | "When I say work mode, open Obsidian and mute the sound" |
+| Correcting him | "No, I meant Firefox" |
 | Memory | "Remember that the launch is in March" |
 | Changing your mind | Just talk over him: "No, open Firefox instead" |
 | More thought, or more speed | "Be smarter", "Be faster" |
@@ -73,7 +76,7 @@ If you try one of the open boxes, [tell us how it went](https://github.com/TiTec
 
 ## Privacy
 
-What you say is turned into text on your computer. Only sentences meant for him go to the AI you connected, along with window text or screen pictures when he needs them. He refuses to type passwords and card numbers. History is stored as plain text, so do not tell him secrets. More in [SECURITY.md](SECURITY.md).
+What you say is turned into text on your computer. Only sentences meant for him go to the AI you connected, along with window text or screen pictures when he needs them. He refuses to type passwords and card numbers. History and what he learned are stored as plain text, so do not tell him secrets. More in [SECURITY.md](SECURITY.md).
 
 ## Build it yourself
 

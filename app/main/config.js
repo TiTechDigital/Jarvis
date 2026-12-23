@@ -5,7 +5,7 @@ const DEFAULTS = {
   wake: 'Jarvis',            // the name he answers to
   userName: '',              // what he calls you
   brain: 'auto',             // auto | chatgpt | claude | muse
-  voice: 26,                 // George, British
+  voice: 107,                // Robert. From 100 up: the newer engine, below: Kokoro
   speed: 1.0,
   patience: 1.0,             // how long he waits when you pause (0.6 quick, 1.0 normal, 1.8 patient)
   followUp: true,            // keep listening a moment after he answers
@@ -13,9 +13,12 @@ const DEFAULTS = {
   mic: '',
   city: '',
   autostart: false,
+  intro: true,               // the short intro when he opens
   setupDone: false,
+  awake: false,              // whether you have seen him wake up
   notesDir: '',              // where his notes go, empty = Documents/Jarvis notes
   history: true,
+  learn: true,               // he remembers how simple requests were solved and does them himself next time
   interrupt: true,           // talking over him makes him stop
   pace: 'quick',             // quick = faster brain, smart = stronger one
   taught: [],                // how his name comes out when you say it
@@ -34,6 +37,7 @@ class Config {
     try { saved = JSON.parse(fs.readFileSync(this.file, 'utf8')); }
     catch (e) { if (e.code !== 'ENOENT') { try { fs.renameSync(this.file, this.file + '.broken'); } catch {} } }
     if (saved.setupDone && saved.planOnly === undefined) saved.planOnly = true;   // 1.0.0 always worked this way
+    if (saved.intro === undefined && saved.voice === 26) saved.voice = DEFAULTS.voice;           // George was the standard voice before the new look
     this.data = { ...DEFAULTS, ...saved };
   }
   get(k) { return this.data[k]; }

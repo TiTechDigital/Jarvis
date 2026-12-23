@@ -6,6 +6,13 @@
   "sha256": "60703707bc05ccd48d60e1eb723f38b07d6e474795a0b6a588d7220400e0f7a4",
   "size": 349886476
  },
+ "voiceNew": {
+  "id": "voice-new",
+  "label": "His voice, newer engine",
+  "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2",
+  "sha256": "82fa96f91c4ef8abaae3a14a3f4153facf88bed821d1f7331cec2700f432c427",
+  "size": 128774318
+ },
  "ears": {
   "id": "ears",
   "label": "His hearing",

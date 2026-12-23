@@ -1,5 +1,5 @@
-@font-face { font-family: Oxanium; src: url(fonts/oxanium-latin-wght-normal.woff2) format('woff2'); font-weight: 200 800; }
+@font-face { font-family: 'Mona Sans'; src: url(fonts/mona-sans-latin-wdth-normal.woff2) format('woff2'); font-weight: 200 900; font-stretch: 75% 125%; }
 * { margin: 0; box-sizing: border-box; } html, body { height: 100%; overflow: hidden; background: transparent; user-select: none; }
-body { display: grid; grid-template-columns: 96px 1fr auto; align-items: center; gap: 14px; background: #1c2631; border: 2px solid #ffc21f; border-radius: 12px; padding-right: 14px; color: #eff5fa; font: 500 15px/1.3 Oxanium, sans-serif; }
-canvas { width: 96px; height: 100%; border-radius: 10px 0 0 10px; } p { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-button { width: 54px; height: 54px; border-radius: 50%; border: 6px solid #ffc21f; background: #f2402f; color: #fff; font: 700 12px Oxanium; cursor: pointer; }
+body { --sky: #0a1333; --ground: #101f4d; --light: #ffe3a8; --glow: #ffc142; display: grid; grid-template-columns: 104px 1fr auto; align-items: center; gap: 14px; background: #0a1333; border: 2px solid #ffc142; border-radius: 46px; padding-right: 16px; color: #f4f6ff; font: 480 15px/1.3 'Mona Sans', sans-serif; }
+canvas { width: 104px; height: 100%; border-radius: 44px 0 0 44px; } p { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+button { height: 48px; padding: 0 20px; border-radius: 99px; border: 0; background: #f0362a; color: #fff; font: 640 15px 'Mona Sans', sans-serif; cursor: pointer; } button:hover { background: #ff4a3d; }

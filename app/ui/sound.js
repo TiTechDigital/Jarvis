@@ -1,8 +1,8 @@
 // The microphone, his voice, and the few small sounds he makes.
 export class Sound {
-  constructor({ onLevel, onSpoken, onWord, onMic }) { Object.assign(this, { onLevel, onSpoken, onWord, onMic }); this.port = null; this.playing = new Map(); this.spec = new Float32Array(32); this.gen = 0; this.dead = -1; }
+  constructor({ onLevel, onSpoken, onWord, onMic, onClip }) { Object.assign(this, { onLevel, onSpoken, onWord, onMic, onClip }); this.port = null; this.playing = new Map(); this.spec = new Float32Array(32); this.gen = 0; this.dead = -1; }
   out() { if (!this.ac) { this.ac = new AudioContext({ latencyHint: 'interactive' }); this.an = this.ac.createAnalyser(); this.an.fftSize = 1024; this.an.smoothingTimeConstant = .55; this.bus = this.ac.createGain(); this.bus.connect(this.an); this.an.connect(this.ac.destination); this.bins = new Uint8Array(this.an.frequencyBinCount); this.next = 0; } if (this.ac.state === 'suspended') this.ac.resume(); return this.ac; }
-  attach(port) { this.port = port; port.onmessage = (e) => { if (e.data.t === 'pcm') this.play(e.data); }; port.start(); }
+  attach(port) { this.port = port; port.onmessage = (e) => { if (e.data.t === 'pcm') this.play(e.data); else if (e.data.t === 'line') this.onLine?.(e.data); }; port.start(); }
   play({ id, rate, samples, last, text }) {
     if (id <= this.dead) return; const ac = this.out(), p = this.playing.get(id) || { left: 0, last: false, nodes: [] }; this.playing.set(id, p); if (last) p.last = true;
     if (samples.length) { const b = ac.createBuffer(1, samples.length, rate); b.copyToChannel(samples, 0); const n = ac.createBufferSource(); n.buffer = b; n.connect(this.bus); const at = Math.max(ac.currentTime + .015, this.next); n.start(at); this.next = at + b.duration + .03; p.left++; p.nodes.push(n); const wait = Math.max(0, (at - ac.currentTime) * 1000); setTimeout(() => id > this.dead && this.onWord?.(id, text), wait); let over = false; n.onended = () => { if (over) return; over = true; p.left--; this.done(id, p); }; setTimeout(() => n.onended?.(), wait + b.duration * 1000 + 700); }
@@ -11,9 +11,37 @@ export class Sound {
   done(id, p) { if (p.last && p.left === 0 && this.playing.has(id) && id > this.dead) { this.playing.delete(id); setTimeout(() => this.onSpoken(id), 40); } }
   /** Goes quiet while you speak over him, until he knows whether you meant him. */
   duck(on) { if (!this.ac) return; this.bus.gain.cancelScheduledValues(this.ac.currentTime); this.bus.gain.setTargetAtTime(on ? .16 : 1, this.ac.currentTime, on ? .02 : .12); }
-  hush() { this.duck(false); for (const [id, p] of this.playing) { this.dead = Math.max(this.dead, id); p.nodes.forEach((n) => { try { n.onended = null; n.stop(); } catch {} }); } this.playing.clear(); this.next = 0; speechSynthesis.cancel(); }
-  /** Used only until his own voice has been downloaded. */
-  plain({ id, text, last }) { const p = this.playing.get(id) || { left: 0, last: false, nodes: [] }; this.playing.set(id, p); if (last) p.last = true; if (text) { const v = speechSynthesis.getVoices(); if (!v.length) { this.onWord?.(id, text); } else { const u = new SpeechSynthesisUtterance(text); u.voice = v.find((x) => /en-GB/i.test(x.lang)) || v.find((x) => /^en/i.test(x.lang)) || null; p.left++; u.onstart = () => this.onWord?.(id, text); u.onend = u.onerror = () => { p.left--; this.done(id, p); }; speechSynthesis.speak(u); } } this.done(id, p); }
+  hush() { this.duck(false); for (const [id, p] of this.playing) { this.dead = Math.max(this.dead, id); p.nodes.forEach((n) => { try { n.onended = null; n.stop(); } catch {} }); } this.playing.clear(); this.next = 0; }
+  /** Until his own voice has been downloaded he only writes. The system's robot voice is never used. */
+  plain({ id, text, last }) { const p = this.playing.get(id) || { left: 0, last: false, nodes: [] }; this.playing.set(id, p); if (last) p.last = true; if (text) this.onWord?.(id, text); this.done(id, p); }
+  /** Plays one of his recorded lines. Resolves when it is over. The microphone waits, so he does not hear himself. */
+  async clip(name) {
+    this.quiet(); const mine = this.clipN = (this.clipN || 0) + 1, ac = this.out(); let b; try { b = await ac.decodeAudioData(await (await fetch(`voices/${name}.ogg`)).arrayBuffer()); } catch (e) { console.warn('clip', name, e.message); return; } if (mine !== this.clipN) return;
+    const n = ac.createBufferSource(); n.buffer = b; n.connect(this.bus); this.clipping = n; this.muted = true; n.start(); this.onClip?.(); return new Promise((ok) => { n.onended = () => { if (this.clipping === n) { this.clipping = null; this.muted = false; this.onClip?.(); } ok(); }; });
+  }
+  async file(name) { return this.out().decodeAudioData(await (await fetch(name)).arrayBuffer()); }
+  /** All his lines for the awakening are in one file per voice. This cuts it into single lines. */
+  async cut(id) {
+    const ac = this.out(), o = {}; try { const at = (await (await fetch('voices/awaken.json')).json())[id], b = await this.file(`voices/${id}-awaken.ogg`), r = b.sampleRate; for (const [k, [from, secs]] of Object.entries(at)) { const c = ac.createBuffer(1, Math.ceil(secs * r), r); c.copyToChannel(b.getChannelData(0).subarray(Math.floor(from * r), Math.floor(from * r) + c.length), 0); o[k] = c; } } catch (e) { console.warn('lines', e.message); } return o;
+  }
+  /** Says one ready-made line over the music. */
+  line(b) { const n = this.out().createBufferSource(); n.buffer = b; const g = this.ac.createGain(); let e = 0, m = 0, k = 0; for (const v of b.getChannelData(0)) { const a = Math.abs(v); if (a > .02) { e += a * a; k++; } if (a > m) m = a; } g.gain.value = Math.min(.9 / (m || 1), .15 / Math.sqrt(e / (k || 1) || 1));   // every line equally loud
+    n.connect(g).connect(this.bus); this.clipping = n; this.muted = true; n.onended = () => { if (this.clipping === n) { this.clipping = null; this.muted = false; } }; n.start(); }
+  /** The music of the intro. time() is its clock, back() makes room for a line. */
+  async score(name) {
+    const ac = this.out(), g = ac.createGain(), n = ac.createBufferSource(); let b = null; try { b = await this.file(`music/${name}.ogg`); } catch (e) { console.warn('music', e.message); } g.connect(ac.destination); if (b) { n.buffer = b; n.connect(g); }
+    const t0 = ac.currentTime + .06, w0 = performance.now(); if (b) n.start(t0); const late = () => (ac.outputLatency || 0) * (ac.outputLatency < .5);
+    return { time: () => ac.state === 'running' ? Math.max(0, ac.currentTime - t0 - late()) : (performance.now() - w0) / 1000, back: (secs) => { const t = ac.currentTime; g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(.5, t, .05); g.gain.setTargetAtTime(1, t + secs, .22); }, stop: (secs) => { const t = ac.currentTime; g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, secs / 4); setTimeout(() => { try { n.stop(); } catch {} g.disconnect(); }, secs * 1000 + 200); } };
+  }
+  /** How loud he is right now, 0 to 1. */
+  loud() { if (!this.clipping) return this.lv = (this.lv || 0) * .86; const x = this.wavy ||= new Float32Array(1024); this.an.getFloatTimeDomainData(x); let e = 0; for (const v of x) e += v * v; const l = Math.min(1, Math.sqrt(e / x.length) * 6); this.lv = (this.lv || 0) + (l - (this.lv || 0)) * (l > (this.lv || 0) ? .6 : .18); return this.lv; }
+  quiet() { this.clipN = (this.clipN || 0) + 1; const n = this.clipping; if (n) { this.clipping = null; this.muted = false; try { n.stop(); } catch {} this.onClip?.(); } }
+  /** The sound under the intro: a low note that opens into a chord. */
+  swell(secs) {
+    const ac = this.out(), t = ac.currentTime + .05, all = ac.createGain(), f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(140, t); f.frequency.exponentialRampToValueAtTime(2600, t + secs * .62); f.frequency.exponentialRampToValueAtTime(300, t + secs + 1.6);
+    all.gain.setValueAtTime(.0001, t); all.gain.exponentialRampToValueAtTime(.11, t + secs * .6); all.gain.exponentialRampToValueAtTime(.0001, t + secs + 1.8); f.connect(all).connect(ac.destination);
+    for (const [hz, in_, type] of [[55, 0, 'sawtooth'], [55.4, 0, 'sawtooth'], [110, .2, 'triangle'], [164.8, .45, 'triangle'], [220.5, .5, 'triangle'], [277.2, .55, 'sine'], [329.6, .6, 'sine']]) { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = hz; g.gain.setValueAtTime(0, t); g.gain.setTargetAtTime(type === 'sawtooth' ? .22 : .3, t + secs * in_, .3); o.connect(g).connect(f); o.start(t); o.stop(t + secs + 2); }
+  }
   voiceLevels() { if (!this.an) return this.spec.fill(0); this.an.getByteFrequencyData(this.bins); const hz = this.ac.sampleRate / this.an.fftSize; for (let i = 0; i < 32; i++) { const a = 90 * Math.pow(58, i / 32), b = 90 * Math.pow(58, (i + 1) / 32); let m = 0; for (let k = Math.floor(a / hz); k <= Math.ceil(b / hz) && k < this.bins.length; k++) m = Math.max(m, this.bins[k]); const v = Math.pow(m / 255, 2.6) * (1 + i / 30); this.spec[i] += (v - this.spec[i]) * (v > this.spec[i] ? .7 : .22); } return this.spec; }
   async mic(id) {
     this.stream?.getTracks().forEach((t) => t.stop()); this.mc?.close().catch(() => {}); this.mc = null;

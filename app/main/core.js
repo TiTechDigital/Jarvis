@@ -11,7 +11,7 @@ const FILLER = new Set('mm mhm hm hmm uh um ah oh yeah yes yep ok okay right sur
 const FILL = ['One moment.', 'Let me see.', 'Just a second.', 'Let me check.'];
 
 class Core extends EventEmitter {
-  constructor(x) { super(); Object.assign(this, x); this.state = 'off'; this.did = []; this.recent = []; this.utter = 0; this.speaking = false; this.awake = 0; this.pieces = []; this.named = 0; this.quietCount = 0; }
+  constructor(x) { super(); Object.assign(this, x); this.state = 'off'; this.did = []; this.recent = []; this.utter = 0; this.speaking = false; this.awake = 0; this.pieces = []; this.named = 0; this.quietCount = 0; this.aside = []; this.trace = []; }
   set(state, extra = {}) { this.state = state; this.ui({ t: 'state', state, ...extra }); this.emit('state', state); }
   rest() { this.set(this.busy ? 'thinking' : Date.now() < this.awake ? 'listening' : 'idle'); clearTimeout(this.nap); if (!this.busy && this.awake > Date.now()) this.nap = setTimeout(() => { if (!this.busy && !this.speaking && !this.pieces.length && !this.talking) { this.awake = 0; this.set('idle'); } }, this.awake - Date.now() + 40); }
   listen(ms = 9000) { this.awake = Date.now() + ms; this.pieces = []; if (this.speaking) this.hush(); this.rest(); this.ui({ t: 'chime', kind: 'wake' }); }
@@ -61,7 +61,9 @@ class Core extends EventEmitter {
   wait() {
     clearTimeout(this.settle); if (this.talking) return; const so = this.pieces.join(' '), k = this.cfg.get('patience') || 1;
     this.ui({ t: 'heard', text: so }); if (this.state !== 'listening') this.set('listening');
-    this.settle = setTimeout(() => { const s = this.pieces.join(' ').trim(); this.pieces = []; if (s) this.take(fixWords(s, this.vocab())); }, (dangling(so) ? 2800 : unfinished(so) ? 1000 : 180) * k);
+    const go = () => { clearTimeout(this.settle); const s = this.pieces.join(' ').trim(); this.pieces = []; if (s) this.take(fixWords(s, this.vocab())); }; this.settle = setTimeout(go, (dangling(so) ? 2800 : unfinished(so) ? 1000 : 180) * k);
+    // When his own brain already knows what to do, there is nothing to wait for.
+    if (this.mind && !dangling(so) && k <= 1) { const mine = this.settle; this.mind.peek(fixWords(so, this.vocab())).then((sure) => { if (sure && mine === this.settle && !this.talking && this.pieces.join(' ') === so) go(); }).catch(() => {}); }
   }
   vocab() { return String(this.cfg.get('words') || '').split(/[\n,]+/).map((x) => x.trim()).filter((x) => x.length > 2); }
   /** His own voice coming back through the speakers. */
@@ -70,23 +72,33 @@ class Core extends EventEmitter {
   // ---- doing ----------------------------------------------------------------
   async take(text) {
     if (isStop(text)) return this.stopAll(); if (this.busy) this.stopAll(true);
-    const run = this.run = { id: Date.now(), text }; this.toolRuns = 0; this.busy = true; this.awake = 0; this.did = []; this.ui({ t: 'you', text }); this.set('thinking'); let reply = '';
+    const run = this.run = { id: Date.now(), text }; this.toolRuns = 0; this.trace = []; this.busy = true; this.awake = 0; this.did = []; this.ui({ t: 'you', text }); this.set('thinking'); let reply = '';
     try {
-      let q = null; try { q = await quick(text, this.quickCtx); } catch (e) { q = String(e.message || e); }
+      const t0 = performance.now(), q = await this.own(text, run);
       if (run !== this.run) return;
-      if (q !== null) { const o = typeof q === 'string' ? { say: q } : q; if (o.number) this.ui({ t: 'show-number', ...o.number }); reply = o.say; if (o.say) this.say(o.say); }
+      if (q !== null && !q.ask) { const o = q; this.ui({ t: 'mind', ms: Math.max(1, Math.round(performance.now() - t0)), how: o.how || '' }); if (o.card) this.ui({ t: 'card', ...o.card }); this.aside = [...this.aside, `"${text.slice(0, 160)}" (${this.did.join('; ') || o.say || 'done'})`].slice(-4); if (o.number) this.ui({ t: 'show-number', ...o.number }); reply = o.say; if (o.say) this.say(o.say); }
       else {
         const brain = await this.brains.current(); if (run !== this.run) return;
         if (!brain) { reply = 'I can do simple things on my own, but for that I need a brain. Open settings and connect Claude.'; this.say(reply); this.ui({ t: 'open', page: 'settings' }); }
         else {
           const u = ++this.utter; this.begin(u); clearTimeout(this.filler); this.filler = setTimeout(() => { if (run === this.run && this.cur?.u === u && !this.cur.any && !this.asking) this.speak(u, FILL[u % FILL.length]); }, 1500); const cut = new Sentences((s) => run === this.run && this.speak(u, s));
-          const d = new Date(); reply = await brain.ask(`[${d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })} ${d.toTimeString().slice(0, 5)}] ${text}`, { onDelta: (d) => { if (run !== this.run) return; clearTimeout(this.filler); this.ui({ t: 'reply', id: u, delta: d }); cut.push(d); }, onTool: (l) => run === this.run && this.step(l, 'done') });
-          if (run !== this.run) return; clearTimeout(this.filler); cut.end(); this.finish(u); this.brains.used(brain);
+          const d = new Date(), aside = [this.aside.length ? `Already done by your quick side since your last answer: ${this.aside.join(', ')}.` : '', this.did.length ? `Already done for this request: ${this.did.join('; ')}.` : '', q?.note || ''].filter(Boolean).join(' '); this.aside = []; this.trace = [];
+          reply = await brain.ask(`[${d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })} ${d.toTimeString().slice(0, 5)}] ${aside ? `[${aside.replace(/[[\]]/g, '')}] ` : ''}${text}`, { onDelta: (d) => { if (run !== this.run) return; clearTimeout(this.filler); this.ui({ t: 'reply', id: u, delta: d }); cut.push(d); }, onTool: (l) => run === this.run && this.step(l, 'done') });
+          if (run !== this.run) return; clearTimeout(this.filler); cut.end(); this.finish(u); this.brains.used(brain); if (this.mind && !q?.note?.length && await this.mind.watch(text, this.trace, reply)) this.ui({ t: 'learned', said: text }); else if (q?.note) this.mind?.settleFix(this.trace.filter((x) => x.ok).map((x) => [x.name, x.args]));
+          if (run !== this.run) return;
         }
       }
     } catch (e) { if (run !== this.run) return; clearTimeout(this.filler); reply = String(e.message || e); this.log(`brain: ${reply}`); this.say(reply); }
     if (run !== this.run) return; this.busy = false; this.notes.log(text, reply, this.did); this.recent.push(`Owner: ${text.slice(0, 240)}\nYou: ${(reply || this.did.join('; ')).slice(0, 320)}`); this.recent = this.recent.slice(-3);
     this.ui({ t: 'idle-steps' }); if (!this.speaking) { if (this.cfg.get('followUp')) this.awake = Date.now() + 9000; this.rest(); }
+  }
+  /** What he can do himself: taught phrases, simple commands, then his own network. Null means: ask the big brain. */
+  async own(text, run) {
+    const M = this.mind, alive = () => run === this.run, ctx = this.quickCtx, act = (p) => M.act(p, { call: (n, a) => ctx.call(n, a, 'quick'), ctx, alive }), done = (p, r, how) => { M.done(text, p); return { ...r, how }; };
+    if (M) { const c = await M.command(text, act); if (c || !alive()) return c && { how: 'simple', ...c }; const p = await M.recall(text); if (p) { const r = await act(p); if (r || !alive()) return r && done(p, r, 'learned'); } }
+    if (!M?.memory.isWrong(text)) { let q; try { q = await quick(text, ctx); } catch (e) { q = String(e.message || e); } if (q !== null) { const r = typeof q === 'string' ? { say: q } : q; return M && this.trace.length ? done({ steps: this.trace.map((x) => [x.name, x.args]), opens: this.trace[0].name === 'open_app' && !this.trace[0].args.query }, r, 'simple') : { ...r, how: 'simple' }; } }
+    if (M) { const p = await M.understand(text).catch((e) => { this.log(`own brain: ${e.message}`); return null; }); if (p && alive()) { const r = await act(p); if (r) return done(p, r, 'understood'); } }
+    return null;
   }
   step(label, state, id) { label = label.charAt(0).toUpperCase() + label.slice(1); if (state !== 'fail') { if (state === 'done' && !this.did.includes(label)) this.did.push(label); } this.ui({ t: 'step', id: id || label, label, state }); }
 
@@ -99,7 +111,8 @@ class Core extends EventEmitter {
     const label = tool.say(args), risk = await tool.risk(args);
     if (risk === 2 || (risk === 1 && this.cfg.get('control') !== 'free')) { if (!await this.permission(label, '', gone)) throw new Error('The owner said no to this. Do not try another way.'); }
     this.toolRuns = (this.toolRuns || 0) + 1; const id = ++this.toolN || (this.toolN = 1); this.step(label, 'run', id); if (!this.speaking) this.set('working'); this.emit('hands', true);
-    try { const r = await tool.run(args); this.step(label, 'done', id); return r; }
+    const seen = { name, args, ok: false }; if (scope !== 'code' && this.busy) this.trace.push(seen);
+    try { const r = await tool.run(args); seen.ok = true; if (name === 'open_app' && !args.query) this.mind?.memory.open(args.name); this.step(label, 'done', id); return r; }
     catch (e) { this.step(label, 'fail', id); this.log(`tool ${name}: ${e.message}`); throw e; }
     finally { this.emit('hands', false); if (this.busy && !this.speaking) this.set('thinking'); }
   }

@@ -21,10 +21,11 @@ module.exports = function windows({ resources, shell }) {
   }
   async function ask(op, args = {}, ms = 20000) { await start(); const id = ++n; return new Promise((ok, no) => { const t = setTimeout(() => { wait.delete(id); no(new Error('Windows took too long to answer')); }, ms); wait.set(id, [(v) => { clearTimeout(t); ok(v); }, (e) => { clearTimeout(t); no(e); }]); p.stdin.write(JSON.stringify({ id, op, args }) + '\n'); }); }
   const exe = (f, a) => new Promise((ok, no) => execFile(f, a, { windowsHide: true }, (e) => e ? no(e) : ok()));
-  let apps = null, appsAt = 0;
+  let apps = null, appsAt = 0, getting = null;
   return {
     os: 'windows', name: `Windows ${os.release()}`, shell: 'PowerShell', wayland: false, start, ask,
-    async listApps() { if (!apps || Date.now() - appsAt > 300000) { apps = (await ask('apps', {}, 30000)).map((a) => ({ ...a, words: '' })); appsAt = Date.now(); } return apps; },
+    // The list you have is used at once. A fresh one is fetched behind it, so opening never waits for it.
+    async listApps() { if ((!apps || Date.now() - appsAt > 300000) && !getting) getting = ask('apps', {}, 30000).then((l) => { apps = l.map((a) => ({ ...a, words: '' })); appsAt = Date.now(); }).finally(() => { getting = null; }); if (!apps) await getting; else getting?.catch(() => {}); return apps; },
     launch: (app) => new Promise((ok, no) => { const c = spawn(path.join(ROOT, 'explorer.exe'), ['shell:AppsFolder\\' + app.id], { detached: true, stdio: 'ignore' }); c.on('error', no); c.on('spawn', () => { c.unref(); ok(); }); }),
     windows: async () => ((await ask('windows')) || []).map((w) => ({ id: String(w.id), title: w.title, app: w.app, pid: w.pid, active: w.active, minimized: w.minimized, rect: [w.x, w.y, w.w, w.h] })),
     windowDo: (w, action) => ask('windowDo', { id: w.id, action }), showDesktop: () => ask('desktop'),
