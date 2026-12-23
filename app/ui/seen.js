@@ -12,7 +12,7 @@ export class Seen {
   put(kind, list, now) {
     if (kind === 'move') { this.L.moved(list.map); this.moving += (list.much - this.moving) * .35; return; }
     if (kind === 'things') return this.follow(list, now); const key = { face: 'faces', body: 'bodies', hands: 'hands' }[kind], step = kind === 'body' ? 4 : 3, old = this[key], used = new Set();
-    this[key] = list.map((x) => { const p = kind === 'hands' ? x.points : x, c = [p[0], p[1]]; let best = null, d0 = .22; for (const o of old) { if (used.has(o)) continue; const d = Math.hypot(o.want[0] - c[0], o.want[1] - c[1]); if (d < d0) { d0 = d; best = o; } } if (best) used.add(best); const o = best || { now: p.slice(), born: now, step }; Object.assign(o, { want: p, seen: now, gone: 0 }, kind === 'hands' ? { sign: x.sign, sure: x.sure } : {}); return o; });
+    this[key] = list.map((x) => { const p = kind === 'hands' ? x.points : x, c = [p[0], p[1]]; let best = null, d0 = .22; for (const o of old) { if (used.has(o)) continue; const d = Math.hypot(o.want[0] - c[0], o.want[1] - c[1]); if (d < d0) { d0 = d; best = o; } } if (best) used.add(best); const o = best || { now: p.slice(), born: now, step }; Object.assign(o, { want: p, seen: now, gone: 0 }, kind === 'hands' ? { sign: x.sign, sure: x.sure, side: x.side } : {}); return o; });
     for (const o of old) if (!used.has(o) && now - o.seen < 350) this[key].push(o);
   }
   follow(list, now) {
@@ -43,9 +43,9 @@ export class Seen {
     for (const [a, b, lv] of BONES) if (ok[a] && ok[b]) bone(p[a], p[b], lv); const seen = new Set(BONES.flatMap(([a, b, lv]) => ok[a] && ok[b] && at > lv ? [a, ...(at > lv + 1 ? [b] : [])] : [])); for (const i of seen) { L.dot(p[i], 4.2, 1.25 * fade); L.ring(p[i], .026, 1, .7, .55 * fade); }
   }
   /** part 0 to 1: how long a sign has been held, shown as a ring round the palm. */
-  hand(o, grow, now, strong = 1, part = 0, ring = true) {
+  hand(o, grow, now, strong = 1, part = 0, ring = true, thin = 1) {
     if (!o) return; const L = this.L, p = []; for (let i = 0; i < 21; i++) p.push(L.spot(o.now[i * 3], o.now[i * 3 + 1], .08 - o.now[i * 3 + 2] * L.cover[0])); const fade = strong * cl((o.seen + 700 - now) / 400), T = now / 1000;
-    FINGERS.forEach(([a, b], i) => { const k = cl(grow * 5.4 - (i % 4) - (a ? .6 : 0)); if (k) { L.line(p[a], mid(p[a], p[b], k), 1.7, (.85 + (k < 1 ? .9 : 0)) * fade, k < 1 ? .6 : 0); const q = (T * .7 + i * .13) % 1; L.dot(mid(p[a], p[b], q), 1.8, .5 * Math.sin(q * 3.1416) * fade * (k === 1)); } }); p.forEach((q, i) => { if (grow * 5 > (i % 4 || 4) - .5) L.dot(q, i % 4 === 0 && i ? 4.4 : 3.1, 1.15 * fade); });
+    FINGERS.forEach(([a, b], i) => { const k = cl(grow * 5.4 - (i % 4) - (a ? .6 : 0)); if (k) { L.line(p[a], mid(p[a], p[b], k), 1.7, (.85 + (k < 1 ? .9 : 0)) * fade * thin, k < 1 ? .6 : 0); const q = (T * .7 + i * .13) % 1; L.dot(mid(p[a], p[b], q), 1.8, .5 * Math.sin(q * 3.1416) * fade * thin * (k === 1)); } }); p.forEach((q, i) => { if (grow * 5 > (i % 4 || 4) - .5) L.dot(q, i % 4 === 0 && i ? 4.4 : 3.1, 1.15 * fade * thin); });
     const m = mid(p[0], p[9]), r = Math.hypot(p[0][0] - p[9][0], p[0][1] - p[9][1]) * 1.02; if (grow >= .9 && ring) L.ring(m, r, 1, .6, .28 * fade); if (part > 0) L.ring(m, r, part, 3, 1.5 * fade, part >= 1 ? 0 : .35);
   }
   /** A frame that closes in on a thing. Gives back where its name belongs. */

@@ -1,7 +1,7 @@
 // His eyes, in the window. First the ceremony: he asks for one ability after the other, builds it in light while its file is
 // really being fetched, and calls it online only when it has really seen you. After that the quiet daily part: looking now and then,
 // and telling the main program in words what he sees. Pictures stay in here.
-import { hologram } from './hologram.js'; import { Seen } from './seen.js'; import { Sight } from './sight.js';
+import { hologram } from './hologram.js'; import { Dress } from './dress.js'; import { fetchSuit } from './suit.js'; import { Seen } from './seen.js'; import { Sight } from './sight.js';
 import { Signs, Presence, Things, HandMouse, hand, posture, called, row, single, frame, apart } from './reading.js';
 export const KINDS = ['face', 'body', 'move', 'hands', 'things', 'mouse'];
 export const SHORT = { face: 'Face', body: 'Body', move: 'Movement', hands: 'Gestures', things: 'Objects', mouse: 'Hand mouse' };
@@ -21,6 +21,8 @@ export const WORDS = {
   done: 'That is everything. I can see you now. Say “close your eyes” whenever you want the camera off.', some: 'I can see you now. Say “close your eyes” whenever you want the camera off.', none: 'Very well. You can ask me any time: open your eyes.',
 };
 const DOTS = { face: 'eye', things: 'things' }, POSE = { eye: [.5, .32, .16, 0], face: [.53, .37, .5, 0], body: [.5, .29, .75, 0], move: [.55, .31, .22, 0], hands: [.52, .27, .5, 0], things: [.5, .27, 0, .32], mouse: [.54, .27, .3, 0] };   // size, height, how far it sways, how fast it turns
+// Where TiTech Man stands for an ability, instead of the figure of points: what of him, and size, height, sway like above.
+const SUIT = { face: ['head', .4, .4, .55, 0], body: ['body', .6, .36, .6, 0], hands: ['hands', 1.9, .36, .5, 0], mouse: ['mouse', 1.9, .36, .35, 0] };
 const FURNITURE = new Set(['person', 'chair', 'couch', 'bed', 'dining table', 'tv', 'potted plant', 'refrigerator', 'oven', 'sink', 'toilet']);
 const DAILY = { face: 3, body: 2, move: 6, hands: 8, things: .7 }, LIVE = { face: 15, body: 12, move: 15, hands: 15, things: 4 }, STOP = new Error('stop'), SKIP = new Error('skip');
 const el = (t, x = {}, ...k) => { const e = document.createElement(t); Object.assign(e, x); e.append(...k); return e; }, nap = (ms) => new Promise((k) => setTimeout(k, ms)), mb = (n) => (n / 1e6).toFixed(1);
@@ -43,11 +45,11 @@ export class Eyes {
 
   // ---- the stage -------------------------------------------------------------------------------
   show(at) {
-    this.at = at; this.box.hidden = false; this.stage?.(true); if (!this.H) { try { this.H = hologram(this.cv); } catch (e) { this.ask('fault', e.message); this.H = null; this.box.classList.add('plain'); } this.S = this.H && new Seen(this.H); if (this.mesh && this.S) Object.assign(this.S, this.mesh); this.slow = 0; this.cut = performance.now() - 600; }
+    this.at = at; this.box.hidden = false; this.stage?.(true); if (!this.H) { try { this.H = hologram(this.cv); } catch (e) { this.ask('fault', e.message); this.H = null; this.box.classList.add('plain'); } this.S = this.H && new Seen(this.H); this.D = this.H && new Dress(this.H); if (this.mesh && this.S) Object.assign(this.S, this.mesh); this.slow = 0; this.cut = performance.now() - 600; }
     requestAnimationFrame(() => this.box.classList.add('on')); if (!this.raf) { this.last = performance.now(); this.raf = requestAnimationFrame((t) => this.frame(t)); }
   }
   async close() {
-    this.box.classList.remove('on'); this.at = 'closing'; await nap(this.calm ? 50 : 700); cancelAnimationFrame(this.raf); this.raf = 0; this.at = ''; this.box.hidden = true; this.box.classList.remove('live'); this.names.replaceChildren(); this.H?.end(); this.H = this.S = null; const c = this.cv.cloneNode(); this.cv.replaceWith(c); this.cv = c; this.stage?.(false); this.daily();
+    this.box.classList.remove('on'); this.at = 'closing'; await nap(this.calm ? 50 : 700); cancelAnimationFrame(this.raf); this.raf = 0; this.at = ''; this.box.hidden = true; this.box.classList.remove('live'); this.names.replaceChildren(); this.H?.end(); this.H = this.S = this.D = null; const c = this.cv.cloneNode(); this.cv.replaceWith(c); this.cv = c; this.stage?.(false); this.daily();
   }
   words(big, line = '') { if (this.big.textContent !== big) { this.big.textContent = big; if (!this.calm) this.big.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.2,.8,.3,1)' }); } this.note(line); }
   note(t) { this.line.textContent = t; }
@@ -55,7 +57,11 @@ export class Eyes {
   async say(text) { this.bed?.under(true); try { await this.ask('say', text.replace(/[“”]/g, '')); } finally { this.bed?.under(false); } }
   buttons(list = []) { this.row.replaceChildren(...list.map(([text, a, kind]) => { const b = el('button', { className: kind, textContent: text }); b.onclick = () => { this.hint.textContent = ''; this.ask('hush'); this.answered(a); }; return b; })); this.row.querySelector('.yes')?.focus({ preventScroll: true, focusVisible: false }); }
   mark(kind, how) { this.marks[kind] = how; this.path.replaceChildren(...this.list.map((k) => { const li = el('li', { className: this.marks[k] || '' }, el('i'), el('span', { textContent: SHORT[k] })); li.setAttribute('aria-label', `${SHORT[k]}: ${{ on: 'on', now: 'being asked now', off: 'skipped' }[this.marks[k]] || 'comes later'}`); return li; })); }
-  figure(name, secs = 1.6) { if (!this.H) return; const [zoom, y, sway, spin] = POSE[name]; this.H.figure(name, secs); this.sway = this.calm ? 0 : sway; if (spin) this.sway = 0; this.H.set({ spin: this.calm ? 0 : spin }); this.H.to('zoom', zoom, secs); this.H.to('y', y, secs); }
+  suited(name) { return !!(SUIT[name] && this.D?.ready); }
+  figure(name, secs = 1.6) {
+    if (!this.H) return; const on = this.suited(name), [zoom, y, sway, spin] = on ? SUIT[name].slice(1) : POSE[name]; if (on) { if (this.D.what !== SUIT[name][0]) this.D.stand(SUIT[name][0], this.calm ? .01 : 2.2); if (this.H.V.suit < .05) this.H.set({ zoom, y, turn: 0 }); } else { if (this.D.what) this.D.leave(.5); this.H.figure(name, secs); }
+    this.sway = this.calm ? 0 : sway; if (spin) this.sway = 0; this.H.set({ spin: this.calm ? 0 : spin }); this.H.to('zoom', zoom, secs); this.H.to('y', y, secs);
+  }
 
   answered(a) { if (a === 'stop') return this.halt?.(STOP); if (this.wait) { const w = this.wait; this.wait = null; w(a); } else if (a === false) this.leave?.(SKIP); }
   answer() { return new Promise((ok) => { this.wait = ok; }); }
@@ -73,7 +79,7 @@ export class Eyes {
   /** list: what to ask for. go: the first one was asked for by you, so he does not ask again. */
   async tour(list, go = false) {
     if (this.touring) return; if (this.at) await this.close(); this.touring = true; this.list = KINDS.filter((k) => list.includes(k)); this.marks = {}; const first = !this.view.asked, queue = go ? [...list] : [...this.list]; let on = 0, ended = false; if (go && first) { queue.push(...KINDS.filter((k) => !list.includes(k) && !this.view.on[k])); this.list = KINDS.filter((k) => queue.includes(k)); }
-    this.halted = new Promise((_, no) => { this.halt = no; }); this.halted.catch(() => {}); this.fresh(); this.words(''); this.buttons(); this.hint.textContent = ''; this.show('tour'); this.bed = await this.sound.bed().catch(() => null); this.sight.look({}); this.ask('listen', true); this.mark(null);
+    this.halted = new Promise((_, no) => { this.halt = no; }); this.halted.catch(() => {}); this.fresh(); this.words(''); this.buttons(); this.hint.textContent = ''; this.show('tour'); this.bed = await this.sound.bed().catch(() => null); this.sight.look({}); this.ask('listen', true); this.mark(null); await Promise.race([fetchSuit().catch(() => {}), nap(1500)]);
     try {
       if (!this.H) { this.words('The graphics of this computer cannot do this', 'My eyes need WebGL 2. Newer graphics drivers often help.'); await this.gate(this.say('The graphics of this computer cannot do this.')); throw STOP; }
       if (first) await this.opening(); else this.H.set({ form: 0 });
@@ -95,17 +101,17 @@ export class Eyes {
   }
   /** Asks for one. Says true, false, or the name of another one. */
   async question(kind) {
-    const H = this.H; this.goals = this.point = null; this.S.clear(); this.goal = 0; H.to('fill', 0, .5); H.to('heat', 0, .4); H.to('shine', 1, .5); if (H.V.live > .02) { this.figure(kind, .01); H.to('live', 0, 1.5); H.set({ form: 1 }); } else { this.figure(kind, 1.5); H.to('form', 1, 1.4); }
+    const H = this.H, form = this.suited(kind) ? 0 : 1; this.goals = this.point = null; this.S.clear(); this.D.off(); this.goal = 0; H.to('fill', 0, .5); H.to('heat', 0, .4); H.to('shine', 1, .5); if (H.V.live > .02) { this.figure(kind, .01); H.to('live', 0, 1.5); H.set({ form }); } else { this.figure(kind, 1.5); H.to('form', form, 1.4); }
     this.answersByHand(); this.words(WORDS.ask(kind).replace('One last thing. ', ''), DOES[kind]); this.sound.effect('ask'); this.hint.textContent = this.hears() ? `Or just say “yes” or “skip”.${this.view.on.hands && this.sight.isOpen ? ' A thumb up works too.' : ''}` : ''; this.buttons([['Activate', true, 'yes'], ['Skip', false, 'no'], ['Not now', 'stop', 'quiet']]); const p = this.answer(); this.say(WORDS.ask(kind));
     const a = await this.gate(Promise.race([p, nap(150000)])); this.wait = null; if (a === undefined) { this.unanswered = true; throw STOP; } this.ask('asked'); this.buttons(); const h = this.hint.textContent; setTimeout(() => { if (this.hint.textContent === h) this.hint.textContent = ''; }, 2600); return a;
   }
   /** Gold fills it from below as far as it really is. Then it comes alive, and then it has to see you. */
   async activate(kind) {
-    const H = this.H; this.words(WORDS.build(kind).replace('.', ''), 'Starting'); const said = this.say(WORDS.build(kind)); this.S.clear(); this.grown = {}; if (H.V.live > .02) H.to('live', 0, .8); this.figure(kind, 1); H.to('form', 1, .8); H.to('heat', 1, .5); this.stopFill(); H.set({ fill: 0 }); this.goal = .04; this.filling = .34;
+    const H = this.H; this.words(WORDS.build(kind).replace('.', ''), 'Starting'); const said = this.say(WORDS.build(kind)); this.S.clear(); this.grown = {}; if (H.V.live > .02) H.to('live', 0, .8); this.figure(kind, 1); const suit = this.suited(kind); H.to('form', suit ? 0 : 1, .8); if (suit) { this.D.open(this.calm ? .01 : 1); this.sound.effect('open'); } H.to('heat', 1, .5); this.stopFill(); H.set({ fill: 0 }); this.goal = .04; this.filling = .34;
     for (;;) { try { await this.gate(this.prepare(kind)); break; } catch (e) { if (e === STOP || e === SKIP) throw e; this.ask('fault', `${kind}: ${e.message}`); this.words('That did not work yet', e.message); this.say(e.message); this.buttons([['Try again', true, 'yes'], ['Skip', false, 'no'], ['Not now', 'stop', 'quiet']]); const a = await this.gate(this.answer()); this.buttons(); if (a === false) throw SKIP; this.words(WORDS.build(kind).replace('.', ''), 'Trying again'); } }
-    await this.gate(said); this.goal = .82; await this.filled(.8); this.note('Ready'); this.sound.effect('lock'); this.filling = .22; this.goal = 1; await this.gate(nap(1000)); H.set({ fill: 1 }); this.hit(1); H.to('heat', 0, .9); H.to('live', 1, 1.7); this.box.classList.add('live'); await this.gate(nap(700));
+    await this.gate(said); this.goal = .82; await this.filled(.8); this.note('Ready'); this.sound.effect('lock'); this.filling = .22; this.goal = 1; await this.gate(nap(1000)); H.set({ fill: 1 }); this.hit(1); H.to('heat', 0, .9); if (suit) { this.D.wake(); await this.gate(nap(1100)); this.D.leave(.9); } H.to('live', 1, 1.7); this.box.classList.add('live'); await this.gate(nap(700));
     const real = await this[kind + 'Test'](); await this.ask('set', { [kind]: true }); this.goals = null;
-    const say = real === 'anyway' ? WORDS.anyway(kind) : WORDS.online(kind); this.words(kind === 'mouse' ? 'Hand mouse online' : `${FULL[kind].replace(/^./, (c) => c.toUpperCase())} ${real === 'anyway' ? 'is on' : 'online'}`, this.fact(kind, real)); this.sound.effect('online'); this.pulse(); await this.gate(this.say(say)); await this.gate(nap(kind === 'mouse' ? 1600 : 1300)); this.point = null; this.box.classList.remove('live');
+    const say = real === 'anyway' ? WORDS.anyway(kind) : WORDS.online(kind); this.words(kind === 'mouse' ? 'Hand mouse online' : `${FULL[kind].replace(/^./, (c) => c.toUpperCase())} ${real === 'anyway' ? 'is on' : 'online'}`, this.fact(kind, real)); this.sound.effect('online'); this.pulse(); const worn = real !== 'anyway' && (kind === 'face' || kind === 'body'); if (worn) this.D.wear(kind, this.calm ? .01 : 1.8); await this.gate(this.say(say)); await this.gate(nap(worn ? 2400 : kind === 'mouse' ? 1600 : 1300)); this.point = null; this.box.classList.remove('live');
   }
   async prepare(kind) {
     if (!this.view.has[kind]) { this.note('Downloading what I need'); const r = await this.ask('get', kind); if (r !== true && !r.ok) { if (r.gone) throw STOP; throw new Error(r.why || 'The download did not work.'); } } this.goal = .72; this.note('Getting it ready'); const m = await this.sight.learn(kind === 'mouse' ? 'hands' : kind); if (m.net) { this.mesh = { net: m.net, lines: m.lines }; Object.assign(this.S, this.mesh); }
@@ -133,14 +139,14 @@ export class Eyes {
   }
   async handsTest() {
     this.sight.look({ hands: 30 }, true); this.signs = new Signs(); const sign = (name) => (k, d) => k === 'hands' && this.sign?.now && this.sign.name === name; this.words('Show me an open hand', 'Hold it there until the ring is full.'); const ask = this.say(WORDS.try.hands), r = await this.find(sign('Open_Palm'), 'hands', ask); if (r === 'anyway') return r;
-    this.tick(); this.pulse(); this.words('Now a thumb up', 'Hold it there until the ring is full.'); const up = this.say(WORDS.try.hands2), q = await this.find(sign('Thumb_Up'), 'hands', up); this.tick(); return q;
+    this.tick(); this.pulse(); this.D.wear('hands', this.calm ? .01 : 1.2); this.words('Now a thumb up', 'Hold it there until the ring is full.'); const up = this.say(WORDS.try.hands2), q = await this.find(sign('Thumb_Up'), 'hands', up); this.tick(); return q;
   }
   async thingsTest() {
     this.things = new Things(); this.sight.look({ things: 15 }, true); this.words('Hold something up', 'Your phone, a cup, a bottle or a book.'); const ask = this.say(WORDS.try.things); let from = 0; const r = await this.find((k, d, at) => { if (k !== 'things') return false; from ||= at; const l = this.things.sure().filter((x) => !FURNITURE.has(x.name)), any = this.things.sure().filter((x) => x.name !== 'person'); return at - from > 1200 && l.length ? l : at - from > 9000 && any.length ? any : false; }, 'things', ask); if (r === 'anyway') return r;
     this.tick(); const t = WORDS.things(row(r.slice(0, 3).map(called))); this.words(t.replace(/\.$/, ''), ''); await this.gate(this.say(t)); return r;
   }
   async mouseTest() {
-    this.sight.look({ hands: 30 }, true); this.practice = new HandMouse({ shape: this.sight.shape }); this.words('Move your hand to the light, and pinch', 'Thumb and first finger together, like a click.'); this.say(WORDS.try.mouse); this.goals = [[.3, .34], [.7, .3], [.5, .52]].map((at) => ({ at, done: false }));
+    this.sight.look({ hands: 30 }, true); this.practice = new HandMouse({ shape: this.sight.shape }); this.D.wear('hands', this.calm ? .01 : 1.4); this.words('Move your hand to the light, and pinch', 'Thumb and first finger together, like a click.'); this.say(WORDS.try.mouse); this.goals = [[.3, .34], [.7, .3], [.5, .52]].map((at) => ({ at, done: false }));
     for (const g of this.goals) { this.goalNow = g; const r = await this.find((k) => k === 'hands' && this.point?.press === 'left' && Math.hypot((this.point.at[0] - g.at[0]) * 1.6, this.point.at[1] - g.at[1]) < .14, 'mouse'); if (r === 'anyway') { this.practice = null; return r; } g.done = true; this.tick(); } this.practice = null; return true;
   }
   fact(kind, r) {
@@ -151,8 +157,10 @@ export class Eyes {
   async closing(on) {
     this.goals = this.point = null; if (!on && !this.sight.isOpen) { this.words(WORDS.none); this.figure('eye'); await this.gate(this.say(WORDS.none)); return; }
     const all = KINDS.every((k) => this.view.on[k]); this.mark(null); this.box.classList.add('live'); this.H.to('live', 1, 1.4); this.S.clear(); this.grown = {}; await this.gate(this.learnAll()); await this.gate(this.sight.open(this.camera())); this.sight.look(this.rates(LIVE), true); for (const k of KINDS) if (this.view.on[k]) this.grown[k] = { from: performance.now() + 500, secs: 1.6 };
-    this.words('I can see you now', 'Say “close your eyes” whenever you want the camera off.'); await this.gate(nap(500)); this.pulse(); await this.gate(this.say(all ? WORDS.done : WORDS.some)); await this.gate(nap(1500));
+    this.words('I can see you now', 'Say “close your eyes” whenever you want the camera off.'); await this.gate(nap(500)); this.pulse(); setTimeout(() => { if (this.at === 'tour') this.dress(true, 2.4); }, 1300); await this.gate(this.say(all ? WORDS.done : WORDS.some)); await this.gate(nap(1500));
   }
+  /** The suit on you: every part of you that he can follow. */
+  dress(on, secs = 1.8) { if (!this.D) return; if (!on) return this.D.off(); const v = this.view.on; for (const [k, w] of [['body', v.body], ['face', v.face], ['hands', v.hands || v.mouse]]) if (w) this.D.wear(k, this.calm ? .01 : secs); }
   answersByHand() { this.sight.look(this.view.on.hands && this.sight.isOpen ? { hands: 10 } : {}, true); }
 
   // ---- "show me what you see" --------------------------------------------------------------------------------
@@ -187,7 +195,8 @@ export class Eyes {
     this.raf = requestAnimationFrame((t) => this.frame(t)); const H = this.H, S = this.S; if (!H || (this.slow > 12 && now - this.last < this.slow * 2.2)) return; const dt = Math.min(.5, (now - this.last) / 1000); this.last = now; const v = H.V; if (this.filling && v.fill < this.goal) H.set({ fill: Math.min(this.goal, v.fill + dt * this.filling * (this.goal === 1 ? 1 : 1 + (this.goal - v.fill) * 2)) });
     if (this.sway !== undefined && !v.spin) H.set({ turn: v.turn + (Math.sin(now / 1900) * this.sway - v.turn) * Math.min(1, dt * 2) }); H.set({ lvl: this.sound.voiceLevels().reduce((a, b) => a + b, 0) / 7 }); if (this.sight.isOpen && v.live > .005 && now - (this.pic || 0) > 30) { this.pic = now; H.picture(this.sight.video); }
     const strong = Math.max(0, Math.min(1, (v.live - .6) / .35)) * v.shine, G = (k) => { const g = this.grown[k]; return g ? Math.max(0, Math.min(1, (now - g.from) / 1000 / g.secs)) : 0; }, ease = (x) => x * x * (3 - 2 * x); S.glide(now); const labels = [];
-    if (strong) { if (this.grown.face) for (const f of S.faces) S.face(f, ease(G('face')), now, strong); if (this.grown.body) for (const b of S.bodies) S.body(b, ease(G('body')), now, strong); for (const h of S.hands) S.hand(h, Math.min(1, (now - h.born) / 700), now, strong * (this.practice || this.goals ? .5 : 1), this.sign?.name && !this.practice && !this.goals ? this.sign.part : 0, !this.practice && !this.goals); for (const t of S.things) if (t.looks > 2 && (t.name !== 'person' || this.at === 'view')) labels.push(S.thing(t, now, strong)); }
+    const D = this.D, thin = (k) => 1 - .94 * Math.max(D.cover(k, now), k === 'face' ? D.cover('body', now) : 0); D.put(now, S, strong);
+    if (strong) { if (this.grown.face) for (const f of S.faces) S.face(f, ease(G('face')), now, strong * thin('face')); if (this.grown.body) for (const b of S.bodies) S.body(b, ease(G('body')), now, strong * thin('body')); for (const h of S.hands) S.hand(h, Math.min(1, (now - h.born) / 700), now, strong * (this.practice || this.goals ? .5 : 1), this.sign?.name && !this.practice && !this.goals ? this.sign.part : 0, !this.practice && !this.goals, thin('hands')); for (const t of S.things) if (t.looks > 2 && (t.name !== 'person' || this.at === 'view')) labels.push(S.thing(t, now, strong)); }
     if (this.goals) for (const g of this.goals) if (g.done || g === this.goalNow) S.goal(g.at, g.done, now); if (this.point && this.practice) S.pointer(this.point.at, this.point.near, this.point.down); this.label(labels);
     // Now and then he measures how long a picture takes. Seeing you matters more than looking good.
     const look = now - this.cut > 900, t0 = performance.now(); H.draw(now); if (look) { H.finish(); this.cut = performance.now(); this.slow = this.cut - t0; if (this.slow > 22) H.coarser(this.slow); }
