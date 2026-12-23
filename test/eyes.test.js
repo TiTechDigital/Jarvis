@@ -16,16 +16,19 @@ test('yes, skip and stop while he is asking', () => {
   for (const t of ['Yes.', 'yes please', 'sure', 'do it', 'activate it', 'Go ahead', 'turn it on']) assert.equal(answer(t), true, t);
   for (const t of ['no', 'Skip.', 'skip it', 'next', "I don't want that", 'no thanks']) assert.equal(answer(t), false, t);
   for (const t of ['skip all', 'not now', 'stop', 'cancel everything', "that's enough"]) assert.equal(answer(t), 'stop', t);
+  // the way the recogniser really wrote down "skip" and "activate", said by different voices
+  for (const t of ['Escape.', 'Sgib.', 'Skipper.', 'Zgeb.', 'Escapa.', 'Skype.', 'Skip bed.', 'Skip in.', 'Skip this one.']) assert.equal(answer(t), false, t);
+  assert.equal(answer('Activator.'), true); for (const t of ['escalate the project', 'speak up', 'space', 'the escape room is open']) assert.equal(answer(t), null, t);
   assert.equal(answer('implement body tracking'), 'body'); assert.equal(answer('activate the hand mouse'), 'mouse'); assert.equal(answer('what is the weather'), null);
 });
 
 test('every way to ask for an ability starts its scene', () => {
-  for (const [t, k] of [['implement face detection', 'face'], ['Jarvis, activate body tracking please', 'body'], ['turn on movement detection', 'move'], ['install gesture recognition', 'hands'], ['enable object detection', 'things'], ['use my hand as a mouse', 'mouse'], ['can you activate the hand mouse', 'mouse']]) {
+  for (const [t, k] of [['implement face detection', 'face'], ['Jarvis, activate body tracking please', 'body'], ['turn on movement detection', 'move'], ['install gesture recognition', 'hands'], ['enable object detection', 'things'], ['use my hand as a mouse', 'mouse'], ['can you activate the hand mouse', 'mouse'], ['Jarvis Actor Body Tracking', 'body'], ['object detection', 'things'], ['hand mouse', 'mouse']]) {
     const h = him(); assert.deepEqual(h.e.command(t), { say: '' }, t); assert.deepEqual(h.tours().at(-1), { t: 'eyes', do: 'tour', list: [k], go: true }, t);
   }
   const h = him(); h.e.command('set up your eyes'); assert.deepEqual(h.tours()[0].list, KINDS);
   assert.match(him({ on: { face: true } }).e.command('activate face detection').say, /on already/);
-  for (const t of ['open spotify', 'what is the weather', 'start the movement class timer', 'write an essay about body language', 'search for a mouse', 'face the music']) assert.equal(him().e.command(t), null, t);
+  for (const t of ['open spotify', 'what is the weather', 'start the movement class timer', 'write an essay about body language', 'search for a mouse', 'face the music', 'what is face detection', 'explain body tracking', 'is object detection accurate']) assert.equal(him().e.command(t), null, t);
 });
 
 test('switching off, closing and opening his eyes', () => {
