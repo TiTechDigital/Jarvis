@@ -108,6 +108,9 @@ test('the real mouse wins while the hand is pinching too, and nothing stays pres
   const h = him({ on: { mouse: true } }); h.e.live = true; h.e.hand({ at: [.5, .5], press: 'left' }); await 0; await 0; h.did.length = 0; h.mouse(30, 30);
   assert.equal(h.e.hand({ at: [.5, .5] }), false); assert.deepEqual(h.did, [['up', 'left']]); assert.equal(h.e.hand({ at: [.5, .5], release: 'left' }), false); assert.equal(h.did.length, 1);
 });
+test('once he has asked, the window knows it at once, so he does not begin again from the start', () => {
+  const h = him(); h.e.ask('asked'); assert.equal(h.values.eyesAsked, true); assert.equal(h.shown.at(-1).do, 'state'); assert.equal(h.shown.at(-1).view.asked, true);
+});
 test('an empty hand is not an umbrella, but a cup in a hand is a cup', async () => {
   const { frame, apart } = await load(), h = frame(points()), box = [h[0] - .01, h[1] - .02, h[2] + .02, h[3] + .04]; assert.deepEqual(apart([{ name: 'umbrella', box }, { name: 'cup', box: [h[0] + .02, h[1] - .25, .1, .3] }, { name: 'person', box: [0, 0, 1, 1] }], [h]).map((x) => x.name), ['cup', 'person']);
 });

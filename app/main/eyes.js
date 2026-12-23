@@ -34,7 +34,7 @@ class Eyes {
     if (what === 'listen') { this.core.guide = a ? (t) => this.heard(t) : null; if (!a) { this.told?.(); this.stopGet?.(); } return true; }
     if (what === 'set') { const on = { ...this.on }; for (const k of KINDS) if (a && k in a) on[k] = !!a[k]; this.cfg.set({ eyes: on, eyesAsked: true, ...(Object.values(a || {}).some(Boolean) ? { eyesOpen: true } : {}) }); if (!on.mouse) this.letGo(); this.tell(); return this.view(); }
     if (what === 'open') { this.cfg.set({ eyesOpen: !!a }); if (!a) { this.now = null; this.watch = 0; this.letGo(); } this.tell(); this.changed(); return this.view(); }
-    if (what === 'asked') { this.cfg.set({ eyesAsked: true }); return true; }
+    if (what === 'asked') { this.cfg.set({ eyesAsked: true }); this.tell(); return true; }
     if (what === 'live') { this.live = !!a; if (!a) { this.now = null; this.letGo(); } this.changed(); return true; }
     if (what === 'saw') { this.now = { ...a, at: Date.now() }; return true; } if (what === 'moved') return this.moved(); if (what === 'here') return this.here(!!a, Number(b) || 0); if (what === 'sign') return this.sign(String(a)); if (what === 'hand') return this.hand(a || {});
     if (what === 'fault') { this.log('eyes: ' + String(a).slice(0, 300)); return true; }

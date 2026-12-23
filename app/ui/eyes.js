@@ -85,7 +85,7 @@ export class Eyes {
         } catch (e) { if (e !== SKIP) throw e; go = false; this.probe = this.wait = null; this.stopFill(); this.sound.effect('skip'); this.mark(kind, 'off'); this.buttons(); if (this.H.V.live > .3) this.H.to('live', 0, 1); await this.gate(nap(420)).catch((x) => { if (x === STOP) throw x; }); }
       }
       if (this.list.length > 1 || !on) await this.closing(on);
-    } catch (e) { if (e !== STOP) { this.ask('fault', e.stack || e.message); this.words('That did not work', e.message); await Promise.race([this.say(e.message), nap(6000)]); } else ended = true; }
+    } catch (e) { if (e !== STOP) { this.ask('fault', e.stack || e.message); this.words('That did not work', e.message); await Promise.race([this.say(e.message), nap(6000)]); } else { ended = true; if (!this.unanswered) this.ask('asked'); } }
     this.probe = this.wait = null; this.stopFill(); this.buttons(); this.hint.textContent = ''; if (ended && !on && this.H && !this.unanswered) { this.words(WORDS.none); await Promise.race([this.say(WORDS.none), nap(7000)]); } this.unanswered = false; this.ask('hush'); this.ask('listen', false); this.bed?.stop(2.4); this.bed = null; this.touring = false; this.goals = this.point = null; await this.close();
   }
   fresh() { this.left = new Promise((_, no) => { this.leave = no; }); this.left.catch(() => {}); }
