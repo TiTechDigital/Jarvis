@@ -23,8 +23,14 @@ export class Seen {
     this.things = this.things.filter((o) => now - o.seen < 1100);
   }
   clear() { this.faces = []; this.bodies = []; this.hands = []; this.things = []; }
-  /** Everything moves a little towards where it was seen last. */
-  glide(now) { const dt = Math.min(.1, (now - this.t) / 1000), k = 1 - Math.exp(-dt * 17); this.t = now; for (const l of [this.faces, this.bodies, this.hands, this.things]) for (const o of l) for (let i = 0; i < o.now.length; i++) o.now[i] += (o.want[i] - o.now[i]) * k; const old = (l) => l.filter((o) => now - o.seen < o.keep); this.faces = old(this.faces); this.bodies = old(this.bodies); this.hands = old(this.hands); }
+  /** Everything moves a little towards where it was seen last. Who stands still is still: what a point trembles is not followed, a real move is, and at once. */
+  glide(now) {
+    const dt = Math.min(.1, (now - this.t) / 1000), part = (rate) => 1 - Math.exp(-dt * rate); this.t = now; { const k = part(17); for (const o of this.things) for (let i = 0; i < o.now.length; i++) o.now[i] += (o.want[i] - o.now[i]) * k; }
+    for (const l of [this.faces, this.bodies, this.hands]) for (const o of l) {
+      const s = o.step, n = o.now.length / s, gap = (i) => Math.hypot(o.want[i * s] - o.now[i * s], o.want[i * s + 1] - o.now[i * s + 1]); let all = 0; for (let i = 0; i < n; i++) all += gap(i) / n;
+      for (let i = 0; i < n; i++) { const r = 3 + 16 * sm(.003, .022, l === this.faces ? all : Math.max(all, gap(i))), k = part(r), deep = part(2 + r * .6); for (let c = 0; c < s; c++) o.now[i * s + c] += (o.want[i * s + c] - o.now[i * s + c]) * (c === 2 ? deep : k); }
+    }
+    const old = (l) => l.filter((o) => now - o.seen < o.keep); this.faces = old(this.faces); this.bodies = old(this.bodies); this.hands = old(this.hands); }
 
   /** grow 0 to 1: the net runs out from the tip of the nose until it holds the whole face. */
   face(o, grow, now, strong = 1) {

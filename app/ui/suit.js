@@ -31,10 +31,13 @@ void main(){ vec3 n=normalize(N), V=normalize(vec3(-view*3.,3.)-P); float f=dot(
 export const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], len = (a) => Math.hypot(a[0], a[1], a[2]) || 1e-6, unit = (a) => { const l = len(a); return [a[0] / l, a[1] / l, a[2] / l]; }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const LONG = { arm: .300, fore: .265, thigh: .435, shin: .475 }, HEAD = .128;
 const BONE = { pad: 'pad', upper: 'arm', upperplates: 'arm', fore: 'fore', foreplates: 'fore', thigh: 'thigh', thighplates: 'thigh', shin: 'shin', knee: 'shin', shinplates: 'shin', foot: 'foot', footplates: 'foot' };
-/** Standing, breathing a little. Each joint is [x, y, z] on the side of positive x, the other side is its mirror image. */
-export function stand(t = 0, { open = 1 } = {}) {
-  const b = Math.sin(t * 1.5) * .004, one = (k) => ({ shoulder: [k * .242, 1.565 + b, -.006], elbow: [k * (.282 + .060 * open), 1.272 + b, -.024], wrist: [k * (.292 + .090 * open), 1.012 + b * .6, .050], hip: [k * .120, 1.008, 0], knee: [k * .134, .575, .020], ankle: [k * .150, .101, -.010], toe: [k * .192, .060, .18] });
-  return { chest: [0, b, 0], head: [0, 1.802 + b * 1.4, .012], turn: Math.sin(t * .4) * .10, nod: Math.sin(t * .55) * .025, sides: [one(1), one(-1)] };
+/** He looks somewhere and stays with it for a while, like a person: mostly at you, now and then past you. t in seconds, gives back an angle. */
+const LOOKS = [0, -.24, -.24, -.10, -.24, -.30, -.24, .02], EVERY = 3.6;
+export function gaze(t) { const i = Math.floor(t / EVERY), at = (n) => LOOKS[((n % LOOKS.length) + LOOKS.length) % LOOKS.length], k = Math.min(1, (t - i * EVERY) / 1.1); return at(i) + (at(i + 1) - at(i)) * k * k * k * (k * (k * 6 - 15) + 10); }
+/** Standing like somebody heavy: the feet never move, the chest breathes, the weight goes slowly from one leg to the other. Each joint is [x, y, z] on the side of positive x, the other side is its mirror image. */
+export function stand(t = 0, { open = 1, look = 0 } = {}) {
+  const b = Math.sin(t * 1.35) * .0035, s = Math.sin(t * .33) * .006, one = (k) => ({ shoulder: [k * .242 + s, 1.565 + b, -.006], elbow: [k * (.282 + .060 * open) + s, 1.272 + b, -.024], wrist: [k * (.292 + .090 * open) + s, 1.012 + b * .6, .050], hip: [k * .120 + s, 1.008, 0], knee: [k * .134 + s * .55, .575, .020], ankle: [k * .150, .101, -.010], toe: [k * .192, .060, .18] });
+  return { chest: [s, b, 0], hips: { m: [1, 0, 0, 0, 1, 0, 0, 0, 1], at: [s, 0, 0] }, head: [s, 1.802 + b * 1.2, .012], turn: look, nod: b * 1.5, sides: [one(1), one(-1)] };
 }
 const flat = (x, y, z, w = 1, h = 1, d = w) => [x[0] * w, x[1] * w, x[2] * w, y[0] * h, y[1] * h, y[2] * h, z[0] * d, z[1] * d, z[2] * d];
 /** A limb from a down to b. front is where it looks, side mirrors it, long is how long it was made, wide how thick it becomes. */

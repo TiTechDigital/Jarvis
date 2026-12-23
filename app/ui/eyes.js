@@ -21,8 +21,9 @@ export const WORDS = {
   done: 'That is everything. I can see you now. Say “close your eyes” whenever you want the camera off.', some: 'I can see you now. Say “close your eyes” whenever you want the camera off.', none: 'Very well. You can ask me any time: open your eyes.',
 };
 const DOTS = { face: 'eye', things: 'things' }, POSE = { eye: [.5, .32, .16, 0], face: [.53, .37, .5, 0], body: [.5, .29, .75, 0], move: [.55, .31, .22, 0], hands: [.52, .27, .5, 0], things: [.5, .27, 0, .32], mouse: [.54, .27, .3, 0] };   // size, height, how far it sways, how fast it turns
-// Where TiTech Man stands for an ability, instead of the figure of points: what of him, and size, height, sway like above.
-const SUIT = { face: ['head', .4, .4, .55, 0], body: ['body', .54, .40, .6, 0], hands: ['hands', 1.8, .43, .5, 0], mouse: ['mouse', 1.8, .43, .35, 0] };
+// Where TiTech Man stands for an ability, instead of the figure of points: what of him, and size, height, sway like above, then the way he faces.
+// He is heavy and stands still. Only the view of him drifts, a few degrees and slowly.
+const SUIT = { face: ['head', .4, .4, .07, 0, .36], body: ['body', .54, .40, .05, 0, .30], hands: ['hands', 1.8, .43, .07, 0, .10], mouse: ['mouse', 1.8, .43, .06, 0, .05] };
 const FURNITURE = new Set(['person', 'chair', 'couch', 'bed', 'dining table', 'tv', 'potted plant', 'refrigerator', 'oven', 'sink', 'toilet']);
 const DAILY = { face: 3, body: 2, move: 6, hands: 8, things: .7 }, LIVE = { face: 15, body: 12, move: 15, hands: 15, things: 4 }, STOP = new Error('stop'), SKIP = new Error('skip');
 const el = (t, x = {}, ...k) => { const e = document.createElement(t); Object.assign(e, x); e.append(...k); return e; }, nap = (ms) => new Promise((k) => setTimeout(k, ms)), mb = (n) => (n / 1e6).toFixed(1);
@@ -59,7 +60,7 @@ export class Eyes {
   mark(kind, how) { this.marks[kind] = how; this.path.replaceChildren(...this.list.map((k) => { const li = el('li', { className: this.marks[k] || '' }, el('i'), el('span', { textContent: SHORT[k] })); li.setAttribute('aria-label', `${SHORT[k]}: ${{ on: 'on', now: 'being asked now', off: 'skipped' }[this.marks[k]] || 'comes later'}`); return li; })); }
   suited(name) { return !!(SUIT[name] && this.D?.ready); }
   figure(name, secs = 1.6) {
-    if (!this.H) return; const on = this.suited(name), [zoom, y, sway, spin] = on ? SUIT[name].slice(1) : POSE[name]; if (on) { if (this.D.what !== SUIT[name][0]) this.D.stand(SUIT[name][0], this.calm ? .01 : 2.2); if (this.H.V.suit < .05) this.H.set({ zoom, y, turn: 0 }); } else { if (this.D.what) this.D.leave(.5); this.H.figure(name, secs); }
+    if (!this.H) return; const on = this.suited(name), [zoom, y, sway, spin, face = 0] = on ? SUIT[name].slice(1) : POSE[name]; this.facing = face; this.drift = on ? 4300 : 1900; if (on) { if (this.D.what !== SUIT[name][0]) this.D.stand(SUIT[name][0], this.calm ? .01 : 2.2); if (this.H.V.suit < .05) this.H.set({ zoom, y, turn: face }); } else { if (this.D.what) this.D.leave(.5); this.H.figure(name, secs); }
     this.sway = this.calm ? 0 : sway; if (spin) this.sway = 0; this.H.set({ spin: this.calm ? 0 : spin }); this.H.to('zoom', zoom, secs); this.H.to('y', y, secs);
   }
 
@@ -195,7 +196,7 @@ export class Eyes {
   // ---- drawing ------------------------------------------------------------------------------------------------------
   frame(now) {
     this.raf = requestAnimationFrame((t) => this.frame(t)); const H = this.H, S = this.S; if (!H || (this.slow > 12 && now - this.last < this.slow * 2.2)) return; const dt = Math.min(.5, (now - this.last) / 1000); this.last = now; const v = H.V; if (this.filling && v.fill < this.goal) H.set({ fill: Math.min(this.goal, v.fill + dt * this.filling * (this.goal === 1 ? 1 : 1 + (this.goal - v.fill) * 2)) });
-    if (this.sway !== undefined && !v.spin) H.set({ turn: v.turn + (Math.sin(now / 1900) * this.sway - v.turn) * Math.min(1, dt * 2) }); H.set({ lvl: this.sound.voiceLevels().reduce((a, b) => a + b, 0) / 7 }); if (this.sight.isOpen && v.live > .005 && now - (this.pic || 0) > 30) { this.pic = now; H.picture(this.sight.video); }
+    if (this.sway !== undefined && !v.spin) H.set({ turn: v.turn + ((this.facing || 0) + Math.sin(now / (this.drift || 1900)) * this.sway - v.turn) * Math.min(1, dt * 2) }); H.set({ lvl: this.sound.voiceLevels().reduce((a, b) => a + b, 0) / 7 }); if (this.sight.isOpen && v.live > .005 && now - (this.pic || 0) > 30) { this.pic = now; H.picture(this.sight.video); }
     const strong = Math.max(0, Math.min(1, (v.live - .6) / .35)) * v.shine, G = (k) => { const g = this.grown[k]; return g ? Math.max(0, Math.min(1, (now - g.from) / 1000 / g.secs)) : 0; }, ease = (x) => x * x * (3 - 2 * x); S.glide(now); const labels = [];
     const D = this.D, thin = (k) => 1 - Math.max(D.cover(k, now), k === 'face' ? D.cover('body', now) : 0); D.put(now, S, strong);
     if (strong) { if (this.grown.face) for (const f of S.faces) S.face(f, ease(G('face')), now, strong * thin('face')); if (this.grown.body) for (const b of S.bodies) S.body(b, ease(G('body')), now, strong * thin('body')); for (const h of S.hands) S.hand(h, Math.min(1, (now - h.born) / 700), now, strong * (this.practice || this.goals ? .5 : 1), this.sign?.name && !this.practice && !this.goals ? this.sign.part : 0, !this.practice && !this.goals, thin('hands')); for (const t of S.things) if (t.looks > 2 && (t.name !== 'person' || this.at === 'view')) labels.push(S.thing(t, now, strong)); }

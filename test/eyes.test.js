@@ -127,3 +127,15 @@ test('whoever is looked at only now and then does not fade between two looks', a
   assert.equal(look(60), 1); assert.equal(look(700), 1); assert.equal(look(1200), 1);
   const s = new Seen({ moved() {} }); s.put('face', [face], 1000); s.put('face', [face], 1060); s.glide(1900); assert.equal(s.faces.length, 0);
 });
+
+test('TiTech Man stands like somebody heavy: his feet never move, and he looks around calmly', async () => {
+  const { stand, gaze, bones } = await import('../app/ui/suit.js'); const at = (t) => bones(stand(t, { look: gaze(t) })), a = at(0); let far = 0, fast = 0;
+  for (let t = 0; t < 60; t += .05) { const b = at(t); for (const i of [0, 1]) assert.deepEqual(b.foot[i].at, a.foot[i].at); for (const k of ['torso', 'pad', 'arm', 'hand']) b[k].forEach((q, i) => { far = Math.max(far, Math.hypot(...q.at.map((v, n) => v - a[k][i].at[n]))); }); fast = Math.max(fast, Math.abs(gaze(t + .05) - gaze(t)) / .05); }
+  assert.ok(far > .002 && far < .015, 'he is alive, but he does not sway: ' + far); assert.ok(fast < .6, 'his head turns slowly: ' + fast);
+});
+
+test('who stands still is still, and a real move is followed at once', async () => {
+  const { Seen } = await import('../app/ui/seen.js'), s = new Seen({ moved() {} }), body = (dx, shake) => Array.from({ length: 132 }, (_, i) => i % 4 === 3 ? 1 : i % 4 === 0 ? .3 + (i % 28) / 100 + dx + shake() : .5 + shake()); let seed = 7; const noise = () => ((seed = seed * 16807 % 2147483647) / 2147483647 - .5) * .006, none = () => 0;
+  let now = 1000, was = null, seen = 0, shown = 0, last = null; for (let i = 0; i < 240; i++, now += 16) { if (i % 5 === 0) { const b = body(0, noise); if (was) seen += Math.abs(b[48] - was[48]); was = b; s.put('body', [b], now); } s.glide(now); const x = s.bodies[0].now[48]; if (last !== null && i > 20) shown += Math.abs(x - last); last = x; }
+  assert.ok(shown < seen * .3, 'trembling is not shown: ' + (shown / seen).toFixed(2)); const from = s.bodies[0].now[48], to = body(.15, none); for (let i = 0; i < 15; i++, now += 16) { if (i % 5 === 0) s.put('body', [to], now); s.glide(now); } assert.ok((s.bodies[0].now[48] - from) / (to[48] - from) > .85, 'after a quarter of a second he is there: ' + (s.bodies[0].now[48] - from) / (to[48] - from));
+});

@@ -1,5 +1,5 @@
 // Puts TiTech Man on: on a stage, where he is built plate by plate, or on you, where every plate follows your face, body and hands.
-import { fetchSuit, haveSuit, bones, stand, boneOf, join, root, scaled, sub, glove, fingers, GLOVE } from './suit.js';
+import { fetchSuit, haveSuit, bones, stand, gaze, boneOf, join, root, scaled, sub, glove, fingers, GLOVE } from './suit.js';
 import { there } from './seen.js';
 const cl = (x) => x < 0 ? 0 : x > 1 ? 1 : x, sm = (a, b, x) => { x = cl((x - a) / (b - a)); return x * x * (3 - 2 * x); }, mid = (a, b, k = .5) => a.map((v, i) => v + (b[i] - v) * k), len = (a) => Math.hypot(...a) || 1e-6, unit = (a) => { const l = len(a); return a.map((v) => v / l); }, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const frame = (x, y, z, w, h = w) => [x[0] * w, x[1] * w, x[2] * w, y[0] * h, y[1] * h, y[2] * h, z[0] * w, z[1] * w, z[2] * w], apply = (q, p) => [0, 1, 2].map((r) => q.m[r] * p[0] + q.m[3 + r] * p[1] + q.m[6 + r] * p[2] + q.at[r]);
@@ -11,15 +11,19 @@ const ORDER = {
   body: { foot: 0, footplates: .06, shin: .08, shinplates: .16, knee: .2, thigh: .22, thighplates: .3, pelvis: .32, hipplates: .4, abs: .42, ribs: .5, lats: .52, back: .54, chest: .6, collar: .66, upper: .58, pad: .7, upperplates: .66, fore: .68, foreplates: .74, palm: .74, seg: .78, tip: .82, heart: .84, emblem: 1 },
 };
 const orderOf = (x, set) => x.set === 'head' && set === 'body' ? .8 + .18 * ORDER.head[x.group] : x.set === 'glove' && x.group === 'back' ? (set === 'body' ? .77 : ORDER.glove.back) : ORDER[set][x.group] ?? .5;
+/** How far a plate is away before it closes, and how much it is turned: real armour slides a short way and locks. */
+const AWAY = .24, TWIST = .05;
 /** How he holds his hand while he shows what a hand can do. */
-const SHOWS = { hands: (t) => { const k = sm(.72, .95, Math.sin(t * .8)), w = (i) => .05 + .05 * Math.sin(t * 1.3 + i * .8) + k * (.85 + i * .03); return fingers([w(0), w(1), w(2), w(3)], .05 + k * .9); }, mouse: (t) => { const p = sm(.35, .75, Math.sin(t * 1.5)); return fingers([.18 + p * .3, .62, .72, .8], .25, p); } };
+const SHOWS = { hands: (t) => { const k = sm(.60, .97, Math.sin(t * .7)), w = (i) => .06 + .012 * Math.sin(t * .9 + i * .8) + k * (.85 + i * .03); return fingers([w(0), w(1), w(2), w(3)], .05 + k * .9); }, mouse: (t) => { const p = sm(.30, .85, Math.sin(t * 1.25)); return fingers([.18 + p * .3, .62, .72, .8], .25, p); } };
 
 export class Dress {
-  constructor(light) { Object.assign(this, { L: light, what: '', yours: new Map(), landed: new Map(), sound: null }); light.set({ suit: 0, fit: 0, lamp: .25, near: 0 }); fetchSuit().catch(() => {}); this.rest = fingers([.24, .30, .36, .42], .35); }
+  constructor(light) { Object.assign(this, { L: light, what: '', yours: new Map(), landed: new Map(), sound: null }); light.set({ suit: 0, fit: 0, lamp: .25, near: 0 }); fetchSuit().catch(() => {}); this.rest = fingers([.24, .30, .36, .42], .35); this.since = 0; }
+  /** A size he measures again and again: small differences are only noise, a suit does not breathe in and out like a balloon. */
+  size(o, name, v) { const now = performance.now(), m = o.sizes ||= {}, w = m[name]; if (!w) { m[name] = { v, t: now }; return v; } const k = 1.2 + 14 * sm(.05, .20, Math.abs(v / w.v - 1)); w.v += (v - w.v) * (1 - Math.exp(-Math.min(.1, (now - w.t) / 1000) * k)); w.t = now; return w.v; }
   get ready() { return haveSuit(); }
   // ---- on the stage ------------------------------------------------------------------------------
   /** what: 'head', 'body', 'hands' or 'mouse'. He puts himself together where he stands. */
-  stand(what, secs = 2) { const L = this.L; if (this.what !== what) { this.what = what; this.landed.clear(); L.set({ fit: 0, suit: 0 }); } this.built = false; L.set({ lamp: .5, near: 0 }); L.to('suit', 1, .5); L.to('fit', 1, secs, 'line'); }
+  stand(what, secs = 2) { const L = this.L; if (this.what !== what) { this.what = what; this.landed.clear(); L.set({ fit: 0, suit: 0 }); this.since = performance.now() / 1000; } this.built = false; L.set({ lamp: .5, near: 0 }); L.to('suit', 1, .5); L.to('fit', 1, secs, 'line'); }
   /** Comes apart into a drawing of light, and waits for the real thing: from now on L.V.fill says how much of him is there. */
   open(secs = .9) { this.built = true; this.L.to('fit', 0, secs, 'line'); this.L.to('lamp', 0, .3); }
   /** Eyes and heart light up. */
@@ -38,15 +42,15 @@ export class Dress {
   /** The helmet, from the 478 points of a face. */
   helmet(f) {
     const c = this.L.cover[0], P = (i) => this.spot(f.now[i * 3], f.now[i * 3 + 1], -f.now[i * 3 + 2] * 2 * c * .8), l = P(234), r = P(454), top = P(10), low = P(152), up = sub(top, low); let x = sub(l, r); const w = len(x), h = len(up); x = unit(x); let y = unit(up); const z = unit(cross(x, y)); y = cross(z, x);
-    const k = Math.max(h / 1.30, w / 1.12), m = mid(l, r), e = mid(top, low), v = dot(sub(e, m), y) + .24 * k; return { m: frame(x, y, z, k), at: [0, 1, 2].map((n) => m[n] + y[n] * v + z[n] * .02 * k) };
+    const k = this.size(f, 'head', Math.max(h / 1.30, w / 1.12)), m = mid(l, r), e = mid(top, low), v = dot(sub(e, m), y) + .24 * k; return { m: frame(x, y, z, k), at: [0, 1, 2].map((n) => m[n] + y[n] * v + z[n] * .02 * k) };
   }
   /** The whole suit, from the 33 points of a body. face: a helmet that is known better. */
   figure(b, face) {
     const c = this.L.cover[0], q = b.now, z0 = (q[46] + q[50]) / 2, P = (i) => this.spot(q[i * 4], q[i * 4 + 1], Math.max(-.7, Math.min(.7, -(q[i * 4 + 2] - z0) * 2 * c * .45))), sure = (i, k = .5) => b.want[i * 4 + 3] > k && q[i * 4 + 1] < 1.03;
-    const L = P(11), R = P(12), S = mid(L, R), hips = b.want[23 * 4 + 3] > .35 && b.want[24 * 4 + 3] > .35, H0 = hips ? mid(P(23), P(24)) : null, wide = len(sub(R, L)); let x = unit(sub(R, L)), up = H0 ? sub(S, H0) : [0, 1, 0]; const tall = H0 ? len(up) : 0, u = tall ? Math.max(wide / .424, Math.min(tall / .60, wide / .33)) : wide / .41; let y = unit(up); const z = unit(cross(x, y)); y = cross(z, x);
+    const L = P(11), R = P(12), S = mid(L, R), hips = b.want[23 * 4 + 3] > .35 && b.want[24 * 4 + 3] > .35, H0 = hips ? mid(P(23), P(24)) : null, wide = len(sub(R, L)); let x = unit(sub(R, L)), up = H0 ? sub(S, H0) : [0, 1, 0]; const tall = H0 ? len(up) : 0, u = this.size(b, 'body', tall ? Math.max(wide / .424, Math.min(tall / .60, wide / .33)) : wide / .41); let y = unit(up); const z = unit(cross(x, y)); y = cross(z, x);
     const high = tall ? Math.max(.9, Math.min(1.15, tall / u / .557)) : 1.02, U = (p) => p.map((v) => v / u), s = U(S), torso = { m: frame(x, y, z, 1.04, high), at: [0, 1, 2].map((n) => s[n] - y[n] * (1.565 * high)) }, h = s.map((v, n) => v - y[n] * .557 * high), low = { m: frame(x, y, z, 1.04), at: h.map((v, n) => v - y[n] * 1.008) };
     const side = (k, [sh, el, wr, hi, kn, an, to]) => { const far = (from, d, o = 0) => from.map((v, n) => v - y[n] * d + x[n] * k * o), a = U(P(sh)).map((v, n) => v + x[n] * k * .03 + y[n] * .01), e = sure(el, .3) ? U(P(el)) : far(a, .293, .07), w = sure(el, .3) && sure(wr, .3) ? U(P(wr)) : far(e, .26, .02), p = far(h, 0, .120), g = sure(kn) ? U(P(kn)) : far(p, .433, .014), f = sure(kn) && sure(an) ? U(P(an)) : far(g, .474, .016), t = sure(to) && sure(an) ? U(P(to)) : f.map((v, n) => v + z[n] * .2); return { shoulder: a, elbow: e, wrist: w, hip: p, knee: g, ankle: f, toe: t, arm: sure(el, .3), fore: sure(el, .3) && sure(wr, .3), leg: hips && sure(kn), shin: hips && sure(kn) && sure(an) }; };
-    const n0 = P(0), a = P(8), d = P(7), ear = mid(a, d); let hx = unit(sub(a, d)), hz = unit(sub(n0, ear)); const hy = unit(cross(hz, hx)); hz = unit(cross(hx, hy)); const hk = Math.max(.100, Math.min(.160, len(sub(a, d)) / u / 1.12)), skull = face ? { m: face.m.map((v) => v / u), at: U(face.at) } : { m: frame(hx, hy, hz, hk), at: U(ear).map((v, n) => v + hy[n] * .02 * hk + hz[n] * .02) };
+    const n0 = P(0), a = P(8), d = P(7), ear = mid(a, d); let hx = unit(sub(a, d)), hz = unit(sub(n0, ear)); const hy = unit(cross(hz, hx)); hz = unit(cross(hx, hy)); const hk = this.size(b, 'head', Math.max(.100, Math.min(.160, len(sub(a, d)) / u / 1.12))), skull = face ? { m: face.m.map((v) => v / u), at: U(face.at) } : { m: frame(hx, hy, hz, hk), at: U(ear).map((v, n) => v + hy[n] * .02 * hk + hz[n] * .02) };
     const j = { torso, hips: low, skull, front: z, up: y, right: x, sides: [side(1, [12, 14, 16, 24, 26, 28, 32]), side(-1, [11, 13, 15, 23, 25, 27, 31])] }; return { u, at: bones(j), hips, sides: j.sides };
   }
   /** The glove, from the 21 points of a hand. */
@@ -65,9 +69,9 @@ export class Dress {
     this.stage(now);
     const L = this.L, V = L.V, talk = V.lvl, all = [], T = now / 1000; if (!haveSuit()) return L.wear(null);
     if (this.what && V.suit > .004) {
-      const w = this.what, grow = 1 + V.near * .5; let R, at, set = w; if (w === 'head') { R = root(V.turn, .05 + Math.sin(T * .7) * .03, V.zoom * grow, [V.x, V.y + Math.sin(T * 1.1) * .012, 0], [0, -.12, 0]); at = { head: [scaled(1)] }; }
-      else if (w === 'body') { R = root(V.turn, .04, V.zoom * grow, [V.x, V.y, 0], [0, 1.02, 0]); at = bones(stand(T)); const g = glove(this.rest, 1), H = at.hand.map((b) => join(b, scaled(GLOVE))); for (const k in g) at[k] = H.flatMap((b, i) => g[k].map((e) => ({ ...join(b, e), late: i * .02 }))); }
-      else { set = 'glove'; const flip = { m: [-1, 0, 0, 0, -1, 0, 0, 0, 1], at: [0, 0, 0] }, tilt = w === 'mouse' ? .5 : .1; R = join(root((w === 'mouse' ? -2.3 : -1.5708) + V.turn, tilt, V.zoom * grow, [V.x, V.y + Math.sin(T * 1.1) * .012, 0], [0, .29, 0]), flip); at = { fore: [{ m: [1, 0, 0, 0, 1, 0, 0, 0, 1], at: [0, 0, 0] }] }; const g = glove(SHOWS[w](T), 1), b = scaled(GLOVE * 1.02, [0, -.272, 0]); for (const k in g) at[k] = g[k].map((e) => join(b, e)); }
+      const w = this.what, grow = 1 + V.near * .12; let R, at, set = w; if (w === 'head') { R = root(V.turn, .05, V.zoom * grow, [V.x, V.y, 0], [0, -.12, 0]); at = { head: [scaled(1)] }; }
+      else if (w === 'body') { R = root(V.turn, .04, V.zoom * grow, [V.x, V.y, 0], [0, 1.02, 0]); at = bones(stand(T, { look: gaze(T - this.since) })); const g = glove(this.rest, 1), H = at.hand.map((b) => join(b, scaled(GLOVE))); for (const k in g) at[k] = H.flatMap((b, i) => g[k].map((e) => ({ ...join(b, e), late: i * .02 }))); }
+      else { set = 'glove'; const flip = { m: [-1, 0, 0, 0, -1, 0, 0, 0, 1], at: [0, 0, 0] }, tilt = w === 'mouse' ? .5 : .1; R = join(root((w === 'mouse' ? -2.3 : -1.5708) + V.turn, tilt, V.zoom * grow, [V.x, V.y, 0], [0, .29, 0]), flip); at = { fore: [{ m: [1, 0, 0, 0, 1, 0, 0, 0, 1], at: [0, 0, 0] }] }; const g = glove(SHOWS[w](T), 1), b = scaled(GLOVE * 1.02, [0, -.272, 0]); for (const k in g) at[k] = g[k].map((e) => join(b, e)); }
       const build = this.built ? V.fill : 0; all.push({ id: 'stage', set, R, at, on: V.suit * V.shine, lamp: V.lamp + talk * .9, far: 1, now, k: (o) => Math.max(this.step(V.fit, o), this.built ? this.step(build / .985, o) : 0), ghost: 1 });
     }
     if (strong > .01) {
@@ -87,7 +91,7 @@ export class Dress {
     list.forEach((b, i) => {
       if (part.side >= 0 && part.side !== (b.s ?? i)) return;
       const o = order + (b.f !== undefined ? b.f * .02 : 0) + (b.late || 0), k = a.k(Math.min(1, o)), e = 1 - Math.pow(1 - k, 3), id = a.id + part.name + i; let heat = 0; if (k >= 1) { const t = this.landed.get(id) ?? (this.landed.set(id, now), now); heat = part.mat === 2 || part.mat === 5 ? 0 : Math.exp(-(now - t) / 260) * .9; } else if (this.landed.has(id)) this.landed.delete(id);
-      let q = b; const gone = 1 - e; if (gone > .001) { const c = apply(b, part.mid), s = a.unit ? a.unit : a.set === 'head' ? 1 : a.set === 'glove' ? .17 : .42, way = a.set === 'head' ? [c[0] * 1.25, c[1] * .9 + (part.group === 'face' ? .5 : 0), c[2] * .9 + (part.group === 'neck' ? 0 : .1)] : a.set === 'body' ? [(c[0] - a.at.torso[0].at[0]) * 1.5, (c[1] - a.at.torso[0].at[1] - 1.05) * .75, (c[2] - a.at.torso[0].at[2]) * 2.4] : unit(a.unit ? sub(c, a.at.palm[0].at) : [c[0] * 3, (c[1] + .29) * 1.6, c[2] * 3]).map((v) => v * 1); const t = gone * .5 * (i % 2 ? -1 : 1), C = Math.cos(t), N = Math.sin(t), m = b.m, r = [m[0] * C - m[6] * N, m[1] * C - m[7] * N, m[2] * C - m[8] * N, m[3], m[4], m[5], m[0] * N + m[6] * C, m[1] * N + m[7] * C, m[2] * N + m[8] * C], at = [0, 1, 2].map((n) => c[n] + way[n] * s * gone * .8 - (r[n] * part.mid[0] + r[3 + n] * part.mid[1] + r[6 + n] * part.mid[2])); q = { m: r, at }; }
+      let q = b; const gone = 1 - e; if (gone > .001) { const c = apply(b, part.mid), s = a.unit ? a.unit : a.set === 'head' ? 1 : a.set === 'glove' ? .17 : .42, way = a.set === 'head' ? [c[0] * 1.25, c[1] * .9 + (part.group === 'face' ? .5 : 0), c[2] * .9 + (part.group === 'neck' ? 0 : .1)] : a.set === 'body' ? [(c[0] - a.at.torso[0].at[0]) * 1.5, (c[1] - a.at.torso[0].at[1] - 1.05) * .75, (c[2] - a.at.torso[0].at[2]) * 2.4] : unit(a.unit ? sub(c, a.at.palm[0].at) : [c[0] * 3, (c[1] + .29) * 1.6, c[2] * 3]).map((v) => v * 1); const t = gone * TWIST * (i % 2 ? -1 : 1), C = Math.cos(t), N = Math.sin(t), m = b.m, r = [m[0] * C - m[6] * N, m[1] * C - m[7] * N, m[2] * C - m[8] * N, m[3], m[4], m[5], m[0] * N + m[6] * C, m[1] * N + m[7] * C, m[2] * N + m[8] * C], at = [0, 1, 2].map((n) => c[n] + way[n] * s * gone * AWAY - (r[n] * part.mid[0] + r[3 + n] * part.mid[1] + r[6 + n] * part.mid[2])); q = { m: r, at }; }
       const g = 1 - sm(.35, .9, k), w = join(a.R, q); w.ghost = g > .001 ? 1 : 0; w.on = a.on * (g > .001 ? (a.ghost ? .34 + .5 * k : Math.min(1, k * 3) * .8) * Math.min(1, g * 1.6) : 1); w.heat = heat; w.lum = k >= 1 ? a.lamp : 0; if (w.on > .004) out.push(w); if (g > .001 && g < .999) { const y = { ...w, ghost: 0, on: a.on * (1 - g), lum: 0, heat: part.mat === 2 || part.mat === 5 ? 0 : .5 * (1 - g) }; if (y.on > .1) out.push(y); }
     });
   }
