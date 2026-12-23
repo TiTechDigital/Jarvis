@@ -4,7 +4,7 @@
 const path = require('path');
 const { flat, isStop, yesNo } = require('../main/words');
 const { Net } = require('./net'), { Memory, key } = require('./memory'), { School, sure, HOLD } = require('./school'), { clean } = require('./notebook'), plans = require('./plan');
-const quick = require('../main/quick');
+const quick = require('../main/quick'), hand = require('../main/hand'), { findService } = require('../hands/services');
 // What he may keep and repeat by himself. Nothing here sends, deletes, installs, types or clicks.
 const SAFE = new Set(['open_app', 'open_website', 'open_file', 'window', 'sound', 'brightness', 'quick', 'brighter']), KEEP_QUICK = new Set(['play', 'pause', 'next', 'previous', 'mute', 'unmute', 'show desktop', 'lock']);
 const LOOK = new Set(['find_files', 'list_windows', 'wait', 'recall', 'timer']);   // harmless steps on the way there
@@ -23,7 +23,7 @@ const GLANCE = new Set(['list_windows', 'wait', 'recall', 'read_window', 'look_a
 const SPLIT = /\s*,?\s+(?:and then|then|and also|and)\s+|\s*,\s+/i;
 
 class Mind {
-  constructor({ dir, file, hands, tools, services, log = () => {}, on = () => true, setLearn = () => {} }) { this.setLearn = setLearn; this.net = new Net(dir, log); this.memory = new Memory(file); this.on = on; this.log = log; this.plan = plans.make({ hands, tools, services, memory: this.memory, project: (n) => this.notebook?.project(n) }); this.tools = tools; this.last = null; this.school = new School({ brain: dir, dir: path.dirname(file), net: this.net, log }); }
+  constructor({ dir, file, hands, tools, services, log = () => {}, on = () => true, setLearn = () => {} }) { this.setLearn = setLearn; this.services = services; this.net = new Net(dir, log); this.memory = new Memory(file); this.on = on; this.log = log; this.plan = plans.make({ hands, tools, services, memory: this.memory, project: (n) => this.notebook?.project(n) }); this.tools = tools; this.last = null; this.school = new School({ brain: dir, dir: path.dirname(file), net: this.net, log }); }
   async start() { const ok = await this.net.start(); if (ok) for (const x of this.memory.learned) await this.keepVec(x.said); return ok; }
   async keepVec(said) { const r = await this.net.read(said); if (r) this.memory.vecs.set(said, r.vec); }
   stop() { this.memory.write(); this.school.stop(); this.net.stop(); }
@@ -57,7 +57,7 @@ class Mind {
   words(t) { return flat(t).split(' ').length; }
   async recall(text) { const x = this.memory.exact(text) || (this.memory.isWrong(text) ? null : this.memory.near(text, (await this.net.read(text))?.vec)); return x ? { steps: x.do, learned: x } : null; }
   /** Is this whole, and would he know at once what to do? Then there is no need to wait for more. */
-  async peek(text) { if (!this.net.ready) return false; if (this.memory.exact(text)) return true; return !!await this.understand(text).catch(() => null); }
+  async peek(text) { if (hand(text, (n) => findService(this.services() || [], n)) && !/^(type|write|dictate|play)\b/i.test(text.trim())) return true; if (!this.net.ready) return false; if (this.memory.exact(text)) return true; return !!await this.understand(text).catch(() => null); }
 
   // ---- doing --------------------------------------------------------------------------
   /** Does the steps. Returns what to say, or null when it did not work and the big brain should try. */
@@ -69,7 +69,7 @@ class Mind {
         if (name === 'quick') { const r = await quick(a, ctx); if (r === null) throw new Error('unknown'); out = typeof r === 'string' ? { say: r } : r; if (p.several && out.say && /^(It is|\d|Processor|This computer)/.test(out.say)) says.push(out.say); }
         else if (name === 'say') says.push(a); else if (name === 'brighter') { const now = +(/\d+/.exec(String(await call('brightness', {}))) || [50])[0]; await call('brightness', { level: Math.max(1, Math.min(100, now + a)) }); }
         else if (name === 'timers') { const l = await call('timer', { action: 'list' }), m = (x) => x < 1 ? 'less than a minute' : `${Math.round(x)} minute${Math.round(x) === 1 ? '' : 's'}`; says.push(l.length ? l.map((x) => `${m(x.minutes_left)} left${x.label !== 'timer' ? ` for ${x.label}` : ''}`).join(', and ').replace(/^./, (c) => c.toUpperCase()) + '.' : 'No timer is running.'); }
-        else { const r = await call(name, a); if (name === 'project' && r?.say) says.push(r.say); }
+        else { const r = await call(name, a); if ((name === 'project' || name === 'play') && r?.say) says.push(r.say); }
       }
     } catch (e) {
       if (/owner said no/i.test(e.message)) return { say: 'Very well, I will leave it.' }; if (/pressed stop/i.test(e.message)) return null;
@@ -101,6 +101,7 @@ class Mind {
     const t = flat(text); let m; const l = await this.taught(text); if (l) return l;
     if ((m = /^(?:turn |switch )?(?:the )?learning mode (on|off)$|^(?:turn|switch) (on|off) (?:the )?learning(?: mode)?$|^(start|stop) learning$/.exec(t))) { const yes = /^(on|start)$/.test(m[1] || m[2] || m[3]); const too = this.setLearn(yes); return { say: yes ? `Learning mode is on. I take notes and train on what you say.${too ? ' It needs the history, so I switched that on as well.' : ''}` : 'Learning mode is off. I keep what I know, and write nothing new down.' }; }
     if (/^(train( yourself)?( now)?|(start|do) (your |the )?training( now)?|go to (night )?school)$/.test(t)) { const s = this.school.view(); if (s.busy) return { say: 'I am already at it.' }; if (s.need) return { say: `I need about ${s.need} more simple request${s.need === 1 ? '' : 's'} from you first. They come by themselves when we talk.` }; this.school.train(); return { say: 'Training now. It takes about a minute, and you can go on talking to me.' }; }
+    const st = this.memory.exact(text) ? null : this.study?.command(text); if (st) return this.lessonWith(st);
     const b = this.memory.exact(text) ? null : await this.notebook?.command(text); if (b?.steps) { const r = await act(b); if (r) return { how: 'notes', ...r }; } else if (b) return { how: 'notes', ...b };
     if (/^what (have|did) you (learn|learned|learnt)( so far| from me| about me| already)*$/.test(t)) { const n = this.memory.learned.length; return n ? { say: `${n} thing${n === 1 ? '' : 's'} so far. The list is on the screen.`, card: { title: 'What I learned from you', text: this.memory.learned.map((x) => `${x.said}: ${this.tell(x.do)}`).join('\n') } } : { say: 'Nothing yet. Tell me, for example: when I say movie night, open Netflix.' }; }
     if ((m = /^(?:forget|unlearn|delete|remove) (?:the |my )?(?:phrase |command |shortcut |routine |word )?(.+)$/.exec(t)) && this.memory.drop(m[1])) return { say: 'Forgotten.' };
@@ -110,6 +111,12 @@ class Mind {
       const r = await act(p); if (r) { await this.learn(was.text, p.steps, 'you'); if (p.intent || f) this.lesson(was.text, p.intent || 'open', 'fixed'); this.fix = null; } return r || { ask: true };
     }
     return null;
+  }
+  /** "Learn from Claude how to ...": starts the lesson and opens the talk on the screen. */
+  lessonWith({ stop, topic, who }) {
+    const S = this.study; if (stop) return { say: S.stop() ? 'I stopped the lesson.' : 'I am not studying right now.' }; if (!this.on()) return { say: 'Learning mode is off. Switch it on first, then I can keep what I learn.' }; if (S.busy) return { say: `I am still talking with ${S.talk.who}.`, open: 'study' };
+    const next = topic ? { topic } : S.pick(), id = S.who(/./.test(topic || '') ? undefined : next?.area, who); if (!next) return { say: 'I have been through my whole list. Tell me what you want me to learn.' }; if (!id) return { say: `For that I need ${who === 'claude' ? 'Claude' : who === 'chatgpt' ? 'ChatGPT' : 'Claude or ChatGPT'}. Connect it in settings.` };
+    S.start({ topic, who, said: !!topic }).catch((e) => this.log(`study: ${e.message}`)); return { say: `I am asking ${S.talk?.who || 'them'} now. You can watch us talk.`, open: 'study' };
   }
   /** After a turn of his own: remembered for a moment, in case you say it was wrong. */
   done(text, p) { this.last = { text, at: Date.now(), opens: p.opens, did: p.steps.length > 0 }; if (p.intent && !p.several && !p.learned) this.lesson(text, p.intent, 'did'); this.settleFix(p.steps); }

@@ -147,7 +147,7 @@ export class Eyes {
     this.tick(); const t = WORDS.things(row(r.slice(0, 3).map(called))); this.words(t.replace(/\.$/, ''), ''); await this.gate(this.say(t)); return r;
   }
   async mouseTest() {
-    this.sight.look({ hands: 30 }, true); this.practice = new HandMouse({ shape: this.sight.shape }); this.suitUp(['hands'], 1.6); this.words('Move your hand to the light, and pinch', 'Thumb and first finger together, like a click.'); this.say(WORDS.try.mouse); this.goals = [[.3, .34], [.7, .3], [.5, .52]].map((at) => ({ at, done: false }));
+    this.sight.look({ hands: 30 }, true, true); this.practice = new HandMouse({ shape: this.sight.shape }); this.suitUp(['hands'], 1.6); this.words('Move your hand to the light, and pinch', 'Thumb and first finger together, like a click.'); this.say(WORDS.try.mouse); this.goals = [[.3, .34], [.7, .3], [.5, .52]].map((at) => ({ at, done: false }));
     for (const g of this.goals) { this.goalNow = g; const r = await this.find((k) => k === 'hands' && this.point?.press === 'left' && Math.hypot((this.point.at[0] - g.at[0]) * 1.6, this.point.at[1] - g.at[1]) < .14, 'mouse'); if (r === 'anyway') { this.practice = null; return r; } g.done = true; this.tick(); } this.practice = null; return true;
   }
   fact(kind, r) {
@@ -179,7 +179,9 @@ export class Eyes {
     const live = this.sight.isOpen && !this.touring; if (live !== this.wasLive) { this.wasLive = live; this.ask('live', live); } this.mouse = live && v.on.mouse ? new HandMouse({ shape: this.sight.shape }) : null; this.changed?.(); if (this.again) { this.again = false; return this.daily(); }
   }
   /** Never more than about a third of one processor core, except while your hand is the mouse. */
-  pace() { if (this.touring || !this.view || !this.sight.isOpen) return; const r = this.rates(this.at === 'view' ? LIVE : DAILY), most = this.view.on.mouse || this.at === 'view' ? .85 : .35; let cost = 0; for (const k in r) cost += r[k] * (this.sight.ms[k] || (k === 'move' ? 4 : 30)) / 1000; if (cost > most) for (const k in r) r[k] *= Math.max(.12, most / cost); this.sight.look(r, this.view.on.mouse || this.at === 'view'); }
+  pace() { if (this.touring || !this.view || !this.sight.isOpen) return; const open = this.at === 'view' && !this.gone?.(), r = this.rates(open ? LIVE : DAILY), most = this.view.on.mouse || open ? .85 : .35; const cost = (k) => r[k] * (this.sight.ms[k] || (k === 'move' ? 4 : 30)) / 1000, all = (l) => l.reduce((n, k) => n + cost(k), 0); let l = Object.keys(r), left = most;
+    // While your hand is the mouse it comes first, and the rest shares what is left. Otherwise the pointer stutters on a slow computer.
+    if (this.view.on.mouse) { r.hands *= Math.min(1, .8 / cost('hands')); left -= cost('hands'); l = l.filter((k) => k !== 'hands'); if (!open) left = Math.min(left, .2); } const much = all(l); if (much > left) for (const k of l) r[k] *= Math.max(.06, left / much); this.sight.look(r, this.view.on.mouse || open, !!this.view.on.mouse); }
   otherCamera() { this.sight.close(); this.daily(); }
 
   /** Everything he sees comes through here. */
@@ -195,7 +197,7 @@ export class Eyes {
 
   // ---- drawing ------------------------------------------------------------------------------------------------------
   frame(now) {
-    this.raf = requestAnimationFrame((t) => this.frame(t)); const H = this.H, S = this.S; if (!H || (this.slow > 12 && now - this.last < this.slow * 2.2)) return; const dt = Math.min(.5, (now - this.last) / 1000); this.last = now; const v = H.V; if (this.filling && v.fill < this.goal) H.set({ fill: Math.min(this.goal, v.fill + dt * this.filling * (this.goal === 1 ? 1 : 1 + (this.goal - v.fill) * 2)) });
+    this.raf = requestAnimationFrame((t) => this.frame(t)); const H = this.H, S = this.S; if (!H || (this.gone?.() && !this.touring) || (this.slow > 12 && now - this.last < this.slow * 2.2)) return; const dt = Math.min(.5, (now - this.last) / 1000); this.last = now; const v = H.V; if (this.filling && v.fill < this.goal) H.set({ fill: Math.min(this.goal, v.fill + dt * this.filling * (this.goal === 1 ? 1 : 1 + (this.goal - v.fill) * 2)) });
     if (this.sway !== undefined && !v.spin) H.set({ turn: v.turn + ((this.facing || 0) + Math.sin(now / (this.drift || 1900)) * this.sway - v.turn) * Math.min(1, dt * 2) }); H.set({ lvl: this.sound.voiceLevels().reduce((a, b) => a + b, 0) / 7 }); if (this.sight.isOpen && v.live > .005 && now - (this.pic || 0) > 30) { this.pic = now; H.picture(this.sight.video); }
     const strong = Math.max(0, Math.min(1, (v.live - .6) / .35)) * v.shine, G = (k) => { const g = this.grown[k]; return g ? Math.max(0, Math.min(1, (now - g.from) / 1000 / g.secs)) : 0; }, ease = (x) => x * x * (3 - 2 * x); S.glide(now); const labels = [];
     const D = this.D, thin = (k) => 1 - Math.max(D.cover(k, now), k === 'face' ? D.cover('body', now) : 0); D.put(now, S, strong);

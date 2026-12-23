@@ -31,6 +31,9 @@ const DEFAULTS = {
   words: '',                 // names and words you use, one per line
   planOnly: false,           // ignore pay-per-use access keys found on this computer
   models: {},                // optional model choice per brain
+  study: {},                 // what he learned with Claude and ChatGPT, and what comes next
+  studyAlone: true,          // asks them by himself when something did not work
+  place: {},                 // where you opened things last: web player or app, and what plays your music
   services: null,            // filled from hands/services.js on first start
   notes: [],                 // things you asked him to remember
 };

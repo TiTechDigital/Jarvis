@@ -60,7 +60,7 @@
 
 <dialog id="settings" aria-label="Settings">
   <div class="top"><h1>Settings</h1><button class="yes" id="close-settings">Done</button></div>
-  <div class="tabs" role="tablist" aria-orientation="vertical"><button role="tab" data-tab="voice">Voice and hearing</button><button role="tab" data-tab="brains">Brains</button><button role="tab" data-tab="learned">What he learned</button><button role="tab" data-tab="eyes">His eyes</button><button role="tab" data-tab="control">Control</button><button role="tab" data-tab="you">You and notes</button><button role="tab" data-tab="services">Services</button></div>
+  <div class="tabs" role="tablist" aria-orientation="vertical"><button role="tab" data-tab="voice">Voice and hearing</button><button role="tab" data-tab="brains">Brains</button><button role="tab" data-tab="learned">What he learned</button><button role="tab" data-tab="study">Lessons</button><button role="tab" data-tab="eyes">His eyes</button><button role="tab" data-tab="control">Control</button><button role="tab" data-tab="you">You and notes</button><button role="tab" data-tab="services">Services</button></div>
   <div class="panes">
   <section role="tabpanel" data-pane="voice"><h2>His voice</h2><div class="voices" data-voices role="radiogroup" aria-label="Voice"></div><div class="fetch" hidden><p></p><i></i><button class="no" hidden></button></div>
     <div class="pair"><label>Speed<input type="range" id="o-speed" min="0.8" max="1.35" step="0.05"></label><div class="row"><button class="no" id="o-try">Hear him at this speed</button></div></div>
@@ -78,6 +78,10 @@
     <h2>His training</h2><p id="o-train-about" role="status"></p><div id="o-marks" class="marks" hidden></div><div class="row teach"><button class="no" id="o-train">Train now</button></div><details class="fold" id="o-lessons-fold"><summary></summary><ul id="o-lessons" class="known"></ul></details>
     <h2>Teach him something</h2><form id="o-phrase"><label>When I say<input id="o-phrase-say" maxlength="90" placeholder="movie night"></label><label>do this<input id="o-phrase-do" maxlength="200" placeholder="open Netflix and set the volume to 40"></label><button class="yes">Teach him</button></form><p class="msg" id="o-phrase-msg" role="status"></p>
     <h2>What he knows from you</h2><ul id="o-learned" class="known"></ul><div class="row teach"><button class="quiet" id="o-forget" hidden>Forget everything</button></div></section>
+  <section role="tabpanel" data-pane="study" hidden><h2>He learns from Claude and ChatGPT</h2><p>He asks, they explain, and he writes it in his notebook. You can read along. It uses the plan you signed in with, about five questions a lesson, and nothing on your computer moves while he learns.</p>
+    <form id="o-study"><label>What should he learn?<input id="o-study-topic" maxlength="200"></label><label>From whom?<select id="o-study-who"></select></label><button class="yes" id="o-study-go">Start the lesson</button></form><p class="msg" id="o-study-msg" role="status"></p>
+    <label class="check"><input type="checkbox" id="o-study-alone"><span><b>Ask by himself when something did not work</b>At most three lessons a day, when you are not talking to him.</span></label>
+    <div id="o-talk-head" class="talkhead" hidden><h2 id="o-talk-title"></h2><button class="no" id="o-study-stop">Stop</button></div><ol id="o-talk" class="talk" aria-live="off"></ol></section>
   <section role="tabpanel" data-pane="eyes" hidden><h2>His eyes</h2><p id="o-eyes-about" role="status"></p>
     <label class="check"><input type="checkbox" id="o-eyes-open"><span><b>Eyes open</b>When this is off, the camera is off. You can also say “close your eyes”.</span></label>
     <h2>What he may see</h2><div id="o-eyes"></div>

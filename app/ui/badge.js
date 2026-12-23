@@ -1,6 +1,8 @@
 // The ring is made of three threads of light, like the big ones in his window. They
 // lie still when it is quiet and move with every sound the microphone picks up.
-const c = document.querySelector('#ring'), g = c.getContext('2d'), b = document.querySelector('#open'), S = 80, R = 27, still = matchMedia('(prefers-reduced-motion: reduce)'); let st = 'idle', want = 0, lv = 0, turn = 0, ears = false, mic = false, last = performance.now();
+// willReadFrequently: drawn by the processor and not by the graphics card. For something this small that is far cheaper, above all
+// on a computer without a good graphics card, where the small ring kept more than one core busy.
+const c = document.querySelector('#ring'), g = c.getContext('2d', { willReadFrequently: true }), b = document.querySelector('#open'), S = 80, R = 27, still = matchMedia('(prefers-reduced-motion: reduce)'); let st = 'idle', want = 0, lv = 0, turn = 0, ears = false, mic = false, last = performance.now();
 const deaf = () => !ears || !mic, dress = () => { document.body.dataset.state = st; document.body.classList.toggle('deaf', deaf()); b.setAttribute('aria-label', deaf() ? 'Jarvis cannot hear you. Open him' : 'Open Jarvis'); };
 function draw(now) {
   const dt = Math.min(.1, (now - last) / 1000), k = devicePixelRatio || 1; last = now; lv += (want - lv) * (want > lv ? .45 : .12); turn += dt * (st === 'thinking' ? 3.2 : .5 + lv * 2);
@@ -14,7 +16,7 @@ function draw(now) {
   }
 }
 // Drawn often while something happens, and rarely while all is quiet, so it costs next to nothing.
-let n = 0; setInterval(() => { if (document.hidden) return; if (st === 'idle' && want < .02 && lv < .02 && ++n % 5) return; draw(performance.now()); }, 33);
+let n = 0; setInterval(() => { if (document.hidden) return; if (st === 'idle' && want < .02 && lv < .02 && ++n % 4) return; draw(performance.now()); }, 45);
 him.on((m) => { if (m.t === 'state') { st = m.state === 'off' ? 'idle' : m.state; dress(); } else if (m.t === 'level') want = m.v; else if (m.t === 'ready') { ears = m.ready.ears; dress(); } else if (m.t === 'mic') { mic = m.ok; dress(); } else if (m.t === 'sees') document.body.classList.toggle('sees', m.on); });
 him.ask('hello').then((v) => { st = v.state === 'off' ? 'idle' : v.state; ears = v.ready.ears; mic = v.mic?.ok ?? false; document.body.classList.toggle('sees', !!v.sees); dress(); draw(performance.now()); }); dress();
 

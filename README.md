@@ -23,6 +23,7 @@
 - **He can see you.** If you like, he uses your webcam: face detection, body tracking, movement, gestures and objects, and your hand as the mouse. He asks for each one, shows you how it is switched on, and you can skip any of them. While you decide, TiTech Man stands on the screen, a suit of 291 plates; say yes and it is built in front of you, then closes around you in the picture. Everything happens on your computer. No picture is saved or sent.
 - **He learns.** Tell him "when I say movie night, open Netflix and set the volume to 40". He also remembers how simple requests were solved, and does them himself next time. Settings shows all of it, and you can delete any of it.
 - **He keeps a notebook.** While Claude codes or ChatGPT works through a task, he writes down how it was done: the steps, what went wrong and what solved it, how the project starts, and what you thought of it. Next time Claude and ChatGPT get the fitting notes first, and "start my shop project" works without either of them. The notes are plain Markdown in the folder `Know-how`, next to his other notes. Delete a page and he has forgotten it.
+- **He takes lessons.** He asks Claude or ChatGPT how something is done on a computer or in code, up to five questions, and writes what he learned into the notebook. Ask for one, or let him ask by himself after something did not work, up to three times a day. You can read along in the settings, stop a lesson, or switch it off. It uses the plan of the AI you connected.
 - **He trains on your words.** When you are away he practises on what you said, on your computer. He then tests himself on sentences of yours he had not practised, and keeps the result only if he got better without new mistakes.
 
 ## Install
@@ -48,8 +49,9 @@ Open the installer. It is not signed, so Windows shows a warning: choose "More i
 | You want | Say |
 | --- | --- |
 | Open something | "Open Spotify", "Search for lo-fi on YouTube" |
-| Sound and music | "Volume 30", "Next song", "Pause" |
+| Sound and music | "Volume 30", "Next song", "Pause", "Open Spotify on the web player", then "Play Blinding Lights" |
 | Files | "Put my holiday photos in a new folder" |
+| Mouse and typing | "Click send", "Write hello in the search field", "Scroll down" |
 | Inside a program | "Reply to this email that I will be there on Friday" |
 | Seeing | "What is wrong on my screen?", "Look through the camera" |
 | His eyes | "Open your eyes", "What do you see?", "What am I holding?", "Watch the room", "Close your eyes" |
@@ -59,6 +61,7 @@ Open the installer. It is not signed, so Windows shows a warning: choose "More i
 | Correcting him | "No, I meant Firefox" |
 | Memory | "Remember that the launch is in March" |
 | Your projects | "Start my shop project", "Test the shop project", "How did Claude build my shop?" |
+| Lessons | "Learn from Claude how to use Excel", "Go study", "Stop studying" |
 | Learning | "Learning mode off", "Train yourself", "What did you learn about coding?" |
 | Changing your mind | Just talk over him: "No, open Firefox instead" |
 | More thought, or more speed | "Be smarter", "Be faster" |
@@ -84,7 +87,7 @@ If you try one of the open boxes, [tell us how it went](https://github.com/TiTec
 
 ## Privacy
 
-What you say is turned into text on your computer. Only sentences meant for him go to the AI you connected, along with window text or screen pictures when he needs them. He refuses to type passwords and card numbers. History and what he learned are stored as plain text, so do not tell him secrets. More in [SECURITY.md](SECURITY.md).
+What you say is turned into text on your computer. Only sentences meant for him go to the AI you connected, along with window text or screen pictures when he needs them. When he takes a lesson by himself, his question names what did not work. He refuses to type passwords and card numbers. History and what he learned are stored as plain text, so do not tell him secrets. More in [SECURITY.md](SECURITY.md).
 
 ## Build it yourself
 

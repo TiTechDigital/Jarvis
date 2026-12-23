@@ -14,12 +14,12 @@ export class Sight {
   }
   close() { clearInterval(this.beat); const s = this.stream; this.stream = null; s?.getTracks().forEach((t) => t.stop()); this.video.srcObject = null; if (s) this.on('closed'); }
   start() { if (this.worker) return this.worker; const w = this.worker = new Worker(new URL('sight-worker.js', import.meta.url), { type: 'module' }); w.onmessage = (e) => this.got(e.data); w.onerror = (e) => { this.on('fault', e.message || 'the part that looks did not start'); for (const [, no] of this.waiting.values()) no(new Error('My eyes did not start on this computer.')); this.waiting.clear(); this.end(); }; return w; }
-  end() { this.worker?.terminate(); this.worker = null; this.have.clear(); this.busy = 0; }
+  end() { this.worker?.terminate(); this.worker = null; this.many = 0; this.have.clear(); this.busy = 0; }
   /** Teaches him one way of seeing. */
   async learn(kind) { if (kind === 'move') { this.start(); this.have.set(kind, {}); return {}; } if (this.have.has(kind)) return this.have.get(kind); const m = await this.model(kind); return new Promise((ok, no) => { this.waiting.set(kind, [ok, no]); this.start().postMessage({ t: 'load', kind, model: m }); }); }
   drop(kind) { if (this.have.delete(kind) && kind !== 'move') this.worker?.postMessage({ t: 'drop', kind }); }
-  /** How many times a second he looks for each thing. eager: he does not slow down when nothing moves. */
-  look(rates, eager = false) { this.rates = rates; this.eager = eager; const now = performance.now(); for (const k in rates) this.next[k] = Math.min(this.next[k] || 0, now); }
+  /** How many times a second he looks for each thing. eager: he does not slow down when nothing moves. one: he follows a single hand, which is much faster. */
+  look(rates, eager = false, one = false) { this.rates = rates; this.eager = eager; const n = one ? 1 : 2; if (this.worker && this.many !== n) { this.many = n; delete this.ms.hands; this.worker.postMessage({ t: 'many', n }); } const now = performance.now(); for (const k in rates) this.next[k] = Math.min(this.next[k] || 0, now); }
   got(m) {
     if (m.t === 'loaded') { this.have.set(m.kind, m); this.waiting.get(m.kind)?.[0](m); this.waiting.delete(m.kind); return; } if (m.t === 'failed') { this.on('fault', `${m.kind}: ${m.why}`); this.waiting.get(m.kind)?.[1](new Error('My eyes did not start on this computer.')); this.waiting.delete(m.kind); return; }
     this.busy = 0; if (m.why) this.on('fault', `${m.kind}: ${m.why}`); if (m.move) { this.calm = m.move.much > .004 ? 0 : this.calm || m.at; this.on('move', m.move, m.at); } if (m.data) { this.ms[m.kind] = (this.ms[m.kind] || m.ms) * .8 + m.ms * .2; this.on(m.kind, m.data, m.at); }

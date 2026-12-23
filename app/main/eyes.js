@@ -23,7 +23,7 @@ const FURNITURE = new Set(['person', 'chair', 'couch', 'bed', 'dining table', 't
 const row = (l) => { const w = l.map((x) => x.said); return w.length < 2 ? w.join('') : `${w.slice(0, -1).join(', ')} and ${w.at(-1)}`; };
 
 class Eyes {
-  constructor(x) { Object.assign(this, { now: null, watch: 0, put: [], pause: 0, down: '' }, x); }
+  constructor(x) { Object.assign(this, { now: null, watch: 0, acts: [], pause: 0, down: '', held: '', trail: [], to: null, odd: 0, handAt: 0, every: 40, took: 0, run: 0 }, x); }
   get on() { return this.cfg.get('eyes') || {}; }
   get any() { return KINDS.some((k) => this.on[k]); }
   has(k) { const n = NEEDS[k]; return !n || this.F.isInstalled(this.parts[n], this.dir); }
@@ -67,19 +67,42 @@ class Eyes {
 
   // ---- your hand as the mouse ------------------------------------------------------------------
   hand(m) {
-    if (!this.on.mouse || !this.live) { this.letGo(); return false; } const now = Date.now(), H = this.hands, bad = (e) => { if (!this.sore) { this.sore = true; this.log('hand mouse: ' + e.message); this.ui({ t: 'eyes', do: 'did', text: e.message }); } };
-    if (!H.wayland && this.put.length) { const c = this.screen.getCursorScreenPoint(); if (this.put.every((p) => Math.hypot(p[0] - c.x, p[1] - c.y) > 60)) { this.letGo(); this.pause = now + 1500; } }   // you took the real mouse, so the hand waits
-    if (now < this.pause) return false;
-    if (m.at) { const d = this.screen.getPrimaryDisplay().bounds, x = d.x + Math.min(1, Math.max(0, m.at[0])) * (d.width - 1), y = d.y + Math.min(1, Math.max(0, m.at[1])) * (d.height - 1); this.put.push([x, y]); if (this.put.length > 12) this.put.shift(); this.want = [x, y]; if (!this.going) this.go(bad); }
-    if (m.press && !this.down) { this.down = m.press; Promise.resolve(H.press(m.press, true)).catch(bad); } if (m.release && this.down) { H.press(this.down, false)?.catch?.(bad); this.down = ''; } if (m.wheel) H.mouse('scroll', { steps: Math.max(-8, Math.min(8, Math.round(m.wheel))) }).catch(bad); return true;
+    if (!this.on.mouse || !this.live) { this.letGo(); return false; } const now = Date.now(), H = this.hands;
+    if (now - this.handAt > 700) this.trail = []; if (m.at) { if (now - this.handAt < 700) this.every += (now - this.handAt - this.every) * .2; this.handAt = now; }   // the hand was away, so wherever the pointer is now is fine
+    if (this.grabbed(now)) { this.letGo(); this.pause = now + 1200; } if (now < this.pause) return false;
+    if (m.at) { const d = this.screen.getPrimaryDisplay().bounds; this.want = [d.x + Math.min(1, Math.max(0, m.at[0])) * (d.width - 1), d.y + Math.min(1, Math.max(0, m.at[1])) * (d.height - 1)]; }
+    if (m.press && !this.down) { const b = this.down = m.press; this.acts.push(() => { this.held = b; return H.press(b, true); }); } if (m.release && this.down) { const b = this.down; this.down = ''; this.acts.push(() => { this.held = ''; return H.press(b, false); }); }
+    if (m.wheel) this.acts.push(() => H.mouse('scroll', { steps: Math.max(-8, Math.min(8, Math.round(m.wheel))) })); this.count(now, m); if (!this.going) this.go(); return true;
   }
-  /** One move after the other. When the computer is slower than your hand, places in between are left out. */
-  async go(bad) { this.going = true; try { while (this.want) { const [x, y] = this.want; this.want = null; await this.hands.point(this.pixels(x, y)); } } catch (e) { bad(e); } this.going = false; }
+  /** Did you take the real mouse? The pointer is at one of the last places he sent it to. Anywhere else means you.
+      A move needs a moment to arrive, and the system may name the place before a little longer. That is not you, so while a move is on its way he looks twice. */
+  grabbed(now) {
+    if (this.hands.wayland) return false; const c = this.screen.getCursorScreenPoint(), off = (p) => Math.hypot(p[0] - c.x, p[1] - c.y);
+    if (now < this.pause) { if (this.saw && off(this.saw) > 3) this.pause = now + 1200; this.saw = [c.x, c.y]; this.trail = []; return false; }   // you are still moving it
+    this.saw = [c.x, c.y]; if (!this.trail.length) return false; const far = Math.min(...this.trail.map(off)); if (!this.going) return far > 25; this.odd = far > 12 ? this.odd + 1 : 0; return this.odd > 1;
+  }
+  /** One thing after the other: first where your hand is now, then what it clicked. When the computer is slower than your hand, places in between are left out. */
+  async go() {
+    this.going = true; try {
+      while (this.want || this.acts.length) {
+        if (!this.want) { await this.acts.shift()(); continue; } const [x, y] = this.want, a = this.trail.length ? this.to : null, run = this.run; this.want = null; if (!a) { const c = this.screen.getCursorScreenPoint(); this.trail.push([c.x, c.y]); } if (a && Math.hypot(a[0] - x, a[1] - y) < 1.2) continue;
+        // When he sees your hand only a few times a second, the pointer glides from one place to the next instead of hopping.
+        const n = a && !this.hands.wayland && this.took < 12 ? Math.max(1, Math.min(9, Math.round(Math.min(110, this.every * .8) / 12))) : 1;
+        for (let i = 1; i <= n; i++) {
+          if (i > 1) { await new Promise((k) => setTimeout(k, 10)); if (this.want || run !== this.run) break; } const p = i === n ? [x, y] : [a[0] + (x - a[0]) * i / n, a[1] + (y - a[1]) * i / n], t = Date.now(); this.to = p; this.trail.push(p);
+          await this.hands.point(this.pixels(...p)); this.took += (Date.now() - t - this.took) * .15; if (run !== this.run) break; const c = this.screen.getCursorScreenPoint(); this.trail.push([c.x, c.y]); while (this.trail.length > 10) this.trail.shift();
+        }
+      }
+      this.sore = false;
+    } catch (e) { this.acts = []; if (!this.sore) { this.sore = true; this.log('hand mouse: ' + e.message); this.ui({ t: 'eyes', do: 'did', text: e.message }); } } this.going = false;
+  }
+  /** One line in the log, so that a slow computer can be told from a broken one. */
+  count(now, m) { if (!m.at || this.told9) return; this.n9 = (this.n9 || 0) + 1; this.t9 ||= now; if (now - this.t9 > 6000) { this.told9 = true; this.log(`hand mouse: ${Math.round(this.n9 / (now - this.t9) * 1000)} places a second, one move takes ${Math.round(this.took || 0)} ms`); } }
   pixels(x, y) {
     const all = this.screen.getAllDisplays(), X = Math.min(...all.map((d) => d.bounds.x)), Y = Math.min(...all.map((d) => d.bounds.y)), W = Math.max(...all.map((d) => d.bounds.x + d.bounds.width)) - X, H = Math.max(...all.map((d) => d.bounds.y + d.bounds.height)) - Y;
     const k = this.screen.getPrimaryDisplay().scaleFactor, p = this.win ? this.screen.dipToScreenPoint({ x: Math.round(x), y: Math.round(y) }) : { x: x * k, y: y * k }; return { px: [Math.round(p.x), Math.round(p.y)], at: [(x - X) / W, (y - Y) / H] };
   }
-  letGo() { if (this.down) { Promise.resolve(this.hands.press(this.down, false)).catch(() => {}); this.down = ''; } this.want = null; this.put = []; this.sore = false; }
+  letGo() { this.run++; this.acts = []; this.down = ''; this.want = null; this.trail = []; this.odd = 0; if (this.held) { const b = this.held; this.held = ''; Promise.resolve(this.hands.press(b, false)).catch(() => {}); } }
 
   // ---- what you say about his eyes ---------------------------------------------------------------
   /** Answers by himself, or returns null when it is not about his eyes. */

@@ -19,7 +19,8 @@ module.exports = function windows({ resources, shell }) {
     });
     up.catch(() => {}); return up;
   }
-  async function ask(op, args = {}, ms = 20000) { await start(); const id = ++n; return new Promise((ok, no) => { const t = setTimeout(() => { wait.delete(id); no(new Error('Windows took too long to answer')); }, ms); wait.set(id, [(v) => { clearTimeout(t); ok(v); }, (e) => { clearTimeout(t); no(e); }]); p.stdin.write(JSON.stringify({ id, op, args }) + '\n'); }); }
+  const ask = (op, args = {}, ms = 20000) => post((id) => JSON.stringify({ id, op, args }), ms), swift = (what, ...a) => post((id) => [what, id, ...a].join(' '), 5000);   // swift: the pointer, done at once even while something else is going on
+  async function post(line, ms) { await start(); const id = ++n; return new Promise((ok, no) => { const t = setTimeout(() => { wait.delete(id); no(new Error('Windows took too long to answer')); }, ms); wait.set(id, [(v) => { clearTimeout(t); ok(v); }, (e) => { clearTimeout(t); no(e); }]); p.stdin.write(line(id) + '\n'); }); }
   const exe = (f, a) => new Promise((ok, no) => execFile(f, a, { windowsHide: true }, (e) => e ? no(e) : ok()));
   let apps = null, appsAt = 0, getting = null;
   return {
@@ -30,15 +31,15 @@ module.exports = function windows({ resources, shell }) {
     windows: async () => ((await ask('windows')) || []).map((w) => ({ id: String(w.id), title: w.title, app: w.app, pid: w.pid, active: w.active, minimized: w.minimized, rect: [w.x, w.y, w.w, w.h] })),
     windowDo: (w, action) => ask('windowDo', { id: w.id, action }), showDesktop: () => ask('desktop'),
     // For your hand as the mouse: a button that stays down until it is let go.
-    point: (p) => ask('move', { x: p.px[0], y: p.px[1] }), press: (button, down) => ask('press', { button, down }),
+    point: (p) => swift('m', Math.round(p.px[0]), Math.round(p.px[1])), press: (button, down) => swift('b', button === 'right' ? 'right' : 'left', down ? 1 : 0),
     async mouse(kind, a) {
       if (a.px) await ask('move', { x: Math.round(a.px[0]), y: Math.round(a.px[1]) });
       if (kind === 'click') return ask('click', { button: a.button || 'left', count: a.count || 1 });
       if (kind === 'drag') return ask('drag', { x: Math.round(a.to[0]), y: Math.round(a.to[1]) });
-      if (kind === 'scroll') return ask('scroll', { steps: a.steps });
+      if (kind === 'scroll') return swift('w', Math.round(a.steps));
     },
     keys: (list) => ask('keys', { vks: list.map(vk) }), type: (text) => ask('type', { text }, 60000), screenshot: async () => null,
-    readWindow: (window) => ask('read', { window }), item: (id, what) => ask('act', { id, do: what }), focused: () => ask('focused', {}, 4000).catch(() => ({ secret: false })),
+    readWindow: (window, o = {}) => ask('read', { window, limit: o.limit || 140, ...(o.kinds ? { kinds: o.kinds } : {}), ...(o.all ? { all: true } : {}) }), glide: (p) => ask('glide', { x: Math.round(p.px[0]), y: Math.round(p.px[1]) }), item: (id, what) => ask('act', { id, do: what }), focused: () => ask('focused', {}, 4000).catch(() => ({ secret: false })),
     volume: { get: () => ask('volumeGet'), set: (level) => ask('volumeSet', { level }), mute: (on) => ask('mute', { on }) },
     media: (a) => ask('keys', { vks: [{ play: 0xB3, pause: 0xB3, toggle: 0xB3, next: 0xB0, previous: 0xB1, stop: 0xB2 }[a]] }), nowPlaying: async () => '',
     brightness: (level) => level === undefined ? ask('brightGet') : ask('brightSet', { level }).catch(() => { throw new Error('This screen has no brightness control I can reach.'); }),
