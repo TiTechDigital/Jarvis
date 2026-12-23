@@ -1,2 +1,0 @@
-import { Threads } from './threads.js'; const w = new Threads(document.querySelector('#w'), { count: 18, points: 90, wide: 3, size: 2.2 }); w.set('working', 'yellow'); w.run(); const s = document.querySelector('#s');
-him.on((m) => { if (m.t === 'step' && m.state === 'run') s.textContent = m.label; if (m.t === 'state' && ['thinking', 'working'].includes(m.state)) w.set(m.state, 'yellow'); }); document.querySelector('#x').onclick = () => him.ask('stop');
