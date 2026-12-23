@@ -22,7 +22,7 @@ export const WORDS = {
 };
 const DOTS = { face: 'eye', things: 'things' }, POSE = { eye: [.5, .32, .16, 0], face: [.53, .37, .5, 0], body: [.5, .29, .75, 0], move: [.55, .31, .22, 0], hands: [.52, .27, .5, 0], things: [.5, .27, 0, .32], mouse: [.54, .27, .3, 0] };   // size, height, how far it sways, how fast it turns
 // Where TiTech Man stands for an ability, instead of the figure of points: what of him, and size, height, sway like above.
-const SUIT = { face: ['head', .4, .4, .55, 0], body: ['body', .54, .40, .6, 0], hands: ['hands', 1.9, .36, .5, 0], mouse: ['mouse', 1.9, .36, .35, 0] };
+const SUIT = { face: ['head', .4, .4, .55, 0], body: ['body', .54, .40, .6, 0], hands: ['hands', 1.8, .43, .5, 0], mouse: ['mouse', 1.8, .43, .35, 0] };
 const FURNITURE = new Set(['person', 'chair', 'couch', 'bed', 'dining table', 'tv', 'potted plant', 'refrigerator', 'oven', 'sink', 'toilet']);
 const DAILY = { face: 3, body: 2, move: 6, hands: 8, things: .7 }, LIVE = { face: 15, body: 12, move: 15, hands: 15, things: 4 }, STOP = new Error('stop'), SKIP = new Error('skip');
 const el = (t, x = {}, ...k) => { const e = document.createElement(t); Object.assign(e, x); e.append(...k); return e; }, nap = (ms) => new Promise((k) => setTimeout(k, ms)), mb = (n) => (n / 1e6).toFixed(1);

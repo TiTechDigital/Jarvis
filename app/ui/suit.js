@@ -29,12 +29,12 @@ void main(){ vec3 n=normalize(N), V=normalize(vec3(-view*3.,3.)-P); float f=dot(
   float line=.5+.5*sin(O.y*90.-T*3.); vec3 g=e*(pow(1.-f,1.7)*1.05+.030+.05*line*(1.-f))*mix(.6,1.,ao); if(m==3) g+=e*.35; c=mix(c,g,ghost); o=vec4(c*on,on*(1.-ghost)); }`;
 // ---- the skeleton: the body stands 2 high with its feet at 0, and every limb hangs from its own joint --------------
 export const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], len = (a) => Math.hypot(a[0], a[1], a[2]) || 1e-6, unit = (a) => { const l = len(a); return [a[0] / l, a[1] / l, a[2] / l]; }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const LONG = { arm: .335, fore: .285, thigh: .47, shin: .46 }, HEAD = .128;
+const LONG = { arm: .300, fore: .265, thigh: .435, shin: .475 }, HEAD = .128;
 const BONE = { pad: 'pad', upper: 'arm', upperplates: 'arm', fore: 'fore', foreplates: 'fore', thigh: 'thigh', thighplates: 'thigh', shin: 'shin', knee: 'shin', shinplates: 'shin', foot: 'foot', footplates: 'foot' };
 /** Standing, breathing a little. Each joint is [x, y, z] on the side of positive x, the other side is its mirror image. */
 export function stand(t = 0, { open = 1 } = {}) {
-  const b = Math.sin(t * 1.5) * .004, one = (k) => ({ shoulder: [k * .262, 1.600 + b, -.006], elbow: [k * (.292 + .070 * open), 1.284 + b, -.030], wrist: [k * (.300 + .095 * open), 1.020 + b * .6, .060], hip: [k * .106, 1.036, 0], knee: [k * .142, .568, .022], ankle: [k * .172, .104, -.012], toe: [k * .235, .060, .18] });
-  return { chest: [0, b, 0], head: [0, 1.846 + b * 1.4, .012], turn: Math.sin(t * .4) * .10, nod: Math.sin(t * .55) * .025, sides: [one(1), one(-1)] };
+  const b = Math.sin(t * 1.5) * .004, one = (k) => ({ shoulder: [k * .242, 1.565 + b, -.006], elbow: [k * (.282 + .060 * open), 1.272 + b, -.024], wrist: [k * (.292 + .090 * open), 1.012 + b * .6, .050], hip: [k * .120, 1.008, 0], knee: [k * .134, .575, .020], ankle: [k * .150, .101, -.010], toe: [k * .192, .060, .18] });
+  return { chest: [0, b, 0], head: [0, 1.802 + b * 1.4, .012], turn: Math.sin(t * .4) * .10, nod: Math.sin(t * .55) * .025, sides: [one(1), one(-1)] };
 }
 const flat = (x, y, z, w = 1, h = 1, d = w) => [x[0] * w, x[1] * w, x[2] * w, y[0] * h, y[1] * h, y[2] * h, z[0] * d, z[1] * d, z[2] * d];
 /** A limb from a down to b. front is where it looks, side mirrors it, long is how long it was made, wide how thick it becomes. */
@@ -47,13 +47,13 @@ export function bones(j) {
   if (j.skull) put('head', j.skull); else { const c = Math.cos(j.turn), s = Math.sin(j.turn), C = Math.cos(j.nod), S = Math.sin(j.nod), h = HEAD; put('head', { m: [c * h, 0, -s * h, s * S * h, C * h, c * S * h, s * C * h, -S * h, c * C * h], at: j.head }); }
   j.sides.forEach((q, i) => {
     const k = i ? -1 : 1, away = (v, a) => v.map((x, n) => x + (j.right ? j.right[n] : n ? 0 : 1) * k * a), bend = away(front, .22), u = unit(sub(q.shoulder, q.elbow)), low = Math.max(.4, dot(u, up)); q.k = k;
-    const pad = [0, 1, 2].map((n) => u[n] * .45 + up[n] * low); put('pad', hang(q.shoulder, [0, 1, 2].map((n) => q.shoulder[n] - pad[n]), front, k, len(pad), 1), i); put('arm', hang(q.shoulder, q.elbow, front, k, LONG.arm, 1.22), i); put('fore', hang(q.elbow, q.wrist, bend, k, LONG.fore, 1.22), i); { const w = unit(sub(q.elbow, q.wrist)), e = [0, 1, 2].map((n) => q.wrist[n] - w[n] - up[n] * .15); put('hand', hang(q.wrist, e, bend, k, len(sub(q.wrist, e)), 1)); }
-    put('thigh', hang(q.hip, q.knee, away(front, .12), k, LONG.thigh, 1.10), i); put('shin', hang(q.knee, q.ankle, away(front, .16), k, LONG.shin, 1.20), i); const t = unit([q.toe[0] - q.ankle[0], 0, q.toe[2] - q.ankle[2]]); put('foot', { m: [t[2] * k, 0, -t[0] * k, 0, 1, 0, t[0], 0, t[2]], at: q.ankle });
+    const pad = [0, 1, 2].map((n) => u[n] * .45 + up[n] * low); put('pad', hang(q.shoulder, [0, 1, 2].map((n) => q.shoulder[n] - pad[n]), front, k, len(pad), 1), i); put('arm', hang(q.shoulder, q.elbow, front, k, LONG.arm, 1), i); put('fore', hang(q.elbow, q.wrist, bend, k, LONG.fore, 1), i); { const w = unit(sub(q.elbow, q.wrist)), e = [0, 1, 2].map((n) => q.wrist[n] - w[n] - up[n] * .15); put('hand', hang(q.wrist, e, bend, k, len(sub(q.wrist, e)), 1)); }
+    put('thigh', hang(q.hip, q.knee, away(front, .12), k, LONG.thigh, 1), i); put('shin', hang(q.knee, q.ankle, away(front, .16), k, LONG.shin, 1), i); const t = unit([q.toe[0] - q.ankle[0], 0, q.toe[2] - q.ankle[2]]); put('foot', { m: [t[2] * k, 0, -t[0] * k, 0, 1, 0, t[0], 0, t[2]], at: q.ankle });
   });
   return o;
 }
 // ---- the hand: 21 points as he sees them on yours. Lengths are measured from the wrist to the knuckle of the middle finger ----
-export const GLOVE = .096;
+export const GLOVE = .106;
 const KNUCKLES = [[0, -.98, .36], [0, -1, .12], [0, -.97, -.12], [0, -.9, -.35]], FINGER = [[.46, .28, .24], [.5, .32, .25], [.46, .3, .25], [.36, .22, .22]], SPREAD = [.15, .03, -.09, -.22];
 const THUMB = { open: [[-.04, -.16, .36], [-.12, -.42, .62], [-.14, -.68, .8], [-.13, -.92, .9]], fist: [[-.04, -.16, .34], [-.2, -.45, .5], [-.36, -.74, .38], [-.42, -.86, .1]] };
 /** curl: how far each of the four fingers is closed, 0 to 1. thumb: 0 open, 1 closed. pinch: how close the thumb is to the tip of the first finger. */
