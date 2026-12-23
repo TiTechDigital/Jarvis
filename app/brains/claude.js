@@ -38,9 +38,10 @@ class Claude {
 
   start() {
     if (this.p) return;
-    const f = path.join(this.ctx.dir, 'door.json'), { door } = this.ctx; fs.mkdirSync(this.ctx.work, { recursive: true });
-    fs.writeFileSync(f, JSON.stringify({ mcpServers: { pc: { type: 'http', url: door.url + '?for=claude', headers: door.headers } } }), { mode: 0o600 });
-    const p = this.p = spawn(this.bin, ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--mcp-config', f, '--system-prompt', this.ctx.persona(), '--tools', 'WebSearch,WebFetch', '--allowedTools', 'mcp__pc,WebSearch,WebFetch', '--permission-prompt-tool', 'mcp__pc__ask_owner', '--setting-sources', '', '--model', this.ctx.model('claude') || (this.ctx.pace() === 'smart' ? 'sonnet' : 'haiku'), '--effort', 'low', '--no-chrome'], { cwd: this.ctx.work, env: cleanEnv(this.ctx.env, this.ctx.planOnly()), windowsHide: true });
+    const f = path.join(this.ctx.dir, 'door.json'), { door, bare } = this.ctx; fs.mkdirSync(this.ctx.work, { recursive: true });
+    // Bare: only to talk with, for his lessons. No hands and no tools.
+    if (!bare)     fs.writeFileSync(f, JSON.stringify({ mcpServers: { pc: { type: 'http', url: door.url + '?for=claude', headers: door.headers } } }), { mode: 0o600 });
+    const p = this.p = spawn(this.bin, ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--system-prompt', this.ctx.persona(), ...(bare ? ['--strict-mcp-config', '--tools', ''] : ['--mcp-config', f, '--tools', 'WebSearch,WebFetch', '--allowedTools', 'mcp__pc,WebSearch,WebFetch', '--permission-prompt-tool', 'mcp__pc__ask_owner']), '--setting-sources', '', '--model', this.ctx.model('claude') || (this.ctx.pace() === 'smart' ? 'sonnet' : 'haiku'), '--effort', 'low', '--no-chrome'], { cwd: this.ctx.work, env: cleanEnv({ ...this.ctx.env, ...(this.ctx.pace() === 'smart' ? {} : { CLAUDE_CODE_DISABLE_THINKING: '1' }) }, this.ctx.planOnly()), windowsHide: true });
     this.err = ''; p.stderr.on('data', (d) => { this.err = (this.err + d).slice(-2000); });
     readline.createInterface({ input: p.stdout }).on('line', (l) => { let m; try { m = JSON.parse(l); } catch { return; } this.on(m); });
     p.on('error', (e) => this.fail(e.message)); p.on('close', () => { if (this.p === p) { this.p = null; this.fail(this.err || 'it closed'); } }); p.stdin.on('error', () => {});

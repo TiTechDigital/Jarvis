@@ -25,16 +25,18 @@ function movement(p) {
   before = now; return { much: n / now.length, at: n ? [(x / n + .5) / W, (y / n + .5) / H] : null, map };
 }
 
-let factory = null, last = 0, queue = Promise.resolve();
+let factory = null, last = 0, queue = Promise.resolve(), many = 2;
 async function load(kind, model) {
   if (!eyes[kind]) {
     if (!factory) { await import(files.wasmLoaderPath); factory = self.ModuleFactory; } self.ModuleFactory = factory;   // the engine takes it away each time
-    const [E, o] = MAKE[kind]; eyes[kind] = await E.createFromOptions(files, { baseOptions: { modelAssetBuffer: new Uint8Array(model), delegate: 'CPU' }, runningMode: 'VIDEO', ...o });
+    const [E, o] = MAKE[kind]; eyes[kind] = await E.createFromOptions(files, { baseOptions: { modelAssetBuffer: new Uint8Array(model), delegate: 'CPU' }, runningMode: 'VIDEO', ...o, ...(kind === 'hands' ? { numHands: many } : {}) });
   }
   return kind === 'face' ? { net: pairs(V.FaceLandmarker.FACE_LANDMARKS_TESSELATION), lines: pairs(V.FaceLandmarker.FACE_LANDMARKS_CONTOURS) } : {};
 }
 onmessage = ({ data: m }) => {
   if (m.t === 'load') queue = queue.then(async () => { try { const t0 = performance.now(), x = await load(m.kind, m.model); postMessage({ t: 'loaded', kind: m.kind, ms: performance.now() - t0, ...x }); } catch (e) { postMessage({ t: 'failed', kind: m.kind, why: String(e?.message || e) }); } });
+  // As long as he sees fewer hands than he looks for, he searches the whole picture again each time, and that is the slow part.
+  else if (m.t === 'many') queue = queue.then(async () => { if (many === m.n) return; many = m.n; try { await eyes.hands?.setOptions({ numHands: many }); } catch (e) { postMessage({ t: 'seen', at: performance.now(), why: 'number of hands: ' + String(e?.message || e) }); } });
   else if (m.t === 'drop') queue = queue.then(() => { eyes[m.kind]?.close(); delete eyes[m.kind]; });
   else if (m.t === 'look') queue = queue.then(() => {
     const t = last = Math.max(last + 1, m.at), r = { t: 'seen', at: m.at, kind: m.kind }, t0 = performance.now();

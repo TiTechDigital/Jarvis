@@ -69,6 +69,19 @@ test('the hand mouse: only when it is on, the real mouse wins, and the button is
   h.e.pause = 0; h.e.put = []; h.e.hand({ at: [.5, .5], press: 'left' }); await 0; h.e.ask('live', false); assert.deepEqual(h.did.filter((d) => d[0] !== 'point'), [['down', 'left'], ['up', 'left']]);
 });
 
+const nap = (ms) => new Promise((k) => setTimeout(k, ms));
+test('a slow computer is not you: moves that need a moment to arrive are no reason to stop', async () => {
+  const h = him({ on: { mouse: true } }); h.e.live = true; let used = 0, stale = null; const real = h.e.screen.getCursorScreenPoint; h.e.hands.point = async (p) => { await nap(45); const old = real(); h.mouse(p.px[0], p.px[1]); stale = old; setTimeout(() => { stale = null; }, 4); }; h.e.screen.getCursorScreenPoint = () => stale || real();
+  for (let i = 0; i < 24; i++) { if (h.e.hand({ at: [.2 + i * .025, .3 + (i % 5) * .1] })) used++; await nap(22); } await nap(120); assert.equal(used, 24); assert.deepEqual([real().x, real().y].map(Math.round), [Math.round(.775 * 1919), Math.round(.6 * 1079)], 'the pointer ends where the hand is');
+});
+test('while you move the real mouse the hand waits, and then it may go on', async () => {
+  const h = him({ on: { mouse: true } }); h.e.live = true; h.e.hands.point = async (p) => { await nap(8); h.mouse(p.px[0], p.px[1]); }; for (let i = 0; i < 4; i++) { h.e.hand({ at: [.5, .5] }); await nap(15); }
+  let used = 0; for (let i = 0; i < 12; i++) { h.mouse(200 + i * 30, 200); if (h.e.hand({ at: [.5, .5] })) used++; await nap(12); } assert.equal(used, 0); const until = h.e.pause; assert.ok(until > Date.now() + 1000, 'the wait begins again as long as you move'); h.e.pause = 0; h.e.saw = null; assert.equal(h.e.hand({ at: [.5, .5] }), true);
+});
+test('a click comes after the move that belongs to it, and never when the hand has let go before', async () => {
+  const h = him({ on: { mouse: true } }); h.e.live = true; h.e.hands.point = async (p) => { await nap(10); h.did.push(['point', ...p.px]); h.mouse(p.px[0], p.px[1]); }; h.e.hand({ at: [.5, .5] }); h.e.hand({ at: [.25, .5], press: 'left' }); h.e.hand({ release: 'left' }); await nap(220); assert.deepEqual(h.did.slice(-3), [['point', 480, 540], ['down', 'left'], ['up', 'left']]);
+  h.did.length = 0; h.e.hand({ at: [.7, .5], press: 'left' }); h.e.letGo(); await nap(150); assert.deepEqual(h.did.filter((d) => d[0] !== 'point'), []);
+});
 test('switching off lets go of the button, and only words leave his eyes', () => {
   const h = him({ on: { mouse: true, face: true } }); h.e.live = true; h.e.hand({ press: 'left' }); h.e.ask('set', { mouse: false }); assert.deepEqual(h.did, [['down', 'left'], ['up', 'left']]);
   h.e.ask('saw', { people: 1, things: [] }); assert.deepEqual(Object.keys(h.e.facts()).sort(), ['people', 'things', 'watches_for']);
@@ -98,6 +111,9 @@ test('pinching is a click, without the pointer slipping', async () => {
   const { HandMouse } = await load(), m = new HandMouse(); let t = 0, out; const go = (o, n = 8) => { const l = []; for (let i = 0; i < n; i++) l.push(out = m.put(points(o), t += 33)); return l; };
   go({}, 12); const at = out.at; assert.ok(at && !m.down); const a = go({ gap: .1, x: .503 }); assert.equal(a.filter((o) => o.press === 'left').length, 1); assert.deepEqual(out.at, at); const b = go({ gap: .8 }); assert.equal(b.filter((o) => o.release === 'left').length, 1);
   go({ gap: .1 }); assert.equal(m.down, 'left'); for (let i = 0; i < 12; i++) out = m.put(null, t += 33) || out; assert.equal(m.down, '');   // the hand left the picture
+});
+test('a computer that looks only three times a second still follows the hand, and still notices when it is gone', async () => {
+  const { HandMouse } = await load(), m = new HandMouse(); let t = 0, n = 0; for (let i = 0; i < 14; i++) if (m.put(points({ x: .3 + i * .02 }), t += 320).at) n++; assert.ok(n >= 11, `only ${n} of 14`); m.put(points({ gap: .1 }), t += 320); let up = 0; for (let i = 0; i < 5; i++) if (m.put(null, t += 320).release) up++; assert.equal(up, 1); assert.equal(m.on, false);
 });
 test('a mirror: your right is his right, and a fist lets go', async () => {
   const { HandMouse, hand } = await load(), m = new HandMouse(); let t = 0, out; for (let i = 0; i < 20; i++) out = m.put(points({ x: .35 }), t += 33); assert.ok(out.at[0] > .6); assert.equal(hand(points()).up.join(), 'true,true,true,true');

@@ -15,11 +15,12 @@ export class Steady {
 
 /** Your hand as a mouse. Move it to point, pinch thumb and first finger to click, keep pinching to drag, thumb and middle finger for the right button, two fingers up to scroll, a fist lets go. */
 export class HandMouse {
-  constructor({ shape = 16 / 9, room = [.2, .2, .8, .72] } = {}) { Object.assign(this, { shape, room, fx: new Steady(), fy: new Steady(), on: false, down: '', since: 0, seen: 0, hold: null, still: 0, at: [.5, .5], roll: null }); }
+  constructor({ shape = 16 / 9, room = [.2, .2, .8, .72] } = {}) { Object.assign(this, { shape, room, fx: new Steady(), fy: new Steady(), on: false, down: '', since: 0, seen: 0, hold: null, still: 0, at: [.5, .5], roll: null, beat: 40 }); }
   /** p: 21 points, or null when no hand is there. Says what to do now: { at, press, release, wheel, on }. */
   put(p, t) {
-    const out = {}; if (!p) { if (t - this.seen > 260) Object.assign(out, this.letGo()); return { ...out, on: this.on }; }
-    const h = hand(p, this.shape), fresh = t - this.seen > 260; this.seen = t; if (fresh) { this.since = t; this.fx.x = this.fy.x = null; }
+    // On a slow computer the looks are further apart. A hand is only gone when several of them in a row were empty.
+    const out = {}, gap = Math.max(260, Math.min(900, this.beat * 3.2)); if (this.look && t > this.look) this.beat += (Math.min(600, t - this.look) - this.beat) * .2; this.look = t; if (!p) { if (t - this.seen > gap) Object.assign(out, this.letGo()); return { ...out, on: this.on }; }
+    const h = hand(p, this.shape), fresh = t - this.seen > gap; this.seen = t; if (fresh) { this.since = t; this.fx.x = this.fy.x = null; }
     if (h.fist) return { ...this.letGo(), on: false }; if (t - this.since < 140) return { on: false }; this.on = true;
     const [a, b, c, d] = this.room, x = this.fx.put(Math.min(1, Math.max(0, (1 - h.at[0] - a) / (c - a))), t), y = this.fy.put(Math.min(1, Math.max(0, (h.at[1] - b) / (d - b))), t);
     const two = h.up[0] && h.up[1] && !h.up[2] && !h.up[3] && !this.down && h.pinch > .5 && h.pinch2 > .5;

@@ -5,6 +5,16 @@ On first start he downloads his voice and hearing once, about 620 MB with Robert
 
 The program is now called **TiJarvis**. The one you talk to is still Jarvis: say "Jarvis", as before. An update keeps your name, settings, voices and notes.
 
+## New in 1.4.0
+
+- **Your hand really moves the mouse now.** On many computers the pointer stood still or jumped once and stopped. He also finds your hand about twice as fast, and the pointer glides.
+- **He no longer interrupts himself.** He heard his own voice from the speakers and stopped in the middle, or turned himself down. He also hears you when you say "TiJarvis".
+- **He stays where you are.** "Open Spotify on the web player", then "play a song": it plays there, and not in the app.
+- **Faster, without "let me see".** Playing, clicking and typing are one step now, mostly without waiting for the AI. He just does it, and tells you when something did not work.
+- **No more grey box**, and his window steps aside once and stays away while he works.
+- **Lessons.** He asks Claude or ChatGPT how things are done on a computer or in code, and writes it into his notebook: "Learn from Claude how to use Excel", or Settings, Lessons. When something did not work he asks by himself, up to three times a day. You can switch that off there.
+- **Lighter on your computer.** The small round Jarvis and the big animation used far too much of the processor on computers without a strong graphics card.
+
 ## New in 1.3.0
 
 - **He can see you, if you want.** Face detection, body tracking, movement, gestures, objects, and your hand as the mouse. He asks for each one, and you can skip any and switch it on later in Settings. The picture stays on your computer and is never saved.

@@ -24,7 +24,10 @@ namespace Jv {
     delegate bool EnumProc(IntPtr h, IntPtr l);
     [DllImport("user32.dll", SetLastError = true)] static extern uint SendInput(uint n, INPUT[] i, int size);
     [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
+    [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
+    [DllImport("user32.dll")] static extern bool GetCursorPos(out POINT p);
     [DllImport("user32.dll")] static extern int GetSystemMetrics(int i);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
     [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc p, IntPtr l);
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
     [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
@@ -47,7 +50,9 @@ namespace Jv {
     [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
     [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out int v, int n);
 
-    public static void Sharp() { try { if (SetProcessDpiAwarenessContext(new IntPtr(-4))) return; } catch { } try { SetProcessDPIAware(); } catch { } }
+    [DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr v);
+    public static void Sharp() { Fine(); try { if (SetProcessDpiAwarenessContext(new IntPtr(-4))) return; } catch { } try { SetProcessDPIAware(); } catch { } }
+    public static void Fine() { try { SetThreadDpiAwarenessContext(new IntPtr(-4)); } catch { } }
 
     static void Send(params INPUT[] a) { if (SendInput((uint)a.Length, a, Marshal.SizeOf(typeof(INPUT))) != a.Length) throw new Exception("Windows blocked the input. The window in front may be running as administrator."); }
     static INPUT Mouse(uint f, int x, int y, int data) { INPUT i = new INPUT(); i.type = 0; i.u.mi.dx = x; i.u.mi.dy = y; i.u.mi.flags = f; i.u.mi.data = unchecked((uint)data); return i; }
@@ -58,6 +63,13 @@ namespace Jv {
       Send(Mouse(0x0001 | 0x8000 | 0x4000, (int)Math.Round((x - l) * 65535.0 / Math.Max(1, w - 1)), (int)Math.Round((y - t) * 65535.0 / Math.Max(1, h - 1)), 0));
       SetCursorPos(x, y);
     }
+    // Moves like a hand does: quick at first, slower at the end, in about a sixth of a second.
+    public static void Glide(int x, int y) {
+      POINT p; if (!GetCursorPos(out p)) { Move(x, y); return; } double far = Math.Sqrt((double)(x - p.X) * (x - p.X) + (double)(y - p.Y) * (y - p.Y)); int n = far < 6 ? 1 : (int)Math.Min(14, 4 + far / 90);
+      for (int i = 1; i <= n; i++) { double k = 1 - Math.Pow(1 - (double)i / n, 3); Move((int)Math.Round(p.X + (x - p.X) * k), (int)Math.Round(p.Y + (y - p.Y) * k)); if (i < n) Thread.Sleep(10); }
+      Thread.Sleep(40);
+    }
+    public static string Class(IntPtr h) { StringBuilder s = new StringBuilder(128); GetClassName(h, s, 128); return s.ToString(); }
     public static void Click(string b, int n) {
       uint d = b == "right" ? 0x0008u : b == "middle" ? 0x0020u : 0x0002u;
       for (int i = 0; i < n; i++) { Send(Mouse(d, 0, 0, 0)); Thread.Sleep(30); Send(Mouse(d * 2, 0, 0, 0)); Thread.Sleep(60); }
@@ -123,6 +135,25 @@ namespace Jv {
     public static void Set(int n) { Marshal.ThrowExceptionForHR(Ep().SetMasterVolumeLevelScalar(Math.Max(0, Math.Min(100, n)) / 100f, Guid.Empty)); }
     public static void Mute(bool on) { Marshal.ThrowExceptionForHR(Ep().SetMute(on, Guid.Empty)); }
   }
+  // Everything Jarvis asks comes in here. What your hand does with the pointer is done at once, on its own thread.
+  // It would otherwise wait behind reading a window or listing the programs, which can take seconds.
+  public static class Door {
+    static readonly Queue<string> later = new Queue<string>(); static readonly object key = new object(), pen = new object(); static bool shut; static System.IO.TextWriter o;
+    public static void Open(System.IO.TextReader i, System.IO.TextWriter w) {
+      o = w; Thread t = new Thread(delegate() {
+        Native.Fine(); string l; try { while ((l = i.ReadLine()) != null) { if (l.Length > 2 && l[1] == ' ') Quick(l.Split(' ')); else lock (key) { later.Enqueue(l); Monitor.Pulse(key); } } } catch { }
+        lock (key) { shut = true; Monitor.Pulse(key); }
+      }); t.IsBackground = true; t.Start();
+    }
+    public static string Next() { lock (key) { while (later.Count == 0 && !shut) Monitor.Wait(key); return later.Count > 0 ? later.Dequeue() : null; } }
+    public static void Say(string s) { lock (pen) { o.WriteLine(s); o.Flush(); } }
+    static void Quick(string[] a) {
+      try {
+        if (a[0] == "m") Native.Move(int.Parse(a[2]), int.Parse(a[3])); else if (a[0] == "b") Native.Press(a[2], a[3] == "1"); else if (a[0] == "w") Native.Scroll(int.Parse(a[2])); else throw new Exception("Unknown request");
+        Say("{\"id\":" + a[1] + ",\"ok\":true,\"result\":true}");
+      } catch (Exception e) { Say("{\"id\":" + a[1] + ",\"ok\":false,\"error\":\"" + e.Message.Replace('\\', '/').Replace('"', '\'').Replace("\r", " ").Replace("\n", " ") + "\"}"); }
+    }
+  }
 }
 '@
 Add-Type -TypeDefinition $src
@@ -139,18 +170,35 @@ function Read-Window($a) {
   $AE = [System.Windows.Automation.AutomationElement]; $root = $AE::FromHandle($h)
   $cache = New-Object System.Windows.Automation.CacheRequest
   foreach ($p in $AE::NameProperty, $AE::ControlTypeProperty, $AE::BoundingRectangleProperty, $AE::IsEnabledProperty, $AE::IsOffscreenProperty, $AE::IsPasswordProperty, $AE::HasKeyboardFocusProperty) { $cache.Add($p) }
-  $cond = New-Object System.Windows.Automation.PropertyCondition($AE::IsControlElementProperty, $true)
+  $cond = New-Object System.Windows.Automation.PropertyCondition($AE::IsControlElementProperty, $true); $below = [System.Windows.Automation.TreeScope]::Descendants
+  # A browser shows the inside of its page only after someone asked for it, and then needs a moment.
+  if ([Jv.Native]::Class($h) -match '^(Chrome_WidgetWin|MozillaWindowClass)') {
+    $isDoc = New-Object System.Windows.Automation.PropertyCondition($AE::ControlTypeProperty, [System.Windows.Automation.ControlType]::Document); $tag = "$h " + $root.Current.Name
+    for ($try = 0; $try -lt 5 -and $script:shown -ne $tag; $try++) {
+      try { $doc = $root.FindFirst($below, $isDoc); if ($doc -and $doc.FindFirst($below, $cond)) { break } } catch { }
+      Start-Sleep -Milliseconds 300
+    }
+    $script:shown = $tag
+  }
+  # Only the kinds that were asked for: a page has thousands of pieces of text and a few buttons.
+  $only = $cond
+  if ($a.kinds) { try {
+    $names = @(); foreach ($k in $a.kinds) { $names += switch ($k) { 'button' { 'Button', 'SplitButton' } 'link' { 'Hyperlink' } 'field' { 'Edit' } 'password field' { 'Edit' } 'dropdown' { 'ComboBox' } 'tab' { 'TabItem' } 'list item' { 'ListItem', 'TreeItem' } 'checkbox' { 'CheckBox' } 'radio' { 'RadioButton' } 'menu item' { 'MenuItem' } 'menu' { 'Menu' } 'slider' { 'Slider' } 'number field' { 'Spinner' } 'cell' { 'DataItem' } } }
+    [System.Windows.Automation.Condition[]]$parts = $names | Select-Object -Unique | ForEach-Object { New-Object System.Windows.Automation.PropertyCondition($AE::ControlTypeProperty, [System.Windows.Automation.ControlType]::$_) }
+    if ($parts.Length -ge 2) { $only = New-Object System.Windows.Automation.OrCondition -ArgumentList (, $parts) }
+  } catch { $only = $cond } }
   $scope = $cache.Activate()
-  try { $found = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $cond) } finally { $scope.Dispose() }
+  try { $found = $root.FindAll($below, $only) } finally { $scope.Dispose() }
+  $limit = 140; if ($a.limit) { $limit = [int]$a.limit }
   $kinds = @{ Button = 'button'; SplitButton = 'button'; CheckBox = 'checkbox'; RadioButton = 'radio'; MenuItem = 'menu item'; Hyperlink = 'link'; Edit = 'field'; Document = 'page'; ComboBox = 'dropdown'; TabItem = 'tab'; ListItem = 'list item'; TreeItem = 'list item'; DataItem = 'cell'; Slider = 'slider'; Spinner = 'number field'; Text = 'label'; Header = 'heading'; HeaderItem = 'heading'; Image = 'image' }
   $out = New-Object System.Collections.ArrayList; $n = 0
   foreach ($e in $found) {
-    if ($n -ge 140) { break }
-    $c = $e.Cached; if ($c.IsOffscreen) { continue }
+    if ($n -ge $limit) { break }
+    $c = $e.Cached; if ($c.IsOffscreen -and -not $a.all) { continue }
     $k = $kinds[$c.ControlType.ProgrammaticName.Replace('ControlType.', '')]; if (-not $k) { continue }
-    $r = $c.BoundingRectangle; if ($r.IsEmpty -or $r.Width -lt 1) { continue }
+    $r = $c.BoundingRectangle; if ($r.IsEmpty -or $r.Width -lt 1) { if (-not $a.all) { continue }; $r = New-Object System.Windows.Rect(0, 0, 1, 1) }
     $name = [string]$c.Name; if (-not $name -and $k -ne 'field') { continue }
-    if ($c.IsPassword) { $k = 'password field' }
+    if ($c.IsPassword) { $k = 'password field' }; if ($a.kinds -and $a.kinds -notcontains $k) { continue }
     $n++; $script:known[$n] = $e
     $it = [ordered]@{ id = $n; kind = $k; name = $name.Substring(0, [Math]::Min(120, $name.Length)); at = @([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)) }
     if ($k -eq 'field') { $v = $null; if ($e.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$v)) { $t = [string]$v.Current.Value; if ($t) { $it.value = $t.Substring(0, [Math]::Min(200, $t.Length)) } } }
@@ -163,6 +211,10 @@ function Use-Item($a) {
   $e = $script:known[[int]$a.id]; if (-not $e) { throw 'That item is not in the last reading. Read the window again.' }
   $c = $e.Current
   if ($a.do -eq 'info') { return @{ kind = $c.ControlType.ProgrammaticName.Replace('ControlType.', '').ToLower(); name = $c.Name; secret = $c.IsPassword } }
+  if ($a.do -eq 'show') {
+    $s = $null; if ($e.TryGetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern, [ref]$s)) { $s.ScrollIntoView(); Start-Sleep -Milliseconds 220 }
+    $r = $e.Current.BoundingRectangle; if ($r.IsEmpty) { return @{ done = $false } }; return @{ done = -not $e.Current.IsOffscreen; at = @([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)) }
+  }
   if ($a.do -eq 'focus') { $e.SetFocus(); return @{ done = $true } }
   $p = $null
   if ($e.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$p)) { $p.Invoke(); return @{ done = $true } }
@@ -179,6 +231,7 @@ $ops = @{
   windowDo   = { param($a) [Jv.Native]::Do([long]$a.id, $a.action); $true }
   desktop    = { (New-Object -ComObject Shell.Application).MinimizeAll(); $true }
   move       = { param($a) [Jv.Native]::Move($a.x, $a.y); $true }
+  glide      = { param($a) [Jv.Native]::Glide($a.x, $a.y); $true }
   click      = { param($a) [Jv.Native]::Click($a.button, $a.count); $true }
   press      = { param($a) [Jv.Native]::Press($a.button, [bool]$a.down); $true }
   drag       = { param($a) [Jv.Native]::Drag($a.x, $a.y); $true }
@@ -201,14 +254,15 @@ $ops = @{
 $utf = New-Object System.Text.UTF8Encoding($false)
 $in = New-Object System.IO.StreamReader([Console]::OpenStandardInput(), $utf)
 $o = New-Object System.IO.StreamWriter([Console]::OpenStandardOutput(), $utf); $o.AutoFlush = $true; $o.NewLine = "`n"
-$o.WriteLine('{"ready":true}')
-while ($null -ne ($line = $in.ReadLine())) {
+[Jv.Door]::Open($in, $o)
+[Jv.Door]::Say('{"ready":true}')
+while ($null -ne ($line = [Jv.Door]::Next())) {
   if (-not $line.Trim()) { continue }
   $id = $null
   try {
     $m = $line | ConvertFrom-Json; $id = $m.id
     $op = $ops[[string]$m.op]; if (-not $op) { throw "Unknown request $($m.op)" }
     $r = & $op $m.args
-    $o.WriteLine((@{ id = $id; ok = $true; result = $r } | ConvertTo-Json -Depth 6 -Compress))
-  } catch { $o.WriteLine((@{ id = $id; ok = $false; error = [string]$_.Exception.Message } | ConvertTo-Json -Compress)) }
+    [Jv.Door]::Say((@{ id = $id; ok = $true; result = $r } | ConvertTo-Json -Depth 6 -Compress))
+  } catch { [Jv.Door]::Say((@{ id = $id; ok = $false; error = [string]$_.Exception.Message } | ConvertTo-Json -Compress)) }
 }

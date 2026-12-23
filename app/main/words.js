@@ -9,12 +9,14 @@ function distance(a, b) {
   for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
   return d[a.length][b.length];
 }
-const ALIASES = { jarvis: ['jarvis', 'jervis', 'jarvi', 'jarves', 'jarviz', 'jarvus', 'jarvas', 'javis', 'jarvish', 'charvis', 'giarvis', 'yarvis', 'garvis', 'jarfis', 'jarbis', 'djarvis', 'travis', 'جارفيس'] };
+const ALIASES = { jarvis: ['jarvis', 'jervis', 'jarvi', 'jarves', 'jarviz', 'jarvus', 'jarvas', 'javis', 'jarvish', 'charvis', 'giarvis', 'yarvis', 'garvis', 'jarfis', 'jarbis', 'djarvis', 'travis', 'tijarvis', 'tyjarvis', 'tjarvis', 'teejarvis', 'taijarvis', 'جارفيس'] };
 
 // How "Jarvis" comes out in other accents: Jarviz, Javis, Charvis, Jean Vis, Giarvis, Yarvis, Jovis...
 const SOUNDS = /^(d?j|gi?|ch|zh|dz|y)(e?a|o|e)+[rnhw]*[vbf]+[iey]+(s|z|st|x|ce|sh|se|ss)[eity]*$/;
 const NOT_HIM = new Set(['gave', 'gives', 'javascript', 'chaves', 'chavez', 'joe', 'java', 'charles', 'charlie', 'james', 'john', 'george']);
 const LEAD = new Set(['hey', 'hay', 'hei', 'hi', 'he', 'a', 'ah', 'eh', 'e', 'ok', 'okay', 'yo', 'hello', 'oi', 'so', 'and', 'uh', 'um', 'please', 'good', 'morning', 'evening', 'afternoon', 'night', 'ehi', 'ciao', 'bro', 'yes', 'no', 'but', 'listen', 'wait']);
+// The product is called TiJarvis, and people say that too. Written down it becomes "Ty Jarvis", "T. Jarvis" or "Thai Jarvis".
+const TI = /^(ti|ty|tie|tye|tai|thai|tee|tea|t|ti's|dee|di|dy)$/;
 function isName(word, name, taught = []) {
   const want = flat(name), w = flat(word).replace(/'s$/, '').replace(/[ ']/g, ''); if (!w || NOT_HIM.has(w)) return false;
   if ((ALIASES[want] || [want]).includes(w) || taught.some((t) => t.replace(/ /g, '') === w)) return true;
@@ -30,8 +32,8 @@ function findWake(text, name, taught = []) {
     if (n > 1 && (part.some((t) => isName(t[0], name)) || !(taught.includes(flat(word)) || (n === 2 && i <= 1 && part[1][0].length <= 4 && SOUNDS.test(flat(word).replace(/ /g, '')) && flat(name) === 'jarvis')))) continue;
     if (n === 1 && !isName(word, name, taught)) continue;
     // Counts as calling him at the start ("hey Jarvis, ...") or at the very end ("..., Jarvis").
-    const last = part[n - 1], before = text.slice(0, tokens[i].index), after = text.slice(last.index + last[0].length), lead = flat(before).split(' ').filter(Boolean);
-    if (i <= 3 && lead.every((x) => LEAD.has(x))) { const g = /good (morning|afternoon|evening|night)/.exec(flat(before)); return { said: ((g ? g[0] + ' ' : '') + after.replace(/^['\s,.!?;:]+(s\b)?\s*/, '')).trim() }; }
+    const last = part[n - 1], before = text.slice(0, tokens[i > 0 && flat(name) === 'jarvis' && TI.test(flat(tokens[i - 1][0])) ? i - 1 : i].index), after = text.slice(last.index + last[0].length), lead = flat(before).split(' ').filter(Boolean);
+    if (i <= 4 && lead.every((x) => LEAD.has(x))) { const g = /good (morning|afternoon|evening|night)/.exec(flat(before)); return { said: ((g ? g[0] + ' ' : '') + after.replace(/^['\s,.!?;:]+(s\b)?\s*/, '')).trim() }; }
     if (i + n === tokens.length && i > 0) return { said: before.replace(/[\s,.!?;:]+$/, '').trim() };
   }
   return null;
@@ -39,7 +41,7 @@ function findWake(text, name, taught = []) {
 /** The name detector can be fooled by "harvest" or "marvellous". The words then show nothing like his name. */
 function couldBeName(text) { const t = flat(text).split(' ').filter((w) => !LEAD.has(w)).slice(0, 2); return !t.length || t.some((w) => w.length > 2 && !NOT_HIM.has(w) && !/^(just|yesterday|yellow|young|your|you|gmail|google|good|game|check|change|chat|choose|children|general|june|july|january)/.test(w) && /^(d?j|gi|ga|ge|ch|zh|y|dz)/.test(w)); }
 /** The name detector heard him being called, but the words came out garbled: drop what stands where his name was. */
-function dropName(text) { const t = [...text.matchAll(/[\p{L}\p{N}']+/gu)]; let i = 0; while (i < t.length && i < 2 && LEAD.has(flat(t[i][0]))) i++; if (t.length <= i + 1 && t.length <= 2) return ''; return text.slice(t[i] ? t[i].index + t[i][0].length : 0).replace(/^[\s,.!?;:]+/, '').trim(); }
+function dropName(text) { const t = [...text.matchAll(/[\p{L}\p{N}']+/gu)]; let i = 0; while (i < t.length && i < 2 && (LEAD.has(flat(t[i][0])) || (i + 1 < t.length && TI.test(flat(t[i][0])) && /^(d?j|gi|ga|ch|zh|y|dz)/.test(flat(t[i + 1][0]))))) i++; if (t.length <= i + 1 && t.length <= 2) return ''; return text.slice(t[i] ? t[i].index + t[i][0].length : 0).replace(/^[\s,.!?;:]+/, '').trim(); }
 
 /** Puts names you gave him, and apps you have, back where a similar-sounding word came out. */
 const squash = (w) => flat(w).replace(/[ ']/g, '').replace(/ph/g, 'f').replace(/ck|q|c(?![eihy])/g, 'k').replace(/[yi]e?s?$/, 'i').replace(/(.)\1/g, '$1');
@@ -60,7 +62,7 @@ function yesNo(text) {
   if (/\b(yes|yeah|yep|yup|sure|ok|okay|go ahead|do it|please do|confirm|affirmative|correct|absolutely|of course|si|certo|vai|na'am|aiwa|proceed|approved?)\b/.test(t)) return true;
   return null;
 }
-const isStop = (t) => /^(please )?(stop|stop it|stop now|cancel|cancel that|halt|abort|enough|shut up|be quiet|quiet|silence|never mind|nevermind|forget it|basta|fermati|zitto)( (please|now|talking|everything|that))*$/.test(flat(t));
+const isStop = (t) => /^(please )?(stop|stopped|stop it|stop now|cancel|cancel that|halt|abort|enough|shut up|be quiet|quiet|silence|never mind|nevermind|forget it|basta|fermati|zitto)( (please|now|talking|everything|that))*$/.test(flat(t));
 
 /** Ends on a word that cannot end a sentence, like "I want you to". */
 function dangling(text) {
@@ -97,7 +99,7 @@ class Sentences {
       if (m) {
         cut = m.index + m[0].length;
         const head = this.buf.slice(0, cut);
-        if (/\b(mr|mrs|ms|dr|st|vs|e\.g|i\.e|no|approx)\.\s*$/i.test(head) || /\b\d+\.\s*$/.test(head)) {
+        if (/\b(mr|mrs|ms|dr|st|vs|e\.g|i\.e|no|approx)\.\s*$/i.test(head) || /(^|\n)\s*\d+\.\s*$/.test(head)) {
           const rest = this.buf.slice(cut), n = /([.!?\u061f])(\s+)|\n+/.exec(rest); if (!n) return; cut += n.index + n[0].length;
         }
       } else if (this.first && this.buf.length > 24) {   // start speaking at the first natural pause

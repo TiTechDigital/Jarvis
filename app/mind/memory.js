@@ -13,7 +13,9 @@ const NOT = /\b(not|don't|dont|never|no|without|except|stop|close|quit|cancel|de
 const cos = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * b[i]; return s; };
 
 class Memory {
-  constructor(file) { this.file = file; this.vecs = new Map(); let d = {}; try { d = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { if (e.code !== 'ENOENT') try { fs.renameSync(file, file + '.broken'); } catch {} } this.learned = Array.isArray(d.learned) ? d.learned.filter((x) => x?.said && Array.isArray(x.do)) : []; this.wrong = d.wrong || []; this.names = d.names || {}; this.opened = d.opened || {}; }
+  constructor(file) { this.file = file; this.vecs = new Map(); let d = {}; try { d = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { if (e.code !== 'ENOENT') try { fs.renameSync(file, file + '.broken'); } catch {} } this.learned = Array.isArray(d.learned) ? d.learned.filter((x) => x?.said && Array.isArray(x.do)) : []; this.wrong = d.wrong || [];
+    // Up to 1.3 he heard "open Spotify on the web player" or "play a song", watched the program being opened, and kept doing that. These go; what you taught him stays.
+    this.learned = this.learned.filter((x) => x.from === 'you' || !/\b(web|browser|play|listen)\b/i.test(x.said) || x.do.some(([n, a]) => n !== 'open_app' || a?.web)); this.names = d.names || {}; this.opened = d.opened || {}; }
   save() { clearTimeout(this.t); this.t = setTimeout(() => this.write(), 400); this.t.unref?.(); }
   write() { clearTimeout(this.t); fs.mkdirSync(path.dirname(this.file), { recursive: true }); const t = this.file + '.tmp'; fs.writeFileSync(t, JSON.stringify({ learned: this.learned, names: this.names, wrong: this.wrong.slice(-200), opened: this.opened }, null, 1)); fs.renameSync(t, this.file); }
   /** from: "you" when you taught it, "watching" when he saw the big brain do it. */

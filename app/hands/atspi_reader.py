@@ -33,14 +33,14 @@ def front(name=None):
 def read(args):
     known.clear(); app, win = front(args.get('window')); out = []
     if win is None: return {'window': '', 'items': []}
-    limit = args.get('limit', 140); end = time.time() + 4; stack = [(win, 0)]
+    limit = args.get('limit') or 140; kinds = args.get('kinds'); every = args.get('all'); end = time.time() + 4; stack = [(win, 0)]
     while stack and len(out) < limit and time.time() < end:
         node, depth = stack.pop()
         try:
             st = node.get_state_set()
-            if not st.contains(Atspi.StateType.SHOWING) and depth: continue
+            if depth and not st.contains(Atspi.StateType.SHOWING) and not (every and st.contains(Atspi.StateType.VISIBLE)): continue
             role = ROLES.get(node.get_role_name()); label = (node.get_name() or '').strip()
-            if role:
+            if role and (not kinds or role in kinds):
                 val = ''
                 if role in ('field', 'number field', 'dropdown'):
                     t = node.get_text_iface()
@@ -66,6 +66,9 @@ def act(args):
     if n is None: raise RuntimeError('That item is not in the last reading. Read the window again.')
     role = n.get_role_name()
     if args['do'] == 'info': return {'kind': ROLES.get(role, role), 'name': n.get_name() or '', 'secret': role == 'password text'}
+    if args['do'] == 'show':   # brings something further down the page into view
+        c = n.get_component_iface(); c.scroll_to(Atspi.ScrollType.ANYWHERE); time.sleep(0.2); n.clear_cache_single() if hasattr(n, 'clear_cache_single') else n.clear_cache(); e = n.get_extents(Atspi.CoordType.SCREEN)
+        return {'done': True, 'at': [e.x + e.width // 2, e.y + e.height // 2]}
     if args['do'] == 'focus': return {'done': bool(n.get_component_iface().grab_focus())}
     a = n.get_action_iface()
     if a:

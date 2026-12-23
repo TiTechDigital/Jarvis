@@ -62,6 +62,11 @@ class Notebook {
     const same = (t) => [...new Set(heavy(t.replace(/\b(again|once more|like (last time|before)|as always)\b/gi, ' ')))].sort().join(' '), twin = this.notes.find((n) => n.kind === 'task' && (flat(n.ask) === flat(text) || (same(text) && same(n.ask) === same(text)))); if (twin) this.remove(twin); const note = this.add({ kind: 'task', by, words: twin?.words || [], ok: !did.length || did.at(-1).ok, title: twin?.title || line(text.replace(/[.!?]+$/, ''), 70), ask: twin?.ask || line(text, 300), how: how.slice(0, 30), learned: fixes.slice(0, 4), files: [], result: line(reply, 300), minutes: 0 });
     await this.keepVec(note, text); this.last = { id: note.id, at: Date.now(), kind: 'task' }; this.taskPage(note); this.save(); return note;
   }
+  /** What Claude or ChatGPT taught him when he asked: a page of its own, used like all other notes. */
+  async skill({ topic, area, by, title, how, learned }) {
+    if (!this.on() || !how.length) return null; this.sync(); const twin = this.notes.find((n) => n.kind === 'skill' && alike(flat(n.ask), flat(topic)) > .86); if (twin) this.remove(twin);
+    const note = this.add({ kind: 'skill', area, by, ok: true, title: cap(line(title, 80)), ask: line(topic, 220), how: how.slice(0, 10), learned: learned.slice(0, 6), files: [], result: '', minutes: 0 }); await this.keepVec(note, `${topic}`); this.taskPage(note); this.lessonsPage(); this.save(); return note;
+  }
   add(n) { const note = { id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, on: day(), words: [], ...n }; this.notes.push(note); while (this.notes.length > 400) this.remove(this.notes[0]); return note; }
   async keepVec(n, text) { const r = await this.read(text.split(/\s+/).slice(0, 24).join(' ')).catch(() => null); if (r?.vec) n.vec = Buffer.from(Int8Array.from(r.vec, (x) => Math.round(Math.max(-1, Math.min(1, x * 3)) * 127)).buffer).toString('base64'); }
   /** The part Claude writes for the notebook at the end of a job. */
@@ -97,30 +102,30 @@ class Notebook {
   }
   mine(file) { try { return line((fs.readFileSync(path.join(this.home, file), 'utf8').split(/^## Your own notes\s*$/m)[1] || '').trim(), 900); } catch { return ''; } }
   projectFile(k) { return path.join('Projects', fileName(k) + '.md'); }
-  taskFile(n) { return path.join('Tasks', `${fileName(n.title)} (${n.id.slice(-4)}).md`); }
+  taskFile(n) { return path.join(n.kind === 'skill' ? 'Lessons' : 'Tasks', `${fileName(n.title)} (${n.id.slice(-4)}).md`); }
   page(project) {
     const l = this.notes.filter((n) => n.kind === 'code' && n.project === project), a = this.about[project] || {}; if (!l.length) return; const words = l.flatMap((n) => n.words), learned = [...new Set(l.flatMap((n) => n.learned))];
     a.page = this.put(this.projectFile(project), cap(project.replace(/-/g, ' ')), [`Folder: ${a.folder || ''}`, a.start && `Start it with: \`${a.start}\``, a.test && `Test it with: \`${a.test}\``, words.length && `\n## What you said about it\n${words.map((w) => `- ${w.good ? 'Liked' : 'Did not like'}: "${w.text}"`).join('\n')}`, learned.length && `\n## What went wrong, and what solved it\n${learned.map((x) => `- ${x}`).join('\n')}`,
       `\n## How it was built\n${l.map((n) => `\n### ${n.on}, by ${n.by}${n.minutes ? `, ${Math.max(1, Math.round(n.minutes))} min` : ''}${n.ok ? '' : ' (not finished)'}\n${n.task}\n\n${n.how.map((h, i) => `${i + 1}. ${h}`).join('\n')}${n.files.length ? `\n\nFiles: ${n.files.join(', ')}` : ''}${n.result ? `\n\nHow it ended: ${n.result}` : ''}`).reverse().join('\n')}`].filter(Boolean).join('\n'));
   }
-  taskPage(n) { n.page = this.put(this.taskFile(n), n.title, [`${n.on}, done by ${n.by}${n.ok ? '' : ' (not finished)'}. You asked: "${n.ask}"`, n.words.length && `\n## What you said about it\n${n.words.map((w) => `- ${w.good ? 'Liked' : 'Did not like'}: "${w.text}"`).join('\n')}`, `\n## How it was done\n${n.how.map((h, i) => `${i + 1}. ${h}`).join('\n')}`, n.learned.length && `\n## What went wrong, and what worked\n${n.learned.map((x) => `- ${x}`).join('\n')}`, n.result && `\nHow it ended: ${n.result}`].filter(Boolean).join('\n')); }
-  lessonsPage() { const l = this.lessons(); if (l.length) this.put('Coding.md', 'What he learned about coding', `Problems he has seen solved, newest first. Claude gets the fitting ones before it starts.\n\n${l.map((x) => `- ${x.text} (${x.project})`).join('\n')}`); else fs.rmSync(path.join(this.home, 'Coding.md'), { force: true }); }
-  lessons() { const out = [], seen = new Set(); for (const n of [...this.notes].reverse()) if (n.kind === 'code') for (const t of n.learned) { const k = flat(t).slice(0, 70); if (!seen.has(k) && out.length < 200) { seen.add(k); out.push({ text: t, project: n.project, id: n.id }); } } return out; }
+  taskPage(n) { const skill = n.kind === 'skill'; n.page = this.put(this.taskFile(n), n.title, [skill ? `${n.on}, taught by ${n.by}. The subject: ${n.ask}` : `${n.on}, done by ${n.by}${n.ok ? '' : ' (not finished)'}. You asked: "${n.ask}"`, n.words.length && `\n## What you said about it\n${n.words.map((w) => `- ${w.good ? 'Liked' : 'Did not like'}: "${w.text}"`).join('\n')}`, `\n## ${skill ? 'How it is done' : 'How it was done'}\n${n.how.map((h, i) => `${i + 1}. ${h}`).join('\n')}`, n.learned.length && `\n## ${skill ? 'What can go wrong, and what to do then' : 'What went wrong, and what worked'}\n${n.learned.map((x) => `- ${x}`).join('\n')}`, n.result && `\nHow it ended: ${n.result}`].filter(Boolean).join('\n')); }
+  lessonsPage() { const l = this.lessons(); if (l.length) this.put('Coding.md', 'What he learned about coding', `Problems he has seen solved, newest first. Claude gets the fitting ones before it starts.\n\n${l.map((x) => `- ${x.text}${x.project ? ` (${x.project})` : ''}`).join('\n')}`); else fs.rmSync(path.join(this.home, 'Coding.md'), { force: true }); }
+  lessons() { const out = [], seen = new Set(); for (const n of [...this.notes].reverse()) if (n.kind === 'code' || (n.kind === 'skill' && n.area === 'code')) for (const t of n.learned) { const k = flat(t).slice(0, 70); if (!seen.has(k) && out.length < 200) { seen.add(k); out.push({ text: t, project: n.project, id: n.id }); } } return out; }
   /** You deleted a page: then he forgets it too. A new notes folder gets all pages again. */
   sync() {
     if (!this.notes.length || !fs.existsSync(this.dir())) return; if (this.at !== this.home) { this.rewrite(); return this.save(); } let n = this.notes.length; const there = new Map(), has = (f) => { if (!there.has(f)) there.set(f, fs.existsSync(path.join(this.home, f))); return there.get(f); };
     // Only a page that really was written can have been deleted by you. A full disk is not a wish to forget.
     this.notes = this.notes.filter((x) => !(x.kind === 'code' ? this.about[x.project]?.page : x.page) || has(x.kind === 'code' ? this.projectFile(x.project) : this.taskFile(x))); if (n !== this.notes.length) { for (const k of Object.keys(this.about)) if (!this.notes.some((x) => x.project === k)) delete this.about[k]; this.lessonsPage(); this.save(); }
   }
-  rewrite() { for (const p of new Set(this.notes.filter((n) => n.kind === 'code').map((n) => n.project))) this.page(p); for (const n of this.notes) if (n.kind === 'task') this.taskPage(n); this.lessonsPage(); this.at = this.home; }
+  rewrite() { for (const p of new Set(this.notes.filter((n) => n.kind === 'code').map((n) => n.project))) this.page(p); for (const n of this.notes) if (n.kind !== 'code') this.taskPage(n); this.lessonsPage(); this.at = this.home; }
 
   // ---- looking things up -----------------------------------------------------------------
   /** The notes that fit best, by meaning and by the words that matter. */
   async find(text, { kind, most = 3, least = .5, not } = {}) {
     const w = heavy(text), r = await this.read(String(text).split(/\s+/).slice(0, 24).join(' ')).catch(() => null), out = [];
     for (const n of this.notes) {
-      if ((kind && n.kind !== kind) || n.project && n.project === not) continue; const t = [...new Set([...heavy(n.ask), ...(n.kind === 'code' ? heavy(`${n.project.replace(/-/g, ' ')} ${n.task}`) : [])])], hit = (a, l) => l.some((b) => b === a || (a.length > 4 && alike(a, b) >= .84)), share = w.length ? w.filter((x) => hit(x, t)).length / w.length : 0, back = t.length ? Math.min(1, t.filter((x) => hit(x, w)).length / Math.min(t.length, 8)) : 0;
-      let c = 0; if (r?.vec && n.vec) { const v = new Int8Array(Uint8Array.from(Buffer.from(n.vec, 'base64')).buffer), f = Float32Array.from(v, (x) => x / 127); let len = 0; for (const x of f) len += x * x; c = cos(r.vec, f) / (Math.sqrt(len) || 1); } const score = .5 * Math.max(0, c) + .35 * share + .15 * back; if (score >= least && share > 0) out.push({ n, score });
+      if ((kind && n.kind !== kind) || n.project && n.project === not) continue; const t = [...new Set([...heavy(n.kind === 'skill' ? `${n.ask} ${n.title}` : n.ask), ...(n.kind === 'code' ? heavy(`${n.project.replace(/-/g, ' ')} ${n.task}`) : [])])], hit = (a, l) => l.some((b) => b === a || (a.length > 4 && alike(a, b) >= .84)), share = w.length ? w.filter((x) => hit(x, t)).length / w.length : 0, back = t.length ? Math.min(1, t.filter((x) => hit(x, w)).length / Math.min(t.length, 8)) : 0;
+      let c = 0; if (r?.vec && n.vec) { const v = new Int8Array(Uint8Array.from(Buffer.from(n.vec, 'base64')).buffer), f = Float32Array.from(v, (x) => x / 127); let len = 0; for (const x of f) len += x * x; c = cos(r.vec, f) / (Math.sqrt(len) || 1); } const score = .5 * Math.max(0, c) + .35 * share + .15 * back, near = n.kind === 'skill' ? c * .72 : 0; if (score >= least && share > 0) out.push({ n, score }); else if (near >= least) out.push({ n, score: near });   // a lesson is about a subject, so the meaning alone may do
     }
     return out.sort((a, b) => b.score - a.score || b.n.id.localeCompare(a.n.id)).slice(0, most).map((x) => ({ ...x.n, score: x.score }));
   }
@@ -130,13 +135,14 @@ class Notebook {
     if (own.length) { out.push(`This project so far: ${own.slice(-4).map((n) => `${n.on} ${line(n.task, 160)}${n.ok ? '' : ' (not finished)'}`).join('; ')}.`); if (a.start) out.push(`It starts with: ${a.start}`); if (a.test) out.push(`It is tested with: ${a.test}`); const s = own.flatMap(says).slice(-6); if (s.length) out.push(`What the owner said about it: ${s.join('; ')}.`); const l = [...new Set(own.flatMap((n) => n.learned))].slice(-6); if (l.length) out.push(`Problems met here and what solved them:\n${l.map((x) => `- ${x}`).join('\n')}`); const m = this.mine(this.projectFile(project)); if (m) out.push(`The owner's own notes on it: ${m}`); }
     const taste = this.notes.filter((n) => n.kind === 'code' && n.project !== project).flatMap((n) => says(n).map((x) => `${x} (${n.project})`)).slice(-6); if (taste.length) out.push(`The owner's taste, from other projects: ${taste.join('; ')}.`);
     const like = await this.find(task, { kind: 'code', most: 2, least: .45, not: project }); for (const n of like) out.push(`Similar work, done before in ${this.about[n.project]?.folder || n.project}: ${line(n.task, 160)}\n${n.how.slice(0, 6).map((x) => `- ${x}`).join('\n')}${n.files.length ? `\n- Files there: ${n.files.slice(0, 8).join(', ')}` : ''}`);
+    const taught = await this.find(task, { kind: 'skill', most: 3, least: .26 }); for (const n of taught) if (n.area === 'code') out.push(`From a lesson with ${n.by}, "${n.title}":\n${n.how.slice(0, 8).map((x) => `- ${x}`).join('\n')}`);
     const w = heavy(task), other = this.lessons().filter((x) => x.project !== project).map((x) => [x, heavy(x.text).filter((y) => w.includes(y)).length]).sort((x, y) => y[1] - x[1]).slice(0, 5).map(([x]) => `- ${x.text}`), mine = this.mine('Coding.md'); if (other.length) out.push(`Learned on this computer earlier:\n${other.join('\n')}`); if (mine) out.push(`The owner's own rules for all coding: ${mine}`);
     return out.length ? out.join('\n').slice(0, 6000) : '';
   }
   /** What the talking brain should know: how something like this went before. */
   async forTask(text) {
-    if (!this.on() || !this.notes.length) return ''; const [n] = await this.find(text, { kind: 'task', most: 1, least: .62 }); if (!n) return ''; const bad = n.words.filter((w) => !w.good).map((w) => w.text);
-    return `From your notebook, how "${line(n.ask, 120)}" was done on ${n.on}: ${n.how.slice(0, 10).map((x, i) => `${i + 1}. ${line(x, 110)}`).join('; ')}.${n.ok ? '' : ' It was not finished.'}${bad.length ? ` The owner was not happy: ${bad.join('; ')}.` : ''} Use what still fits.`;
+    if (!this.on() || !this.notes.length) return ''; const [n] = await this.find(text, { kind: 'task', most: 1, least: .62 }), [s] = await this.find(text, { kind: 'skill', most: 1, least: .38 }), taught = s ? `From a lesson with ${s.by} in your notebook, "${line(s.title, 80)}": ${s.how.slice(0, 8).map((x, i) => `${i + 1}. ${line(x, 170)}`).join('; ')}.${s.learned.length ? ` Watch out: ${s.learned.slice(0, 3).map((x) => line(x, 150)).join('; ')}.` : ''} ` : ''; if (!n) return taught && `${taught}Use what fits.`; const bad = n.words.filter((w) => !w.good).map((w) => w.text);
+    return `${taught}From your notebook, how "${line(n.ask, 120)}" was done on ${n.on}: ${n.how.slice(0, 10).map((x, i) => `${i + 1}. ${line(x, 110)}`).join('; ')}.${n.ok ? '' : ' It was not finished.'}${bad.length ? ` The owner was not happy: ${bad.join('; ')}.` : ''} Use what still fits.`;
   }
   /** A project by the name you use for it. */
   project(raw) {
@@ -161,9 +167,9 @@ class Notebook {
   }
 
   // ---- for the settings page -------------------------------------------------------------
-  remove(n) { this.notes = this.notes.filter((x) => x !== n); if (n.kind === 'task') fs.rmSync(path.join(this.home, this.taskFile(n)), { force: true }); else if (!this.notes.some((x) => x.project === n.project)) { fs.rmSync(path.join(this.home, this.projectFile(n.project)), { force: true }); delete this.about[n.project]; } else this.page(n.project); }
+  remove(n) { this.notes = this.notes.filter((x) => x !== n); if (n.kind !== 'code') fs.rmSync(path.join(this.home, this.taskFile(n)), { force: true }); else if (!this.notes.some((x) => x.project === n.project)) { fs.rmSync(path.join(this.home, this.projectFile(n.project)), { force: true }); delete this.about[n.project]; } else this.page(n.project); }
   drop(id) { const n = this.notes.find((x) => x.id === id); if (!n) return false; this.remove(n); this.lessonsPage(); this.save(); return true; }
   clear() { for (const n of [...this.notes]) this.remove(n); this.lessonsPage(); this.about = {}; this.save(); }
   view() { this.sync(); return this.notes.map(({ id, kind, project, title, by, on, ok, how, learned, words, minutes }) => ({ id, kind, project, title, by, on, ok, how, learned, words, minutes })).reverse(); }
 }
-module.exports = { Notebook, clean, okCommand };
+module.exports = { Notebook, clean, line, okCommand };

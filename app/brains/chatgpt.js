@@ -43,7 +43,7 @@ class ChatGPT {
   async open() {
     await this.start(); const { door } = this.ctx; if (this.thread) return; return (this.opening ||= (async () => {
       const r = await this.call('thread/start', { model: this.ctx.model('chatgpt') || null, cwd: this.ctx.work, sandbox: 'read-only', approvalPolicy: 'on-request', baseInstructions: this.ctx.persona(), ephemeral: true, serviceName: 'jarvis',
-        config: { ...this.ctx.codexConfig, model_reasoning_effort: this.ctx.pace() === 'smart' ? 'medium' : 'low', web_search: 'live', features: { shell_tool: false, multi_agent: false }, mcp_servers: { pc: { url: door.url + '?for=chatgpt', http_headers: door.headers, tool_timeout_sec: 900, startup_timeout_sec: 20, default_tools_approval_mode: 'approve', required: true } } } });
+        config: { ...this.ctx.codexConfig, model_reasoning_effort: this.ctx.pace() === 'smart' ? 'medium' : 'low', web_search: 'live', features: { shell_tool: false, multi_agent: false }, mcp_servers: this.ctx.bare ? {} : { pc: { url: door.url + '?for=chatgpt', http_headers: door.headers, tool_timeout_sec: 900, startup_timeout_sec: 20, default_tools_approval_mode: 'approve', required: true } } } });
       this.thread = r.thread.id;
     })().finally(() => { this.opening = null; }));
   }
