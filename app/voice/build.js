@@ -8,10 +8,10 @@ const ear = (d, threads) => ({
   featConfig: { sampleRate: 16000, featureDim: 80 },
   modelConfig: { transducer: { encoder: pick(d, /^encoder.*onnx$/), decoder: pick(d, /^decoder.*onnx$/), joiner: pick(d, /^joiner.*onnx$/) }, tokens: path.join(d, 'tokens.txt'), numThreads: threads, provider: 'cpu', debug: 0, modelType: 'nemo_transducer' },
 });
-/** kind: 'new' is Supertonic, 'old' is Kokoro, which needs its voices and the dictionary of the accent. */
+/** kind: 'new' is Supertonic, 'old' is Kokoro, which needs its voices and the dictionary of the accent, or the language when it is not English, and 'sq' is Edon, the Albanian voice. */
 const mouth = (d, kind, threads, old) => ({
-  model: { ...kind === 'new' ? { supertonic: { durationPredictor: pick(d, /^duration.*onnx$/), textEncoder: pick(d, /^text_enc.*onnx$/), vectorEstimator: pick(d, /^vector.*onnx$/), vocoder: pick(d, /^vocoder.*onnx$/), ttsJson: path.join(d, 'tts.json'), unicodeIndexer: path.join(d, 'unicode_indexer.bin'), voiceStyle: path.join(d, 'voice.bin') } }
-    : { kokoro: { model: pick(d, /^model.*onnx$/), voices: old?.voices || path.join(d, 'voices.bin'), tokens: path.join(d, 'tokens.txt'), dataDir: path.join(d, 'espeak-ng-data'), lexicon: path.join(d, `lexicon-${old?.accent || 'gb'}-en.txt`) } }, numThreads: threads, provider: 'cpu', debug: false },
+  model: { ...kind === 'sq' ? { vits: { model: pick(d, /\.onnx$/), tokens: path.join(d, 'tokens.txt'), dataDir: path.join(d, 'espeak-ng-data') } } : kind === 'new' ? { supertonic: { durationPredictor: pick(d, /^duration.*onnx$/), textEncoder: pick(d, /^text_enc.*onnx$/), vectorEstimator: pick(d, /^vector.*onnx$/), vocoder: pick(d, /^vocoder.*onnx$/), ttsJson: path.join(d, 'tts.json'), unicodeIndexer: path.join(d, 'unicode_indexer.bin'), voiceStyle: path.join(d, 'voice.bin') } }
+    : { kokoro: { model: pick(d, /^model.*onnx$/), voices: old?.voices || path.join(d, 'voices.bin'), tokens: path.join(d, 'tokens.txt'), dataDir: path.join(d, 'espeak-ng-data'), ...(/^(?:it|sq)$/.test(old?.accent) ? { lang: old.accent, lexicon: '' } : { lexicon: path.join(d, `lexicon-${old?.accent || 'gb'}-en.txt`) }) } }, numThreads: threads, provider: 'cpu', debug: false },
   maxNumSentences: 1,
 });
 module.exports = { inner, ear, mouth };

@@ -13,7 +13,8 @@
   "sha256": "82fa96f91c4ef8abaae3a14a3f4153facf88bed821d1f7331cec2700f432c427",
   "size": 128774318
  },
- "ears": {
+ "voiceSq": { "id": "voice-sq", "label": "His Albanian voice", "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-sq_AL-edon-medium.tar.bz2", "sha256": "2d7a3b3647a499ad40a28662edd5ff50eb8594ad7ace94a5d3525e280212bf99", "size": 67191820 },
+  "ears": {
   "id": "ears",
   "label": "His hearing",
   "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2",

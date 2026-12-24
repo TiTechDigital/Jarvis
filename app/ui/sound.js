@@ -4,6 +4,7 @@ class Bands {
   constructor(rate) { this.c = [350, 1000, 2600].map((f) => 1 - Math.exp(-2 * Math.PI * f / rate)); this.a = [0, 0, 0]; this.b = [0, 0, 0]; }
   add(x, sum) { let was = 0; for (let q = 0; q < 3; q++) { this.a[q] += this.c[q] * (x - this.a[q]); this.b[q] += this.c[q] * (this.a[q] - this.b[q]); const y = this.b[q]; sum[q] += (y - was) * (y - was); was = y; } sum[3] += (x - was) * (x - was); }
 }
+const LINES = window.lang && window.lang !== 'en' ? `voices/${window.lang}` : 'voices';   // his recorded lines, in the language of the owner
 export class Sound {
   constructor({ onLevel, onSpoken, onWord, onMic, onClip }) { Object.assign(this, { onLevel, onSpoken, onWord, onMic, onClip }); this.port = null; this.playing = new Map(); this.spec = new Float32Array(32); this.gen = 0; this.dead = -1; }
   out() { if (!this.ac) { this.ac = new AudioContext({ latencyHint: .08 }); this.an = this.ac.createAnalyser(); this.an.fftSize = 1024; this.an.smoothingTimeConstant = .55; this.bus = this.ac.createGain(); this.bus.connect(this.an); this.an.connect(this.ac.destination); this.bins = new Uint8Array(this.an.frequencyBinCount); this.next = 0; } if (this.ac.state === 'suspended') this.ac.resume(); return this.ac; }
@@ -29,13 +30,13 @@ export class Sound {
   plain({ id, text, last }) { const p = this.playing.get(id) || { left: 0, last: false, nodes: [] }; this.playing.set(id, p); if (last) p.last = true; if (text) this.onWord?.(id, text); this.done(id, p); }
   /** Plays one of his recorded lines. Resolves when it is over. The microphone waits, so he does not hear himself. */
   async clip(name) {
-    this.quiet(); const mine = this.clipN = (this.clipN || 0) + 1, ac = this.out(); let b; try { b = await ac.decodeAudioData(await (await fetch(`voices/${name}.ogg`)).arrayBuffer()); } catch (e) { console.warn('clip', name, e.message); return; } if (mine !== this.clipN) return;
+    this.quiet(); const mine = this.clipN = (this.clipN || 0) + 1, ac = this.out(); let b; try { b = await ac.decodeAudioData(await (await fetch(`${LINES}/${name}.ogg`)).arrayBuffer()); } catch (e) { console.warn('clip', name, e.message); return; } if (mine !== this.clipN) return;
     const n = ac.createBufferSource(); n.buffer = b; n.connect(this.bus); this.clipping = n; this.muted = true; this.mutedTill = performance.now() + b.duration * 1000 + 3000; n.start(); this.onClip?.(); return new Promise((ok) => { n.onended = () => { if (this.clipping === n) { this.clipping = null; this.muted = false; this.onClip?.(); } ok(); }; });
   }
   async file(name) { return this.out().decodeAudioData(await (await fetch(name)).arrayBuffer()); }
   /** All his lines for the awakening are in one file per voice. This cuts it into single lines. */
   async cut(id) {
-    const ac = this.out(), o = {}; try { const at = (await (await fetch('voices/awaken.json')).json())[id], b = await this.file(`voices/${id}-awaken.ogg`), r = b.sampleRate; for (const [k, [from, secs]] of Object.entries(at)) { const c = ac.createBuffer(1, Math.ceil(secs * r), r); c.copyToChannel(b.getChannelData(0).subarray(Math.floor(from * r), Math.floor(from * r) + c.length), 0); o[k] = c; } } catch (e) { console.warn('lines', e.message); } return o;
+    const ac = this.out(), o = {}; try { const at = (await (await fetch(`${LINES}/awaken.json`)).json())[id], b = await this.file(`${LINES}/${id}-awaken.ogg`), r = b.sampleRate; for (const [k, [from, secs]] of Object.entries(at)) { const c = ac.createBuffer(1, Math.ceil(secs * r), r); c.copyToChannel(b.getChannelData(0).subarray(Math.floor(from * r), Math.floor(from * r) + c.length), 0); o[k] = c; } } catch (e) { console.warn('lines', e.message); } return o;
   }
   /** Says one ready-made line over the music. */
   line(b) { const n = this.out().createBufferSource(); n.buffer = b; const g = this.ac.createGain(); let e = 0, m = 0, k = 0; for (const v of b.getChannelData(0)) { const a = Math.abs(v); if (a > .02) { e += a * a; k++; } if (a > m) m = a; } g.gain.value = Math.min(.9 / (m || 1), .15 / Math.sqrt(e / (k || 1) || 1));   // every line equally loud

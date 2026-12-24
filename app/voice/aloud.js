@@ -35,7 +35,8 @@ const SHORT = [[/\bDr\.(?=\s)/g, 'Doctor'], [/\bMr\.(?=\s)/g, 'Mister'], [/\bMrs
 const UNITS = { 'km/h': 'kilometers per hour', km: 'kilometers', kg: 'kilos', cm: 'centimeters', mm: 'millimeters', KB: 'kilobytes', TB: 'terabytes', kWh: 'kilowatt hours', mph: 'miles per hour' };
 const HALF = String.raw`(\s?(?:[ap]\.m\.|[ap]m\b))`, SUM = String.raw`(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?(?![\d.]*\d)`, SCALE = String.raw`(?:\s?(thousand|million|billion|bn|k|m)\b)?`;
 
-function aloud(text) {
+function aloud(text, code = '') {
+  if (code && code !== 'en') return aloudIn(text, require(`../lang/${code}.js`));
   let s = text; for (const [a, b] of SHORT) s = s.replace(a, b);
   s = s.replace(/\.(pdf|png|jpg|html|mp3|mp4|docx|xlsx)\b/gi, (_, e) => ' ' + e.toUpperCase()).replace(/([\p{L}\d])\.(com|org|net|io|it|eu|uk|dev|app|ai)\b/gu, '$1 dot $2')
     .replace(/\+\d[\d\s().-]{5,}\d|(?<![\d.,:/-])0\d[\d\s-]{5,}\d/g, (p) => (p[0] === '+' ? 'plus ' : '') + p.trim().split(/[^\d]+/).filter(Boolean).map(digits).join(', '))
@@ -53,10 +54,23 @@ function aloud(text) {
     .replace(/(?<![\p{L}\d.])(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?![\p{L}\d])/gu, (n) => number(n));
   return /[\p{L}\p{N}]/u.test(s) ? s.replace(/\s+/g, ' ').trim() : '';
 }
+/** The same for his other languages. Their numbers are written 1.250,5 and their words come from app/lang. */
+function aloudIn(text, { aloud: A, count: c }) {
+  const n = (x) => { const [w, p] = x.split(','), d = w.replace(/\./g, ''); if ((d.length > 1 && d[0] === '0') || d.length > 12) return [...d].map((y) => c(+y)).join(' '); return c(+d) + (p ? A.point + (p[0] === '0' ? [...p].map((y) => c(+y)).join(' ') : c(+p)) : ''); };
+  const SUM = String.raw`(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{1,2}))?(?![\d.,]*\d)`, coin = Object.keys(A.coins).map((x) => x.replace('$', '\\$')).join('|'), money = (k, w, p, big) => { const [one, more, small] = A.coins[k], v = +w.replace(/\./g, ''); if (big) return `${n(w + (p ? ',' + p : ''))} ${A.big[big.toLowerCase()] || big} ${more}`; const s = p ? +p.padEnd(2, '0') : 0; return (v === 1 ? one : `${c(v)} ${more}`) + (s ? `${A.and}${c(s)} ${small}` : ''); };
+  let s = text; for (const [a, b] of A.short) s = s.replace(a, b);
+  s = s.replace(/([\p{L}\d])\.(com|org|net|io|it|eu|al|dev|app|ai)\b/gu, `$1${A.dot}$2`).replace(/\+\d[\d\s().-]{5,}\d|(?<![\d.,:/-])0\d[\d\s-]{5,}\d/g, (p) => (p[0] === '+' ? 'plus ' : '') + [...p.replace(/\D/g, '')].map((d) => c(+d)).join(' '))
+    .replace(/\b(\d{4})-(\d\d)-(\d\d)\b/g, (m, y, mo, d) => (A.months[mo - 1] ? `${A.date(+d, A.months[mo - 1])} ${c(+y)}` : m)).replace(/\b(\d{1,2})[/.](\d{1,2})[/.](\d{4})\b/g, (m, d, mo, y) => (A.months[mo - 1] ? `${A.date(+d, A.months[mo - 1])} ${c(+y)}` : m))
+    .replace(/\b([01]?\d|2[0-4]):([0-5]\d)(?::[0-5]\d)?\b/g, (_, h, m) => A.clock(+h, +m))
+    .replace(new RegExp(`(${coin})\\s?${SUM}(?:\\s?(k|m|bn)\\b)?(?!\\p{L})`, 'giu'), (m, k, w, p, b) => (A.coins[k] ? money(k, w, p, b) : m)).replace(new RegExp(`(?<![\\d.,])${SUM}\\s?(${coin})(?!\\p{L})`, 'gu'), (_, w, p, k) => money(k, w, p))
+    .replace(/(\d)\s?(km\/h|km|kg|cm|mm|KB|MB|GB|TB|kWh)\b/g, (_, d, u) => `${d} ${A.units[u]}`).replace(/(?<![\p{L}\d.,-])(\d{1,4})\s?-\s?(\d{1,4})(?![\d-]|[.,]\d)/gu, `$1${A.to}$2`)
+    .replace(/(?<![\p{L}\d])\d+(?:\.\d+){2,}(?!\d{3})/gu, (v) => (/^\d{1,3}(?:\.\d{3})+$/.test(v) ? v : v.split('.').map((x) => c(+x)).join(A.dot))).replace(/(?<![\p{L}\d.,])(?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d+)?(?![\p{L}\d])/gu, n);
+  return /[\p{L}\p{N}]/u.test(s) ? s.replace(/\s+/g, ' ').trim() : '';
+}
 /** A long sentence in two, at its first natural pause, so that the beginning can be heard while the rest is still being made. Null when there is none. */
 function clause(t) {
   const c = /[,;:]\s+/g; for (let m; (m = c.exec(t));) { const a = t.slice(0, m.index + 1), b = t.slice(m.index + m[0].length); if (b.length < 12) break; if (a.length >= 12 && !/^\d/.test(b)) return [a, b]; }
-  const w = / (?=(?:and|but|because|so|which|while|when|where|although|if|until) )/g; for (let m; (m = w.exec(t));) { if (m.index < 24) continue; const b = t.slice(m.index + 1); return b.length < 20 ? null : [t.slice(0, m.index) + ',', b]; }
+  const w = / (?=(?:and|but|because|so|which|while|when|where|although|if|until|perché|quindi|mentre|quando|oppure|sepse|prandaj|kur|ndërsa|por|dhe) )/g; for (let m; (m = w.exec(t));) { if (m.index < 24) continue; const b = t.slice(m.index + 1); return b.length < 20 ? null : [t.slice(0, m.index) + ',', b]; }
   return null;
 }
 module.exports = { clause, aloud };

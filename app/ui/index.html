@@ -24,8 +24,8 @@
 <main id="home">
   <section id="talk" aria-live="polite">
     <p id="now" role="status">Starting up</p>
-    <p id="you"></p>
-    <p id="reply"></p>
+    <p id="you" translate="no"></p>
+    <p id="reply" translate="no"></p>
     <p id="own"></p>
     <button class="no" id="back" hidden>Undo</button>
   </section>
@@ -33,7 +33,7 @@
     <div id="ask" hidden><p id="ask-by"></p><p id="ask-what"></p><div class="row"><button class="yes" id="yes">Yes, do it</button><button class="no" id="no">No</button><button class="no" id="always" hidden>Auto accept</button></div><p class="hint" id="ask-hint">Or just say yes or no.</p></div>
     <div class="fetch" hidden><p></p><i></i><button class="no" hidden></button></div>
     <div id="news" hidden><p role="status"></p><i hidden></i><button class="yes">Install</button></div>
-    <div id="card" hidden><div class="head"><h2 id="card-title"></h2><button class="quiet" id="card-close">Close</button></div><pre id="card-text"></pre></div>
+    <div id="card" hidden><div class="head"><h2 id="card-title"></h2><button class="quiet" id="card-close">Close</button></div><pre id="card-text" translate="no"></pre></div>
     <img id="seen" alt="What he just saw through the camera" hidden>
     <div id="more" hidden><p></p><div class="row"><button class="yes">Go on</button><button class="no">Not now</button></div></div>
     <div id="m-card" hidden><b></b><span></span><i></i><button class="no">Watch the mission</button></div>
@@ -68,7 +68,7 @@
 
 <section id="setup" aria-label="Set up" hidden>
   <div class="pages">
-    <div data-page="1"><h1>What should I call you?</h1><div class="pair"><label>Your name<input id="s-name" autocomplete="off" spellcheck="false" maxlength="40"></label><label>Your city, for the weather<input id="s-city" autocomplete="off" spellcheck="false" maxlength="60"></label></div></div>
+    <div data-page="1"><div class="tongues" translate="no" role="radiogroup" aria-label="Language"></div><h1>What should I call you?</h1><div class="pair"><label>Your name<input id="s-name" autocomplete="off" spellcheck="false" maxlength="40"></label><label>Your city, for the weather<input id="s-city" autocomplete="off" spellcheck="false" maxlength="60"></label></div></div>
     <div data-page="2" hidden><h1>Choose my voice</h1><div class="voices" data-voices role="radiogroup" aria-label="Voice"></div><p id="s-size"></p></div>
     <div data-page="3" hidden><h1>Connect me to a brain</h1><p>Sign in with a plan you already have. One is enough. Each opens its own page in your browser, and I never see your password.</p><div class="links" data-links></div><label class="check"><input type="checkbox" class="o-plan"><span><b>Use my plans only</b>Ignore pay-per-use API keys found on this computer, so nothing extra is billed.</span></label></div>
     <div data-page="4" hidden><h1>Now just say my name</h1><div class="pair"><div><p>Say <strong class="wake">Jarvis</strong>, then what you want. For example:</p><ul class="tries"><li>Open Spotify</li><li>What is the weather?</li><li>Find the PDF I downloaded yesterday</li><li>Build me a website for my shop</li></ul></div><div><p>I ask before I send, delete, install or run anything risky.</p><p>The red Stop button, or <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>Backspace</kbd>, halts me at once. <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>Space</kbd> makes me listen.</p><p id="s-notes"></p><div class="row teach"><button class="no" id="s-teach">Teach me how you say my name</button><span id="s-teach-msg" role="status"></span></div></div></div></div>
@@ -84,7 +84,7 @@
   <div class="top"><h1>Settings</h1><button class="yes" id="close-settings">Done</button></div>
   <div class="tabs" role="tablist" aria-orientation="vertical"><button role="tab" data-tab="voice">Voice and hearing</button><button role="tab" data-tab="computer">This computer</button><button role="tab" data-tab="brains">Brains</button><button role="tab" data-tab="learned">What he learned</button><button role="tab" data-tab="study">Lessons</button><button role="tab" data-tab="together" hidden>Learning together</button><button role="tab" data-tab="jobs">Jobs you showed him</button><button role="tab" data-tab="first">What he says first</button><button role="tab" data-tab="missions">Missions</button><button role="tab" data-tab="skills">Skills</button><button role="tab" data-tab="eyes">His eyes</button><button role="tab" data-tab="morning">Morning</button><button role="tab" data-tab="wakes">Wake-ups</button><button role="tab" data-tab="control">Control</button><button role="tab" data-tab="phone">Your phone</button><button role="tab" data-tab="undo">Undo</button><button role="tab" data-tab="you">You and notes</button><button role="tab" data-tab="services">Services</button></div>
   <div class="panes">
-  <section role="tabpanel" data-pane="voice"><h2>His voice</h2><div class="voices" data-voices role="radiogroup" aria-label="Voice"></div><div class="fetch" hidden><p></p><i></i><button class="no" hidden></button></div>
+  <section role="tabpanel" data-pane="voice"><h2>Language</h2><div class="tongues" translate="no" role="radiogroup" aria-label="Language"></div><h2>His voice</h2><div class="voices" data-voices role="radiogroup" aria-label="Voice"></div><div class="fetch" hidden><p></p><i></i><button class="no" hidden></button></div>
     <div class="pair"><label>Speed<input type="range" id="o-speed" min="0.8" max="1.35" step="0.05"></label><div class="row"><button class="no" id="o-try">Hear him at this speed</button></div></div>
     <h2>Microphone</h2><div class="pair"><label>Listen with<select id="o-mic"></select></label><label>When you pause, he waits<select id="o-patience"><option value="0.6">A moment</option><option value="1">Normal</option><option value="1.8">Longer</option></select></label></div><p class="msg" id="o-mic-msg"></p>
     <label class="half">Hearing<select id="o-ears"><option value="">What fits this computer</option><option value="exact">Exact: 25 languages, about 900 MB of memory</option><option value="light">Light: English only, reads faster, about 250 MB</option></select></label>
@@ -182,6 +182,6 @@
   <section role="tabpanel" data-pane="services" hidden><h2>Your services</h2><p>He opens these in your browser or app, where you are already signed in.</p><div id="o-services"></div><form id="o-add"><input id="o-add-name" placeholder="Name" aria-label="Service name" maxlength="40"><input id="o-add-url" placeholder="Web address" aria-label="Web address" maxlength="200"><button class="no">Add</button></form></section>
   </div>
 </dialog>
-<script type="module" src="app.js"></script>
+<script src="../lang/tr.js"></script><script src="lang.js"></script><script type="module" src="app.js"></script>
 </body>
 </html>

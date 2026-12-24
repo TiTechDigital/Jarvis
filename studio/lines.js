@@ -1,6 +1,7 @@
 'use strict';
 // Records the lines he says while waking up, once for every voice, so the intro speaks before anything is downloaded.
 //   node lines.js <folder with parts/voice and parts/voice-new> <work folder> [voice ids]
+// The same for his other languages, with everything else he says before his voice is downloaded: studio/tongues.js
 const { execFileSync } = require('child_process'), fs = require('fs'), path = require('path');
 const s = require('../app/node_modules/sherpa-onnx-node'), [, , PARTS, WORK, only] = process.argv, OUT = path.join(__dirname, '..', 'app', 'ui', 'voices');
 const SAY = { a: 'Bringing everything online.', v1: 'Voice.', v2: 'Hearing.', v3: 'Memory.', v4: 'Mind.', morning: 'Good morning.', afternoon: 'Good afternoon.', evening: 'Good evening.', c: 'I am Jarvis.', d: 'All systems are online.', e: 'Where shall we start?' };

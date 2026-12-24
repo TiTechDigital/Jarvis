@@ -2,7 +2,7 @@
 // His eyes, from the side of the main program: fetching what they need, talking with you while they are switched on,
 // and what follows from what they see. The seeing itself happens in the window, see app/ui/eyes.js. No picture ever comes here.
 const fs = require('fs'), path = require('path');
-const { flat, yesNo, isStop } = require('./words');
+const { flat, yesNo, isStop } = require('./words'), meant = (t) => require('../lang').hear(t) ?? t;
 const KINDS = ['face', 'body', 'move', 'hands', 'things', 'mouse'], NAME = { face: 'face detection', body: 'body tracking', move: 'movement detection', hands: 'gesture recognition', things: 'object detection', mouse: 'the hand mouse' };
 const NEEDS = { face: 'face', body: 'body', hands: 'hands', things: 'things', mouse: 'hands' };   // movement needs no file
 const CALLED = [['mouse', /\b(hands?|fingers?|air|gestures?)( movements?)?( as| like| for)?( an?| the| my)? mouse\b|\bmouse (control )?(with|by) (my |the )?(hands?|fingers?)\b/], ['face', /\b(faces?|facial)( (detection|recognition|tracking))?\b/], ['body', /\b(body|bodies|pose|posture)( (detection|recognition|tracking))?\b/], ['hands', /\b(gestures?|hand signs?)( (detection|recognition|tracking|control))?\b/], ['things', /\bobjects?( (detection|recognition|tracking))?\b/], ['move', /\b(movements?|motions?)( (detection|recognition|tracking|sensing))?\b/]];
@@ -15,7 +15,7 @@ const which = (t) => CALLED.find(([, r]) => r.test(t))?.[0] || null;
 const SKIPS = /^(e?[sz][ckgq]+[aeiy]+[pb]+[a-z]{0,2})( (it|this|bed|in|that))?$/;
 /** What an answer during the activation means: true, false, 'stop', the name of an ability, or null when it was something else. */
 function answer(text) {
-  const t = flat(text), k = EXACT.test(t) ? which(t) : null; if (isStop(text) || /\b(skip|cancel|stop) (all|everything|the rest)\b|\b(cancel|stop) this\b|^(that's|that is) (all|enough)|^(not now|later|maybe later|another time)$/.test(t)) return 'stop';
+  text = meant(text); const t = flat(text), k = EXACT.test(t) ? which(t) : null; if (isStop(text) || /\b(skip|cancel|stop) (all|everything|the rest)\b|\b(cancel|stop) this\b|^(that's|that is) (all|enough)|^(not now|later|maybe later|another time)$/.test(t)) return 'stop';
   if (/\b(skip|next|pass|no need|leave (it|that)|without)\b|\b(don't|do not|rather not)\b/.test(t) || SKIPS.test(t)) return false; if (k && !OFF.test(t)) return k; const y = yesNo(text); if (y !== null) return y; return /^(please )?(activat(e|es|ed|or)|implement|install|enable|start|add|do|go|begin|turn|switch|let's)( (it|that|this|ahead|on|go|do|now|please))*$/.test(t) ? true : null;
 }
 const FURNITURE = new Set(['person', 'chair', 'couch', 'bed', 'dining table', 'tv', 'potted plant', 'refrigerator', 'oven', 'sink', 'toilet', 'laptop', 'keyboard', 'car', 'bus', 'truck', 'train', 'bench']);
@@ -49,7 +49,7 @@ class Eyes {
   /** You said something while he is asking. */
   heard(text) {
     // His own question can come back through the microphone. While he speaks, only what he did not just say himself counts.
-    const mine = flat(this.core.lastSaid || ''), t = flat(text); if (/\bdo you want\b/.test(t) || (this.core.speaking && t.split(' ').length > 1 && mine.includes(t))) return; const a = answer(text); if (a === null) return this.ui({ t: 'eyes', do: 'unclear', text }); this.core.hush(); this.told?.(); this.ui({ t: 'eyes', do: 'answer', a, text });
+    const mine = flat(this.core.lastSaid || ''), t = flat(text); if (/\bdo you want\b|\bvuoi che\b|\bdeshiron\b/.test(t) || (this.core.speaking && t.split(' ').length > 1 && mine.includes(t))) return; const a = answer(text); if (a === null) return this.ui({ t: 'eyes', do: 'unclear', text }); this.core.hush(); this.told?.(); this.ui({ t: 'eyes', do: 'answer', a, text });
   }
 
   // ---- what follows from what he sees -------------------------------------------------------
@@ -107,7 +107,7 @@ class Eyes {
   // ---- what you say about his eyes ---------------------------------------------------------------
   /** Answers by himself, or returns null when it is not about his eyes. */
   command(text) {
-    const t = flat(text).replace(/\b(please|now|for me|jarvis)\b/g, ' ').replace(/^(can|could|would|will) you\s+/, '').replace(/^\s*(i want (you )?to|i wanna|let me|let's|ok|okay|so|and)\s+/, '').replace(/\s+/g, ' ').trim(), scene = (list, go = false) => { this.front(); this.ui({ t: 'eyes', do: 'tour', list, go }); return { say: '' }; };
+    const t = flat(meant(text)).replace(/\b(please|now|for me|jarvis)\b/g, ' ').replace(/^(can|could|would|will) you\s+/, '').replace(/^\s*(i want (you )?to|i wanna|let me|let's|ok|okay|so|and)\s+/, '').replace(/\s+/g, ' ').trim(), scene = (list, go = false) => { this.front(); this.ui({ t: 'eyes', do: 'tour', list, go }); return { say: '' }; };
     if (t.split(' ').length > 12) return null;
     if (/^(set up|activate|implement|install|enable|turn on|switch on|start) (all )?(your |the )?(eyes|vision|sight|camera abilities)( setup)?$/.test(t)) return KINDS.every((k) => this.on[k]) ? this.awake() : scene(KINDS.filter((k) => !this.on[k]));
     if (/^(open|use) your eyes$|^(look at me|start looking)$/.test(t)) return this.any ? this.awake() : scene(KINDS);

@@ -4,6 +4,7 @@ const fs = require('fs'), path = require('path');
 const DEFAULTS = {
   wake: 'Jarvis',            // the name he answers to
   userName: '',              // what he calls you
+  lang: '',                  // en, it or sq. '' until you choose: then the language of the computer on a new start, and English for everyone who had him before
   brain: 'auto',             // auto | chatgpt | claude | muse
   voice: 107,                // Robert. From 100 up: the newer engine, below: Kokoro
   speed: 1.0,
