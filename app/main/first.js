@@ -67,6 +67,8 @@ class First {
 }
 /** Is this window as big as the whole screen? */
 const covers = (r, screens) => !!r && screens.some((b) => Math.abs(r[0] - b[0]) < 3 && Math.abs(r[1] - b[1]) < 3 && Math.abs(r[2] - b[2]) < 3 && Math.abs(r[3] - b[3]) < 3);
+// Programs that clean or mix the sound hold the microphone all day. That is no call.
+const MIXER = /nvidia|rtx ?voice|voicemeeter|krisp|steelseries|sonar|wave ?link|lghub|razer|equalizer|easyeffects|noisetorch|cava|pavucontrol|nahimic|realtek/i;
 /** Why he should be quiet now. state: what the computer says about it. w: the window in front. mics: programs that listen to your microphone. */
-function reason({ w, screens = [], state = '', mics = [] }) { if (mics.length) return 'a call'; if (w && CALL.test(w.title || '')) return 'a call'; if (state === 'game' || state === 'show') return state === 'game' ? 'a game' : 'a presentation'; if (w && covers(w.rect, screens)) return 'something on the whole screen'; if (w && FILM.test(w.title || '')) return 'a film'; return state === 'quiet' ? 'you asked the computer for quiet' : ''; }
+function reason({ w, screens = [], state = '', mics = [] }) { if (mics.some((m) => !MIXER.test(m))) return 'a call'; if (w && CALL.test(w.title || '')) return 'a call'; if (state === 'game' || state === 'show') return state === 'game' ? 'a game' : 'a presentation'; if (w && covers(w.rect, screens)) return 'something on the whole screen'; if (w && FILM.test(w.title || '')) return 'a film'; return state === 'quiet' ? 'you asked the computer for quiet' : ''; }
 module.exports = { First, Downloads, rainSoon, spoken, about, covers, reason, KINDS };
