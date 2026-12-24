@@ -13,7 +13,7 @@
   "sha256": "82fa96f91c4ef8abaae3a14a3f4153facf88bed821d1f7331cec2700f432c427",
   "size": 128774318
  },
- "voiceSq": { "id": "voice-sq", "label": "His Albanian voice", "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-sq_AL-edon-medium.tar.bz2", "sha256": "2d7a3b3647a499ad40a28662edd5ff50eb8594ad7ace94a5d3525e280212bf99", "size": 67191820 },
+ "voiceSq": {"id": "voice-sq", "label": "His Albanian voice", "make": "sq-voice", "sha256": "bbf728e6445a2989c7da5c12b62deb28de103c0ee4a0503c139e92f8548e7166", "size": 325865526, "files": [{"url": "https://huggingface.co/llafazani/kokoro-shqip/resolve/d5a6ca48bcec92277ee34e68e7ab1bdfc8efffc1/onnx/llafazani_text.onnx", "sha256": "94e36c80cfefb77db1ce6840e652df7f02b6221e07ba818f63872ea4cb62ae14", "size": 112050400}, {"url": "https://huggingface.co/llafazani/kokoro-shqip/resolve/d5a6ca48bcec92277ee34e68e7ab1bdfc8efffc1/onnx/llafazani_decoder.onnx", "sha256": "53cae67a6cdded831f07486a472c4b9cab3633f3c741ab050cf99fc709982b67", "size": 213815126}]},
   "ears": {
   "id": "ears",
   "label": "His hearing",

@@ -2,7 +2,7 @@
 // Ears and voice, in their own process so the screen never stutters.
 // Everything here runs on this computer; no sound leaves it.
 const path = require('path'), fs = require('fs'), os = require('os');
-const s = require('sherpa-onnx-node'), { aloud, clause } = require('./aloud'), { Self, Volume } = require('./self'), build = require('./build'), { inner } = build, { once } = require('../lang/near');
+const s = require('sherpa-onnx-node'), { aloud, clause } = require('./aloud'), { Self, Volume } = require('./self'), build = require('./build'), { inner } = build, { once } = require('../lang/near'), { spoken: asSounds } = require('./sq-voice/sounds');
 const port0 = process.parentPort, RATE = 16000;
 // Listening and speaking come before everything else on the computer. Linux allows that only to administrators.
 try { os.setPriority(os.constants.priority.PRIORITY_ABOVE_NORMAL); } catch {}
@@ -31,7 +31,7 @@ function loadSpot() {
 // Two engines can speak. Voices from 100 up belong to the newer one, Supertonic, the others to Kokoro.
 // While the engine of the chosen voice is not on this computer yet, the other one stands in with its best voice.
 let kind = '', spoken = '', mouthDir = ''; const FAST = 5, steps = () => Math.max(FAST, cfg.steps || 6);   // more steps: a little cleaner sound, but slower. With five he is understood just as well
-const newer = () => (cfg.voice ?? 107) >= 100, tongue = () => cfg.lang || 'en', WOMEN = new Set([2, 3, 21, 35, 100, 104]), old = () => tongue() !== 'en' ? (WOMEN.has(cfg.voice) ? 35 : 36) : newer() ? 16 : cfg.voice === 35 ? 3 : cfg.voice === 36 ? 16 : cfg.voice, sid = () => kind === 'sq' ? 0 : kind === 'new' ? (newer() ? (cfg.voice ?? 107) - 100 : 7) : old();
+const newer = () => (cfg.voice ?? 107) >= 100, tongue = () => cfg.lang || 'en', WOMEN = new Set([2, 3, 21, 35, 100, 104]), old = () => tongue() !== 'en' ? (WOMEN.has(cfg.voice) ? 35 : 36) : newer() ? 16 : cfg.voice === 35 ? 3 : cfg.voice === 36 ? 16 : cfg.voice, albanianOne = () => ({ 107: 0, 106: 1, 21: 3, 35: 4 })[cfg.voice] ?? (WOMEN.has(cfg.voice) ? 3 : 0), sid = () => kind === 'sq' ? albanianOne() : kind === 'new' ? (newer() ? (cfg.voice ?? 107) - 100 : 7) : old();
 /** Our own voices, blended from others. They take the place of two Kokoro voices that are not on offer: 1 is Edward, 5 is Arthur. */
 const BLENDS = { 1: { 24: 0.45, 16: 0.35, 26: 0.2 }, 5: { 27: 0.6, 17: 0.4 } };
 function blended(d) {
@@ -121,7 +121,7 @@ function onAudio(chunk, out, plain, untouched) {
 let epoch = 0, chain = Promise.resolve(), waiting = 0; const ready = new Map();
 const tag = (t) => `${tongue()}|${kind}|${sid()}|${cfg.speed || 1}|${t}`, none = () => ({ samples: new Float32Array(0), rate: 24000 });
 async function voice(text, id, n = steps()) {
-  const speed = cfg.speed || 1, t0 = performance.now(), a = await mouth.generateAsync({ text, enableExternalBuffer: false, ...kind === 'new' ? { generationConfig: new s.GenerationConfig({ sid: id, speed, numSteps: n, extra: { lang: tongue() === 'it' ? 'it' : 'en' } }) } : { sid: id, speed: kind === 'sq' ? speed * 0.9 : speed } });   // Edon talks faster than the others
+  const speed = cfg.speed || 1, t0 = performance.now(), a = await mouth.generateAsync({ text: kind === 'sq' ? asSounds(text) : text, enableExternalBuffer: false, ...kind === 'new' ? { generationConfig: new s.GenerationConfig({ sid: id, speed, numSteps: n, extra: { lang: tongue() === 'it' ? 'it' : 'en' } }) } : { sid: id, speed } });
   const secs = a.samples.length / a.sampleRate; if (secs) { const r = (performance.now() - t0) / 1000 / (secs + start()), k = kind === 'new' && n <= FAST ? 'fast' : 'full'; rate[k] = rate[k] * 0.6 + r * 0.4; if (text.length > 24) perChar = perChar * 0.8 + secs * speed / text.length * 0.2; }
   return { samples: trim(new Float32Array(a.samples), a.sampleRate), rate: a.sampleRate };
 }

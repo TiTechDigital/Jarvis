@@ -1,7 +1,7 @@
 'use strict';
 // Records what he says before his voice is downloaded, in Italian and Albanian. English: lines.js
-//   node tongues.js <it|sq> <Kokoro folder> <Supertonic or Edon folder> <work folder>
-const { execFileSync } = require('child_process'), fs = require('fs'), path = require('path'), s = require('../app/node_modules/sherpa-onnx-node'), { mouth } = require('../app/voice/build'), { aloud } = require('../app/voice/aloud');
+//   node tongues.js <it|sq> <Kokoro folder> <Supertonic or Albanian voice folder> <work folder>
+const { execFileSync } = require('child_process'), fs = require('fs'), path = require('path'), s = require('../app/node_modules/sherpa-onnx-node'), { mouth } = require('../app/voice/build'), { aloud } = require('../app/voice/aloud'), { spoken } = require('../app/voice/sq-voice/sounds');
 const [, , lang, OLD, NEW, WORK] = process.argv, OUT = path.join(__dirname, '..', 'app', 'ui', 'voices', lang); for (const d of [OUT, WORK]) fs.mkdirSync(d, { recursive: true });
 const TEXT = {
   it: { wake: { a: 'Porto tutto online.', v1: 'Voce.', v2: 'Udito.', v3: 'Memoria.', v4: 'Mente.', morning: 'Buongiorno.', afternoon: 'Buon pomeriggio.', evening: 'Buonasera.', c: 'Io sono Jarvis.', d: 'Tutti i sistemi sono online.', e: 'Da dove cominciamo?' },
@@ -10,9 +10,9 @@ const TEXT = {
     sample: 'Takimi yt është në orën tre, prandaj e shtyva drekën. A ta njoftoj Anën?', brain: 'Tani më lidh me një tru. Mjafton një abonim që e ke tashmë.', ready: 'Kaq më duhej. Tani e tutje, thuaj vetëm emrin tim.', name: 'Si të të thërras?', voice: 'Kështu tingëlloj unë. Nëse do një zë tjetër, zgjidhe këtu.', hello: (h) => `${h} Unë jam Jarvis.` },
 }[lang];
 const trim = (x, r) => { let a = 0, b = x.length; while (a < b && Math.abs(x[a]) < .008) a++; while (b > a && Math.abs(x[b - 1]) < .008) b--; return x.slice(Math.max(0, a - r * .012), Math.min(x.length, b + r * .1)); };
-const first = new s.OfflineTts(mouth(NEW, lang === 'it' ? 'new' : 'sq', 2)), second = new s.OfflineTts(mouth(OLD, 'old', 2, { accent: lang })), table = {};
-const VOICE = lang === 'it' ? { 107: [first, 7], 106: [first, 6], 109: [first, 9], 100: [first, 0], 104: [first, 4], 35: [second, 35], 36: [second, 36] } : { 107: [first, 0], 35: [second, 35], 36: [second, 36] };
-const say = ([m, sid], text) => { const l = []; let rate; for (const t of text.split(/(?<=[.!?])\s+/)) { const g = m.generate({ text: aloud(t, lang), enableExternalBuffer: false, ...(m === first && lang === 'it' ? { generationConfig: new s.GenerationConfig({ sid, speed: 1, numSteps: 12, extra: { lang } }) } : { sid, speed: m === first ? .9 : 1 }) }); rate = g.sampleRate; if (l.length) l.push(new Float32Array(rate * .24)); l.push(trim(g.samples, rate)); } return { l, rate }; };
+const first = new s.OfflineTts(mouth(NEW, lang === 'it' ? 'new' : 'sq', 2)), second = lang === 'it' && new s.OfflineTts(mouth(OLD, 'old', 2, { accent: lang })), table = {};
+const VOICE = lang === 'it' ? { 107: [first, 7], 106: [first, 6], 109: [first, 9], 100: [first, 0], 104: [first, 4], 35: [second, 35], 36: [second, 36] } : { 107: [first, 0], 106: [first, 1], 21: [first, 3], 35: [first, 4] };
+const say = ([m, sid], text) => { const l = []; let rate; for (const t of text.split(/(?<=[.!?])\s+/)) { const g = m.generate({ text: lang === 'sq' ? spoken(aloud(t, lang)) : aloud(t, lang), enableExternalBuffer: false, ...(m === first && lang === 'it' ? { generationConfig: new s.GenerationConfig({ sid, speed: 1, numSteps: 12, extra: { lang } }) } : { sid, speed: 1 }) }); rate = g.sampleRate; if (l.length) l.push(new Float32Array(rate * .24)); l.push(trim(g.samples, rate)); } return { l, rate }; };
 const keep = (name, l, rate) => { const o = new Float32Array(l.reduce((n, x) => n + x.length, 0)); let p = 0; for (const x of l) { o.set(x, p); p += x.length; } const w = path.join(WORK, `${lang}-${name}.wav`); s.writeWave(w, { samples: o, sampleRate: rate }); execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', w, '-ar', '48000', '-ac', '1', '-c:a', 'libopus', '-b:a', '40k', path.join(OUT, `${name}.ogg`)]); return o.length / rate; };
 for (const [id, v] of Object.entries(VOICE)) {
   const all = []; let n = 0, r = 0; table[id] = {}; for (const [k, t] of Object.entries(TEXT.wake)) { const { l, rate } = say(v, t), len = l.reduce((a, x) => a + x.length, 0), gap = Math.round(rate * .2); r = rate; table[id][k] = [+(n / rate).toFixed(3), +(len / rate).toFixed(3)]; all.push(...l, new Float32Array(gap)); n += len + gap; }

@@ -71,14 +71,16 @@ async function unpack(file, dir) {
   fs.rmSync(dir, { recursive: true, force: true }); fs.renameSync(tmp, dir);
 }
 
+/** One of several files that is already here from an earlier try does not have to be loaded again. */
+const same = async (f, file) => { try { return fs.statSync(file).size === f.size && await hashFile(file, 'sha256', 'hex') === f.sha256; } catch { return false; } };
 async function install(item, root, onProgress, signal) {
   const dir = path.join(root, item.id), stamp = path.join(dir, '.ok'), tag = item.sha256 || item.sha512;
   if (isInstalled(item, root)) return dir;
-  const file = path.join(root, item.url.split('/').pop());
-  await download(item, file, (a, b) => onProgress?.({ stage: 'download', done: a, total: b }), signal);
+  const all = item.files || [item], got = all.map((f) => path.join(root, f.url.split('/').pop())), file = got[0]; let before = 0;
+  for (const [i, f] of all.entries()) { if (!(await same(f, got[i]))) await download(f, got[i], (a, b) => onProgress?.({ stage: 'download', done: before + a, total: item.files ? item.size : b }), signal); before += f.size || 0; }
   onProgress?.({ stage: 'unpack' });
-  if (item.make) { const tmp = dir + '.new'; fs.rmSync(tmp, { recursive: true, force: true }); await make(item.make, file, tmp); fs.rmSync(dir, { recursive: true, force: true }); fs.renameSync(tmp, dir); } else if (item.file) { fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true }); fs.renameSync(file, path.join(dir, path.basename(file))); } else await unpack(file, dir);
-  fs.writeFileSync(stamp, tag); fs.rmSync(file, { force: true });
+  if (item.make) { const tmp = dir + '.new'; fs.rmSync(tmp, { recursive: true, force: true }); await make(item.make, item.files ? got : file, tmp); fs.rmSync(dir, { recursive: true, force: true }); fs.renameSync(tmp, dir); } else if (item.file) { fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true }); fs.renameSync(file, path.join(dir, path.basename(file))); } else await unpack(file, dir);
+  fs.writeFileSync(stamp, tag); for (const f of got) fs.rmSync(f, { force: true });
   return dir;
 }
 function isInstalled(item, root) {

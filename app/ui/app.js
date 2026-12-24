@@ -43,8 +43,8 @@ const VOICES = window.lang === 'it' ? [
   ['', [107, 'Robert', 'Man, deep and calm'], [100, 'Sarah', 'Woman, bright']],
   ['Men', [106, 'James'], [109, 'Oliver'], [36, 'Nicola']], ['Women', [104, 'Grace'], [35, 'Sara']],
 ] : window.lang === 'sq' ? [
-  ['', [107, 'Edon', 'Albanian man']],
-  ['Italian voices that speak Albanian', [36, 'Nicola'], [35, 'Sara']],
+  ['', [107, 'Agon', 'Albanian man'], [106, 'Dardan', 'Albanian man']],
+  ['Women from other languages', [21, 'Emma'], [35, 'Sara']],
 ] : [
   ['', [107, 'Robert', 'American man'], [3, 'Heart', 'American woman']],
   ['American men', [106, 'James'], [109, 'Oliver'], [16, 'Michael'], [14, 'Fenrir'], [18, 'Puck'], [17, 'Onyx']],
@@ -52,7 +52,7 @@ const VOICES = window.lang === 'it' ? [
   ['Women', [100, 'Sarah'], [104, 'Grace'], [2, 'Bella'], [21, 'Emma', 'British']],
 ];
 /** A voice that does not know this language gives way to the one that takes its place, the same as in voice/worker.js. */
-const his = (id = V.settings.voice) => VOICES.flat().some((v) => v[0] === id) ? id : window.lang === 'en' ? (id === 35 ? 3 : id === 36 ? 16 : 107) : id >= 100 ? 107 : [2, 3, 21].includes(id) ? 35 : 36;
+const his = (id = V.settings.voice) => VOICES.flat().some((v) => v[0] === id) ? id : window.lang === 'en' ? (id === 35 ? 3 : id === 36 ? 16 : 107) : window.lang === 'sq' ? ([2, 3, 100, 104].includes(id) ? 21 : 107) : id >= 100 ? 107 : [2, 3, 21].includes(id) ? 35 : 36;
 function voiceButton([id, name, what]) {
   const b = el('button', { type: 'button', onclick: () => { sound.clip(id + '-sample'); if (V.settings.voice !== id) save({ voice: id }); } }, el('b', { textContent: name }), ...what ? [el('span', { textContent: what })] : []);
   b.setAttribute('role', 'radio'); b.dataset.voice = id; return b;

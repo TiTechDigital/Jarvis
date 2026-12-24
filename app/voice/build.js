@@ -10,7 +10,7 @@ const ear = (d, threads) => whisper(d) ? { featConfig: { sampleRate: 16000, feat
   featConfig: { sampleRate: 16000, featureDim: 80 },
   modelConfig: { transducer: { encoder: pick(d, /^encoder.*onnx$/), decoder: pick(d, /^decoder.*onnx$/), joiner: pick(d, /^joiner.*onnx$/) }, tokens: path.join(d, 'tokens.txt'), numThreads: threads, provider: 'cpu', debug: 0, modelType: 'nemo_transducer' },
 });
-/** kind: 'new' is Supertonic, 'old' is Kokoro, which needs its voices and the dictionary of the accent, or the language when it is not English, and 'sq' is Edon, the Albanian voice. */
+/** kind: 'new' is Supertonic, 'old' is Kokoro, which needs its voices and the dictionary of the accent, or the language when it is not English, and 'sq' is the Albanian voice, a Kokoro that was taught Albanian (see sq-voice/make.js). */
 /** Such a Whisper reads one sentence at a time: after a pause it likes to stop, and what you said next is gone. So it gets your
  *  words cut at every short pause, and something long where you were quietest. It also writes only as many letters as the sound
  *  is long, which is too few for somebody quick: that is why as much silence again goes behind each piece. */
@@ -25,7 +25,7 @@ function pieces(x, rate = 16000) {
 }
 
 const mouth = (d, kind, threads, old) => ({
-  model: { ...kind === 'sq' ? { vits: { model: pick(d, /\.onnx$/), tokens: path.join(d, 'tokens.txt'), dataDir: path.join(d, 'espeak-ng-data') } } : kind === 'new' ? { supertonic: { durationPredictor: pick(d, /^duration.*onnx$/), textEncoder: pick(d, /^text_enc.*onnx$/), vectorEstimator: pick(d, /^vector.*onnx$/), vocoder: pick(d, /^vocoder.*onnx$/), ttsJson: path.join(d, 'tts.json'), unicodeIndexer: path.join(d, 'unicode_indexer.bin'), voiceStyle: path.join(d, 'voice.bin') } }
+  model: { ...kind === 'sq' ? { vits: { model: pick(d, /\.onnx$/), tokens: path.join(d, 'tokens.txt') } } : kind === 'new' ? { supertonic: { durationPredictor: pick(d, /^duration.*onnx$/), textEncoder: pick(d, /^text_enc.*onnx$/), vectorEstimator: pick(d, /^vector.*onnx$/), vocoder: pick(d, /^vocoder.*onnx$/), ttsJson: path.join(d, 'tts.json'), unicodeIndexer: path.join(d, 'unicode_indexer.bin'), voiceStyle: path.join(d, 'voice.bin') } }
     : { kokoro: { model: pick(d, /^model.*onnx$/), voices: old?.voices || path.join(d, 'voices.bin'), tokens: path.join(d, 'tokens.txt'), dataDir: path.join(d, 'espeak-ng-data'), ...(/^(?:it|sq)$/.test(old?.accent) ? { lang: old.accent, lexicon: '' } : { lexicon: path.join(d, `lexicon-${old?.accent || 'gb'}-en.txt`) }) } }, numThreads: threads, provider: 'cpu', debug: false },
   maxNumSentences: 1,
 });

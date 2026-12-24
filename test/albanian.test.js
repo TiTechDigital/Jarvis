@@ -40,3 +40,21 @@ test('a busy server is left alone for a while and asked again', async () => {
   await F.download({ url: 'https://example.org/b.bin', sha256, size: body.length }, path.join(dir, 'b.bin')); a.equal(n, 3); a.equal(fs.readFileSync(path.join(dir, 'b.bin'), 'utf8'), 'all here');
   F.useFetch(async () => new Response('', { status: 429 })); await a.rejects(F.download({ url: 'https://example.org/c.bin', sha256, size: 3 }, path.join(dir, 'c.bin')), /server is busy/); fs.rmSync(dir, { recursive: true, force: true });
 });
+
+// ---- his Albanian voice --
+const { sounds, spoken, number } = require('../app/voice/sq-voice/sounds'), zlib = require('zlib');
+test('letters become sounds, numbers and foreign names become words', () => {
+  for (const [t, o] of [['Mirë se vini.', 'miɾə sɛ vini.'], ['Shqipëria', 'ʃcipəɾia'], ['xhaxhai, gjyshi; njeriu', 'ʤaʤai, ɟyʃi; ɲɛɾiu'], ['rrallë', 'raɰə'], ["T'ia fillojmë?", 'tia fiɰɔjmə?'], ['Hap Spotify-n', 'hap spɔtifajn'], ['PC-ja', 'pə ʦəja'], ['Unë jam Jarvis.', 'unə jam ʤaɾvis.']]) a.equal(sounds(t), o, t);
+  for (const [n, w] of [[0, 'zero'], [21, 'njëzet e një'], [150, 'njëqind e pesëdhjetë'], [1912, 'një mijë e nëntëqind e dymbëdhjetë'], [2000003, 'dy milionë e tre']]) a.equal(number(n), w); a.equal(sounds('po'), 'pɔ');
+});
+test('everything he says in Albanian has a sign his voice knows', () => sq(() => {
+  const known = new Set(fs.readFileSync(path.join(__dirname, '../app/voice/sq-voice/tokens.txt'), 'utf8').split('\n').filter(Boolean).map((l) => l.replace(/ \d+$/, '') || ' ')), { aloud } = require('../app/voice/aloud'), lost = new Set(); known.add(' ');
+  for (const t of Object.values(require('../app/lang/sq.json'))) for (const c of spoken(aloud(String(t), 'sq'))) if (!known.has(c)) lost.add(c); a.deepEqual([...lost], []); a.doesNotMatch(spoken('Një. Dy! Tre?'), /[;:,!?]|\.(?!$)/); a.equal(spoken('Mirë'), 'sɔt④ miɾə④');
+}));
+test('his voice comes in two checked files and becomes one', async () => {
+  const p = parts.voiceSq, map = require('../app/voice/sq-voice/map.json'), frame = zlib.gunzipSync(fs.readFileSync(path.join(__dirname, '../app/voice/sq-voice/frame.gz'))); a.equal(p.sha256, map.whole); a.equal(p.size, p.files.reduce((n, f) => n + f.size, 0));
+  for (const f of p.files) { a.match(f.url, /^https:\/\/huggingface\.co\/[^/]+\/[^/]+\/resolve\/[0-9a-f]{40}\//); a.match(f.sha256, /^[0-9a-f]{64}$/); } a.equal(map.parts.filter((x) => !x[0]).reduce((n, x) => n + x[2], 0), frame.length); for (const [w, at, n] of map.parts) a.ok(at + n <= (w ? p.files[w - 1].size : frame.length));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sq-')), sha = (b) => require('crypto').createHash('sha256').update(b).digest('hex'), body = { 'one.onnx': Buffer.from('first'), 'two.onnx': Buffer.from('second!') }, item = { id: 'v', make: 'sq-voice', sha256: 'x', size: 12, files: Object.entries(body).map(([n, b]) => ({ url: 'https://example.org/' + n, sha256: sha(b), size: b.length })) }, seen = [], asked = [];
+  let bad = true; F.hurry(); F.useFetch(async (u) => { const n = u.split('/').pop(); asked.push(n); return n === 'two.onnx' && bad ? new Response('', { status: 500 }) : new Response(body[n]); }); F.useMaker(async (what, from, to) => { a.equal(what, 'sq-voice'); a.deepEqual(from.map((f) => fs.readFileSync(f, 'utf8')), ['first', 'second!']); fs.mkdirSync(to); fs.writeFileSync(path.join(to, 'model.onnx'), 'x'); });
+  await a.rejects(F.install(item, dir)); bad = false; asked.length = 0; await F.install(item, dir, (x) => seen.push(x)); a.deepEqual(asked, ['two.onnx']); a.ok(F.isInstalled(item, dir)); a.deepEqual(fs.readdirSync(dir), ['v']); a.ok(seen.every((x) => x.stage !== 'download' || (x.total === 12 && x.done <= 12))); fs.rmSync(dir, { recursive: true, force: true });
+});
