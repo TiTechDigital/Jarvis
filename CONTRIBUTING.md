@@ -23,10 +23,10 @@ node --test test/*.test.js
 
 | Folder | What is in it |
 | --- | --- |
-| `app/main` | Start-up, conversation logic, quick commands, notes, downloads |
+| `app/main` | Start-up, conversation logic, quick commands, notes, downloads. `mission.js` runs missions, `look.js` opens a result unseen and looks for mistakes, `who.js` knows your voice |
 | `app/brains` | Claude, ChatGPT, Muse, the coder, and his character |
-| `app/mind` | His own brain. `net.js` runs the network, `plan.js` turns meaning into actions, `memory.js` keeps what he learned, `mind.js` decides |
-| `app/hands` | Everything he can do on the computer, per system |
+| `app/mind` | His own brain. `net.js` runs the network, `plan.js` turns meaning into actions, `memory.js` keeps what he learned, `mind.js` decides, `briefs.js` writes the orders for Claude, `skills.js` checks and keeps skills from others |
+| `app/hands` | Everything he can do on the computer, per system. `undo.js` takes it back |
 | `app/voice` | Hearing and speaking, in their own process. `aloud.js` writes numbers and prices out in words before he says them |
 | `app/ui` | The screen. `threads.js` draws his threads of light, `wake.js` draws him waking up, `awaken.js` plays it with music and voice, `intro.js` is the simple version for slow computers, `voices` holds the lines he says before his voice is downloaded |
 | `training` | How his own brain is trained and examined |

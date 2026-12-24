@@ -36,6 +36,7 @@ class Core extends EventEmitter {
   onName() { if (this.speaking && flat(this.lastSaid || '').includes(flat(this.cfg.get('wake')))) return; this.named = Date.now(); if (this.asking || this.teaching || this.guide) return; if (this.speaking || this.busy) this.stopAll(true); this.pieces = []; if (this.state !== 'listening') { this.awake = Date.now() + 9000; this.set('listening'); } this.awake = Date.now() + 9000; }
   /** What he has understood so far, while you are still talking. */
   onPartial(text) {
+    if (this.who?.teaching) return this.who.partial(text);
     if (this.asking || this.teaching || this.guide) return;
     if (this.speaking) { if (this.stopOver(text)) return this.stopAll(); if (this.cfg.get('interrupt') && this.meantForHim(text)) this.interrupt(); return; }
     if (!this.awake && !this.pieces.length) return;
@@ -47,30 +48,35 @@ class Core extends EventEmitter {
   meantForHim(text) { if (isStop(text) || findWake(text, this.cfg.get('wake'), this.cfg.get('taught'))) return true; if (this.echo(text)) return false; if (/\?\s*$/.test(this.lastSaid || '') && yesNo(text) !== null) return true; const w = flat(text).split(' ').filter((x) => x && !FILLER.has(x)); return w.length >= 2 && w.join('').length >= 5; }
   interrupt() { this.log('interrupted'); this.stopAll(true); this.awake = Date.now() + 9000; this.set('listening'); }
   /** his: the ears are sure this was only his own voice. Then nothing counts but stop and his name, and only if he did not just say them. */
-  onHeard(text, loud, his, over) {
+  onHeard(text, loud, his, over, x) {
     if (his && !(this.speaking && !flat(this.lastSaid || '').includes(flat(text)) && (isStop(text) || findWake(text, this.cfg.get('wake'), this.cfg.get('taught'))))) return;
     if (loud !== undefined && text) { this.quietCount = loud < 0.008 ? this.quietCount + 1 : 0; if (this.quietCount === 6) this.ui({ t: 'mic-low' }); }
     if (!text || !/[\p{L}\p{N}]/u.test(text)) return;
     if (over && this.stopOver(text)) return this.stopAll();
     // It began while he was talking and is only a "yeah" or half a word: a leftover of his own voice, not a request.
     if (over && !this.speaking && !this.asking && !this.guide && !this.teaching && !this.meantForHim(text)) return;
-    text = this.yours(text); if (this.teaching) return this.learnName(text);
-    if (this.guide && !this.asking) return this.guide(findWake(text, this.cfg.get('wake'), this.cfg.get('taught'))?.said || text);   // he is asking you something of his own, like whether to switch on his eyes
-    const name = this.cfg.get('wake'), taught = this.cfg.get('taught'), byEar = Date.now() - this.named < 7000; let called = findWake(text, name, taught); if (!called && byEar) { if (couldBeName(text)) called = { said: dropName(text) }; else if (!this.busy && !this.speaking && !this.pieces.length) { this.awake = 0; this.rest(); return this.ui({ t: 'overheard', text }); } } this.named = 0;
-    if (this.asking && this.always(called ? called.said || text : text)) return;
-    if (this.asking) { const a = yesNo(called ? called.said || text : text); if (a !== null && !(this.asking.loose && called?.said && flat(called.said).split(' ').length > 4)) return this.answer(a); if (!this.asking.loose || !called?.said) return; this.answer(null); }   // something he only offered makes room for what you really want
-    if (this.speaking) { if (!called && (!this.cfg.get('interrupt') || !this.meantForHim(text))) return this.ui({ t: 'duck', on: false }); if (isStop(called ? called.said : text)) return this.stopAll(); const run = this.run; this.interrupt(); if (!called) { this.pieces = this.sameBreath(run, text) ? [run.text, text] : [text]; return this.wait(); } }
+    text = this.yours(text); if (this.who?.teaching) return this.who.said(text, x, over); if (this.teaching) return this.learnName(text);
+    const mark = { ...x, text, over }, who = this.who?.on ? this.who.look([mark]) : 'you'; if (this.who?.on && process.env.JARVIS_DEBUG) this.log(`voice ${who} ${(this.who.score ?? 0).toFixed(2)} ${(x?.talk || 0).toFixed(1)}s`);
+    if (this.guide && !this.asking) return who === 'guest' && !isStop(text) ? this.ui({ t: 'overheard', text }) : this.guide(findWake(text, this.cfg.get('wake'), this.cfg.get('taught'))?.said || text);   // he is asking you something of his own, like whether to switch on his eyes
+    const name = this.cfg.get('wake'), taught = this.cfg.get('taught'), byEar = Date.now() - this.named < 7000 && who !== 'guest'; let called = findWake(text, name, taught); if (!called && byEar) { if (couldBeName(text)) called = { said: dropName(text) }; else if (!this.busy && !this.speaking && !this.pieces.length) { this.awake = 0; this.rest(); return this.ui({ t: 'overheard', text }); } } this.named = 0;
+    if (this.asking && (!this.who?.on || this.who.aye(mark)) && this.always(called ? called.said || text : text)) return;
+    if (this.asking) { const a = yesNo(called ? called.said || text : text); if (a === true && this.who?.on && !(this.asking.loose ? who !== 'guest' : this.who.aye(mark))) return this.notYou(who); if (a !== null && !(this.asking.loose && called?.said && flat(called.said).split(' ').length > 4)) return this.answer(a); if (!this.asking.loose || !called?.said) return; this.answer(null); }   // something he only offered makes room for what you really want
+    // Somebody else, or the television: without his name it is not for him, and nobody but you interrupts what he does for you.
+    if (who === 'guest' && !isStop(called ? called.said : text) && (called ? this.busy && !this.run?.guest : !(Date.now() - this.who.guestAt < 20000 && this.awake))) { if (this.speaking) this.ui({ t: 'duck', on: false }); return this.ui({ t: 'overheard', text }); }
+    if (this.speaking) { if (!called && (!this.cfg.get('interrupt') || !this.meantForHim(text))) return this.ui({ t: 'duck', on: false }); if (isStop(called ? called.said : text)) return this.stopAll(); const run = this.run; this.interrupt(); if (!called) { const on = this.sameBreath(run, text); this.pieces = on ? [run.text, text] : [text]; this.marks = on ? [...run.marks || [], mark] : [mark]; return this.wait(); } }
     if (this.busy) {
       const so = called ? called.said : text; if (isStop(so)) return this.stopAll();
       // You went on talking right after a pause: it belongs to the same request.
-      if (!called && this.sameBreath(this.run, text) && !this.echo(text)) { const first = this.run.text; this.stopAll(true); this.pieces = [first, text]; this.awake = Date.now() + 9000; return this.wait(); }
+      if (!called && this.sameBreath(this.run, text) && !this.echo(text)) { const first = this.run.text, m = this.run.marks || []; this.stopAll(true); this.pieces = [first, text]; this.marks = [...m, mark]; this.awake = Date.now() + 9000; return this.wait(); }
       if (!called) return; this.stopAll(true);
     }
-    if (called) { this.ui({ t: 'heard', text }); if (!called.said) return this.listen(); this.awake = Date.now() + 9000; this.pieces = [called.said]; return this.wait(); }
+    if (called) { this.ui({ t: 'heard', text }); if (!called.said) return this.listen(); this.awake = Date.now() + 9000; this.pieces = [called.said]; this.marks = [mark]; return this.wait(); }
     if (Date.now() > this.awake && !this.pieces.length) return this.ui({ t: 'overheard', text });     // not talking to him
     if (/^(uh+|um+|hmm+|mm+|ah+|oh)[.,!?\s]*$/i.test(text) || this.echo(text)) return;
-    this.pieces.push(text); this.wait();
+    this.marks = this.pieces.length ? [...this.marks || [], mark] : [mark]; this.pieces.push(text); this.wait();
   }
+  /** Somebody else said yes, or he is not sure that it was you. */
+  notYou(who) { const n = this.cfg.get('userName'); this.log('a yes that was not surely yours'); this.ui({ t: 'not-you', text: who === 'guest' ? 'Somebody else said yes. It has to be you.' : 'He is not sure that was you. Say it again, or press the button.' }); this.say(who === 'guest' ? `I need that yes from ${n || 'my owner'}.` : `I am not sure that was you${n ? ', ' + n : ''}. Say: yes, do it. Or press the button.`, true); }
   /** You paused, he answered too early, and you finished the sentence. */
   sameBreath(run, text) { return !!run && !this.did.length && !this.toolRuns && Date.now() - run.id < 6000 && !/^(no|wait|actually|stop|sorry|forget|instead|never)\b/.test(flat(text)); }
   /** Learns how his name sounds when you say it. */
@@ -81,7 +87,7 @@ class Core extends EventEmitter {
   wait() {
     clearTimeout(this.settle); if (this.talking) return; const so = this.pieces.join(' '), k = this.cfg.get('patience') || 1;
     this.ui({ t: 'heard', text: so }); if (this.state !== 'listening') this.set('listening');
-    const go = () => { clearTimeout(this.settle); const s = this.pieces.join(' ').trim(); this.pieces = []; if (s) this.take(fixWords(asWish(s), this.vocab())); }; this.settle = setTimeout(go, (dangling(so) ? 2800 : unfinished(so) ? 1000 : 180) * k);
+    const go = () => { clearTimeout(this.settle); const s = this.pieces.join(' ').trim(), m = this.marks || []; this.pieces = []; this.marks = []; if (s) this.take(fixWords(asWish(s), this.vocab()), { marks: m, who: this.who?.on ? this.who.judge(m) : 'you' }); }; this.settle = setTimeout(go, (dangling(so) ? 2800 : unfinished(so) ? 1000 : 180) * k);
     // When his own brain already knows what to do, there is nothing to wait for.
     if (this.mind && !dangling(so) && k <= 1) { const mine = this.settle; this.mind.peek(fixWords(asWish(so), this.vocab())).then((sure) => { if (sure && mine === this.settle && !this.talking && this.pieces.join(' ') === so) go(); }).catch(() => {}); }
   }
@@ -95,13 +101,14 @@ class Core extends EventEmitter {
   echo(text) { if (isStop(text) || Date.now() - (this.saidAt || 0) > 4000) return false; const a = flat(text).split(' ').filter((w) => w.length > 2), said = flat(`${this.lastSaid || ''} ${aloud(this.lastSaid || '')}`), b = new Set(said.split(' ')); if (!a.length) return said.includes(flat(text)); return a.filter((w) => b.has(w) || (w.length > 4 && [...b].some((x) => Math.abs(x.length - w.length) < 2 && x.slice(0, 3) === w.slice(0, 3)))).length / a.length >= 0.6; }
 
   // ---- doing ----------------------------------------------------------------
-  async take(text) {
-    const heard = Date.now(); if (isStop(text)) return this.stopAll(); if (this.asking?.loose) this.answer(null); if (this.busy) this.stopAll(true);
-    this.usedAt = Date.now(); this.mind?.notebook?.heard(text); const run = this.run = { id: Date.now(), text }; this.toolRuns = 0; this.trace = []; this.busy = true; this.awake = 0; this.did = []; this.tried = null; this.ui({ t: 'you', text }); this.set('thinking'); let reply = '';
+  /** who: 'you' for everything typed or clicked, and for your voice. Somebody else gets only what is open to visitors. */
+  async take(text, { who = 'you', marks } = {}) {
+    const heard = Date.now(); if (isStop(text)) return this.stopAll(); if (who !== 'you') return this.visit(text, who, marks); if (this.asking?.loose) this.answer(null); if (this.busy) this.stopAll(true);
+    this.usedAt = Date.now(); this.mind?.notebook?.heard(text); const run = this.run = { id: Date.now(), text, marks }; this.toolRuns = 0; this.trace = []; this.busy = true; this.awake = 0; this.did = []; this.tried = null; this.ui({ t: 'you', text }); this.set('thinking'); let reply = '';
     try {
       const t0 = performance.now(), q = await this.own(text, run);
       if (run !== this.run) return;
-      if (q !== null && !q.ask) { const o = q; this.ui({ t: 'mind', ms: Math.max(1, Math.round(performance.now() - t0)), how: o.how || '' }); if (o.card) this.ui({ t: 'card', ...o.card }); if (o.open) this.ui({ t: 'open', page: o.open }); this.aside = [...this.aside, `"${text.slice(0, 160)}" (${this.did.join('; ') || o.say || 'done'})`].slice(-4); if (o.number) this.ui({ t: 'show-number', ...o.number }); reply = o.say; if (o.say) this.say(o.say); }
+      if (q !== null && !q.ask) { const o = q; this.ui({ t: 'mind', ms: Math.max(1, Math.round(performance.now() - t0)), how: o.how || '' }); if (o.card) this.ui({ t: 'card', ...o.card }); if (o.open) this.ui({ t: 'open', page: o.open }); if (o.mission) this.ui({ t: 'mission-open' }); this.aside = [...this.aside, `"${text.slice(0, 160)}" (${this.did.join('; ') || o.say || 'done'})`].slice(-4); if (o.number) this.ui({ t: 'show-number', ...o.number }); reply = o.say; if (o.say) this.say(o.say); }
       else {
         const brain = await this.brains.current(); if (run !== this.run) return;
         if (!brain) { reply = this.tried ? this.tried.err : 'I can do simple things on my own, but for that I need a brain. Open settings and connect Claude.'; this.say(reply); if (!this.tried) this.ui({ t: 'open', page: 'settings' }); }
@@ -117,12 +124,18 @@ class Core extends EventEmitter {
     if (run !== this.run) return; this.busy = false; this.log(`request: ${this.toolRuns} step(s), first word after ${this.firstAt > heard ? ((this.firstAt - heard) / 1000).toFixed(1) + ' s' : '-'}, done after ${((Date.now() - heard) / 1000).toFixed(1)} s`); this.notes.log(text, reply, this.did); this.recent.push(`Owner: ${text.slice(0, 240)}\nYou: ${(reply || this.did.join('; ')).slice(0, 320)}`); this.recent = this.recent.slice(-3);
     this.ui({ t: 'idle-steps' }); if (!this.speaking) { if (this.cfg.get('followUp')) this.awake = Date.now() + 9000; this.rest(); }
   }
+  /** A visitor: he helps with small things, remembers nothing of it, and touches nothing of yours. */
+  async visit(text, who, marks) {
+    if (this.asking?.loose) this.answer(null); if (this.busy) this.stopAll(true); const run = this.run = { id: Date.now(), text, marks, guest: true }; this.toolRuns = 0; this.trace = []; this.did = []; this.busy = true; this.awake = 0; this.ui({ t: 'you', text, guest: who }); this.set('thinking'); let r;
+    try { r = await this.who.serve(text, who, () => run === this.run); } catch (e) { r = { say: String(e.message || e) }; } if (run !== this.run || !r) return; this.busy = false; if (who === 'guest') this.who.guestAt = Date.now(); this.log(`${who === 'guest' ? 'a guest' : 'not sure who'}: ${r.refused ? 'refused' : 'served'}`);
+    if (r.card) this.ui({ t: 'card', ...r.card }); if (r.number) this.ui({ t: 'show-number', ...r.number }); if (r.say) this.say(r.say); if (who === 'guest') this.notes.log(`A guest said: ${text}`, r.say || '', this.did); this.trace = []; this.ui({ t: 'idle-steps' }); if (!this.speaking) { if (this.cfg.get('followUp')) this.awake = Date.now() + 9000; this.rest(); }
+  }
   /** What he can do himself: taught phrases, simple commands, then his own network. Null means: ask the big brain. */
   async own(text, run) {
     const M = this.mind, alive = () => run === this.run, ctx = this.quickCtx, act = (p) => M.act(p, { call: (n, a) => ctx.call(n, a, 'quick'), ctx, alive }), done = (p, r, how) => { M.done(text, p); return { ...r, how }; };
     const e = this.eyes?.command(text); if (e) return { how: 'simple', ...e };
     if (this.always(text)) return { how: 'simple', say: this.cfg.get('autoAccept') ? 'Good. From now on I accept what Claude needs for coding, PowerShell too. I still ask when something could be deleted or published.' : 'Good. From now on I ask you again.' };
-    if (M?.memory.exact(text)?.from !== 'you') { const x = this.morning?.command(text) || await this.wakes?.command(text) || await this.update?.command(text); if (x) return { how: 'simple', ...x }; }
+    if (M?.memory.exact(text)?.from !== 'you') { const x = this.who?.command(text) || await this.undo?.command(text) || this.missions?.command(text) || this.morning?.command(text) || await this.wakes?.command(text) || this.skills?.command(text) || await this.update?.command(text); if (x) return { how: 'simple', ...x }; }
     if (M) { const c = await M.command(text, act); if (c || !alive()) return c && { how: 'simple', ...c }; }
     // Work on the screen in plain words comes before what he picked up by watching: only a phrase you taught him yourself counts more.
     if (M?.memory.exact(text)?.from !== 'you' && !M?.memory.isWrong(text)) { const p = hand(text, (n) => findService(this.cfg.get('services') || [], n)); if (p && M) { const r = await act(p); if (r || !alive()) return r && done(p, p.quiet && !/leave it/.test(r.say || '') ? { say: '', quiet: true } : r, 'simple'); const x = this.trace.findLast((y) => !y.ok); if (x) this.tried = { what: x.label, err: x.err }; return null; } }
@@ -135,7 +148,7 @@ class Core extends EventEmitter {
 
   /** Every tool call comes through here, whoever asked for it. */
   async useTool(name, args, scope, gone) {
-    if (name === 'ask_owner') { const n = String(args.tool_name || '').replace(/^mcp__/, '').replace(/__/g, ': '), i = args.input || {}, what = scope === 'code' ? (i.description ? `${i.description} (command: ${String(i.command || '').slice(0, 200)})` : i.command ? `Run the command ${String(i.command).slice(0, 200)}` : `Use ${n}`) : `Use ${n}${Object.keys(i).length ? ': ' + JSON.stringify(i).slice(0, 220) : ''}`; const mild = scope === 'code' && harmless(String(args.tool_name || ''), i), yes = (mild && this.accepts(what)) || await this.permission(what, scope === 'code' ? 'Claude, while coding' : '', gone, false, mild); return JSON.stringify(yes ? { behavior: 'allow', updatedInput: i } : { behavior: 'deny', message: 'The owner said no.' }); }
+    if (name === 'ask_owner') { const n = String(args.tool_name || '').replace(/^mcp__/, '').replace(/__/g, ': '), i = args.input || {}, what = scope === 'code' ? (i.description ? `${i.description} (command: ${String(i.command || '').slice(0, 200)})` : i.command ? `Run the command ${String(i.command).slice(0, 200)}` : `Use ${n}`) : `Use ${n}${Object.keys(i).length ? ': ' + JSON.stringify(i).slice(0, 220) : ''}`; const mild = scope === 'code' && harmless(String(args.tool_name || ''), i), asked = {}, yes = (mild && this.accepts(what, true)) || await this.permission(what, scope === 'code' ? 'Claude, while coding' : '', gone, false, mild, asked); return JSON.stringify(yes ? { behavior: 'allow', updatedInput: i } : { behavior: 'deny', message: asked.late ? 'The owner is not here right now, so this was not allowed. Do everything that works without it, and say at the end what is still open.' : 'The owner said no.' }); }
     const tool = this.tools.get(name); if (!tool) throw new Error(`There is no tool called ${name}`);
     for (const k of tool.schema.required || []) if (args[k] === undefined) throw new Error(`Missing "${k}"`);
     if (this.halted && scope !== 'quick') throw new Error('The owner pressed stop. Do nothing more.');
@@ -143,20 +156,22 @@ class Core extends EventEmitter {
     if (risk === 2 || (risk === 1 && this.cfg.get('control') !== 'free')) { const mild = risk === 1 && CODING.has(name) && (name !== 'run_command' || harmless(name, args)); if (!(mild && this.accepts(label)) && !await this.permission(label, scope === 'code' ? 'Claude, while coding' : '', gone, risk === 1 && THUMB.has(name), mild)) throw new Error('The owner said no to this. Do not try another way.'); }
     this.toolRuns = (this.toolRuns || 0) + 1; const id = ++this.toolN || (this.toolN = 1); this.step(label, 'run', id); if (!this.speaking) this.set('working'); this.emit('hands', true);
     const seen = { name, args, label, ok: false }; if (scope !== 'code' && this.busy) this.trace.push(seen);
-    try { const r = await tool.run(args, scope); seen.ok = true; if (name === 'sound' || name === 'brightness') seen.got = r; if (name === 'open_app' && !args.query) this.mind?.memory.open(args.name); this.step(label, 'done', id); return r; }
+    try { const r = await tool.run(args, scope); seen.ok = true; if (scope !== 'code') this.undo?.did(name, label, args); if (name === 'sound' || name === 'brightness') seen.got = r; if (name === 'open_app' && !args.query) this.mind?.memory.open(args.name); this.step(label, 'done', id); return r; }
     catch (e) { seen.err = String(e.message || e); this.step(label, 'fail', id); this.log(`tool ${name}: ${e.message}`); throw e; }
-    finally { this.emit('hands', false); if (this.busy && !this.speaking) this.set('thinking'); }
+    finally { this.emit('hands', false); if (this.busy && !this.speaking) this.set('thinking'); else if (this.state === 'working') this.rest(); }
   }
   /** light: something that can be undone, so a thumb up may allow it. */
-  permission(what, by, gone, light = false, auto = false) {
+  permission(what, by, gone, light = false, auto = false, how = {}) {
     const next = () => new Promise((ok) => {
       const q = { what, by, ok, light, auto }; this.asking = q; this.set('asking', { what, by, auto }); this.say(`${by ? 'A question from ' + by + '. ' : ''}Shall I? ${what.replace(/\(command: .*\)$/, '').slice(0, 180)}.`, true);
-      q.timer = setTimeout(() => this.asking === q && this.answer(false), 120000); gone?.addEventListener('abort', () => this.asking === q && this.answer(false));
+      q.timer = setTimeout(() => { if (this.asking === q) { how.late = true; this.answer(false); } }, 120000); gone?.addEventListener('abort', () => this.asking === q && this.answer(false));
     });
     return (this.line = (this.line || Promise.resolve()).then(next, next));
   }
   /** You told him to accept what Claude needs for coding. You still see each one. */
-  accepts(what) { if (this.cfg.get('autoAccept') !== true) return false; this.log(`accepted for you: ${what.slice(0, 300)}`); this.ui({ t: 'step', id: `auto${this.okd = (this.okd || 0) + 1}`, label: `Accepted: ${what.slice(0, 200)}`, state: 'done' }); return true; }
+  /** A command he needs himself to check what Claude built. Harmless ones go by when you said so, others are asked, dangerous ones never run. */
+  async allows(c, why) { if (WRECK.test(c) || PRIVATE.test(c)) return false; const mild = harmless('', { command: c }), what = `${why} (command: ${c.slice(0, 200)})`; return (mild && this.accepts(what, true)) || await this.permission(what, '', null, false, mild); }
+  accepts(what, coding) { if (this.cfg.get('autoAccept') !== true && !(coding && this.missions?.accepting)) return false; this.log(`accepted for you: ${what.slice(0, 300)}`); this.ui({ t: 'step', id: `auto${this.okd = (this.okd || 0) + 1}`, label: `Accepted: ${what.slice(0, 200)}`, state: 'done' }); return true; }
   /** "Auto accept", said or clicked while a question is open: yes to this one, if it is about coding, and to the next ones. Only you can say it, no AI has a tool for it. */
   always(text) {
     const a = autoAccept(text); if (a === null) return false; this.cfg.set({ autoAccept: a }); this.ui({ t: 'auto', on: a }); const q = this.asking; if (!q) return true;
@@ -166,6 +181,14 @@ class Core extends EventEmitter {
   offer(text, what, ms = 30000) {
     const next = () => new Promise((ok) => { const q = { what, by: '', ok, light: true, loose: true }; this.asking = q; this.set('asking', { what, by: '' }); this.say(text, true); q.timer = setTimeout(() => this.asking === q && this.answer(null), ms + text.length * 60); });
     return (this.line = (this.line || Promise.resolve()).then(next, next));
+  }
+  /** A question you answer in your own words, spoken or typed. Null when you do not, or leave it to him. */
+  async query(text, ms = 45000) {
+    await this.free(); const got = []; return new Promise((ok) => {
+      let t, over = false; const end = (v) => { if (over) return; over = true; clearTimeout(t); clearInterval(w); if (this.guide === f) this.guide = null; this.queried = null; if (this.speaking) this.hush(); this.rest(); ok(v); }, f = (s) => { s = String(s || '').trim(); if (!s) return; if (isStop(s)) return end(null); this.ui({ t: 'heard', text: [...got, s].join(' ') }); got.push(s); clearTimeout(t); t = setTimeout(done, 1500); };
+      const done = () => { if (this.talking) { t = setTimeout(done, 700); return; } const s = got.join(' ').trim(); end(!s || /^(?:(?:i )?(?:don't|do not|dont) (?:know|care|mind)|(?:you )?(?:choose|decide|pick)(?: (?:it|one|for me|yourself))?|whatever(?: you (?:like|want|think))?|up to you|it's up to you|anything|no idea|skip(?: it)?|as you like|surprise me)$/.test(flat(s)) ? null : s); }, w = setInterval(() => { if (this.guide !== f) end(null); }, 300);
+      this.guide = f; this.queried = f; this.tell(text).then(() => { if (over) return; this.ui({ t: 'chime', kind: 'wake' }); this.set('listening'); if (!got.length) t = setTimeout(done, ms); });
+    });
   }
   /** Says something and tells whether he could finish. */
   tell(text) { const u = this.say(text); return new Promise((ok) => { const end = (y) => { clearInterval(t); clearTimeout(z); this.off('spoken', f); ok(y); }, f = (x) => x === u && end(true), t = setInterval(() => this.cur?.u !== u && end(false), 200), z = setTimeout(() => end(true), 60000); this.on('spoken', f); }); }
@@ -186,4 +209,4 @@ class Core extends EventEmitter {
   hush() { if (this.speaking) this.saidAt = Date.now(); this.speaking = false; this.cur = null; this.voice({ t: 'hush' }); this.ui({ t: 'hush' }); }
   onSpoken(u) { if (this.cur && this.cur.u !== u) return; this.speaking = false; this.saidAt = Date.now(); this.emit('spoken', u); if (this.asking) return; if (!this.busy && this.cfg.get('followUp') && this.did !== null) this.awake = Date.now() + (/\?\s*$/.test(this.lastSaid || '') ? 15000 : 9000); this.rest(); }
 }
-module.exports = { Core, FILL };
+module.exports = { Core, FILL, harmless };

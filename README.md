@@ -8,7 +8,7 @@
 >
 > "Jarvis, look at my screen. What does this error mean?"
 >
-> "Jarvis, build me a website for my shop."
+> "Jarvis, build me a website for my shop." "Undo that."
 
 ## Why another assistant
 
@@ -23,6 +23,10 @@
 - **He can see you.** If you like, he uses your webcam: face detection, body tracking, movement, gestures and objects, and your hand as the mouse. He asks for each one, shows you how it is switched on, and you can skip any of them. While you decide, TiTech Man stands on the screen, a suit of 291 plates; say yes and it is built in front of you, then closes around you in the picture. Everything happens on your computer. No picture is saved or sent.
 - **He learns.** Tell him "when I say movie night, open Netflix and set the volume to 40". He also remembers how simple requests were solved, and does them himself next time. Settings shows all of it, and you can delete any of it.
 - **He keeps a notebook.** While Claude codes or ChatGPT works through a task, he writes down how it was done: the steps, what went wrong and what solved it, how the project starts, and what you thought of it. Next time Claude and ChatGPT get the fitting notes first, and "start my shop project" works without either of them. The notes are plain Markdown in the folder `Know-how`, next to his other notes. Delete a page and he has forgotten it.
+- **He runs missions.** For something bigger he makes a plan first and shows it to you. Claude builds it step by step, and after each step he opens the result himself, looks for missing files, errors and dead links, and has them repaired. You watch it on a screen of its own and can pause, skip or add something. A plan that worked is used again for the next job like it.
+- **He can take things back.** Say "undo that" for files he moved, replaced or put in the bin, for sound, timers and memory, and for what Claude changed in a project. The old state stays on your computer for seven days.
+- **He knows your voice.** Teach him once with five sentences, and only you can give orders and say yes. Guests can ask questions, play music and use the timer. This is a convenience and no lock: a good recording could fool him.
+- **He takes skills from others.** Skills are guides in the open SKILL.md format, for example from [anthropics/skills](https://github.com/anthropics/skills). He looks through every file, shows you what is inside and what looks suspicious, and uses it only after your click.
 - **He takes lessons.** He asks Claude or ChatGPT how something is done on a computer or in code, up to five questions, and writes what he learned into the notebook. Ask for one, or let him ask by himself after something did not work, up to three times a day. You can read along in the settings, stop a lesson, or switch it off. It uses the plan of the AI you connected.
 - **He starts the day with you.** The first time you use the computer in the morning he tells you the time, the weather, your meetings and how many mails are unread, and offers to play your music. Meetings come from the private link of your calendar, the number of mails from the Gmail page in your own browser. You choose all of it in Settings, Morning.
 - **He wakes up by himself.** Tell him a time, and he gets the computer out of sleep, rings for you, does something, or runs a script, and lets it sleep again when nobody is there. Claude can write such a script and hand it to him. He shows it to you and asks once; if it is changed later, he asks again. Windows uses its Task Scheduler for this and Linux a systemd timer, both without administrator rights. A computer that is shut down completely cannot be woken.
@@ -60,6 +64,10 @@ Open the installer. It is not signed, so Windows shows a warning: choose "More i
 | His eyes | "Open your eyes", "What do you see?", "What am I holding?", "Watch the room", "Close your eyes" |
 | Switching on an ability | "Implement face detection", "Use my hand as the mouse", "Turn off gesture recognition" |
 | Coding | "Build me a landing page", then "make it darker" |
+| Something bigger | "Build a website for my pizza shop", "How is the mission going?", "Pause the mission", "Add to the mission: a page with pictures" |
+| Taking it back | "Undo that", "Undo the last two things", "Undo what Claude changed in my shop" |
+| Your voice | "Learn my voice", "Listen to everybody", "Listen only to me" |
+| Skills | "Which skills do you have?", "Add the skill from my clipboard", "Turn off the pptx skill" |
 | Teaching him | "When I say work mode, open Obsidian and mute the sound" |
 | Correcting him | "No, I meant Firefox" |
 | Memory | "Remember that the launch is in March" |
@@ -94,7 +102,7 @@ If you try one of the open boxes, [tell us how it went](https://github.com/TiTec
 
 ## Privacy
 
-What you say is turned into text on your computer. Only sentences meant for him go to the AI you connected, along with window text or screen pictures when he needs them. When he takes a lesson by himself, his question names what did not work. Every few hours he asks GitHub whether there is a new version; you can switch that off. Your calendar link stays on your computer and is only used to read that calendar. He refuses to type passwords and card numbers. History and what he learned are stored as plain text, so do not tell him secrets. More in [SECURITY.md](SECURITY.md).
+What you say is turned into text on your computer. Only sentences meant for him go to the AI you connected, along with window text or screen pictures when he needs them. When he takes a lesson by himself, his question names what did not work. Every few hours he asks GitHub whether there is a new version; you can switch that off. If you teach him your voice, he keeps a list of numbers that describe it, no recording, and it never leaves your computer. Skills are fetched from GitHub only when you give him a link. Your calendar link stays on your computer and is only used to read that calendar. He refuses to type passwords and card numbers. History and what he learned are stored as plain text, so do not tell him secrets. More in [SECURITY.md](SECURITY.md).
 
 ## Build it yourself
 

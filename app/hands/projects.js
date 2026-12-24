@@ -42,6 +42,13 @@ class Projects {
       if (!from && job.out.includes('ready-to-start')) { from = Date.now(); job.out = job.out.split('ready-to-start').pop(); } calm = from ? Date.now() - from : 0; if (calm > 6000 && !/\b(vite|next|serve|listening|webpack|compil|ready)/i.test(c + job.out) || Date.now() - t0 > most) return { ok: true, say: `${cap(p.label)} is running.` };
     }
   }
+  /** For his own look at it: starts it without opening anything. Returns its address and how to stop it, or what it said. */
+  async serve(dir, c, most = 45000) {
+    const key = `look ${dir}`, [file, args] = WIN ? ['cmd.exe', ['/d', '/s', '/c', `"${c}"`]] : ['/bin/sh', ['-c', c]], x = spawn(file, args, { cwd: dir, env: { ...this.env(), BROWSER: 'none', FORCE_COLOR: '0' }, detached: !WIN, windowsHide: true, windowsVerbatimArguments: WIN, stdio: ['ignore', 'pipe', 'pipe'] }), job = { x, out: '' }; this.up.set(key, job); let over = null;
+    const add = (d) => { job.out = (job.out + d).replace(PLAIN, '').slice(-12000); }, stop = () => { if (over === null) this.kill(job); this.up.delete(key); }; x.stdout.on('data', add); x.stderr.on('data', add); x.on('error', (e) => { job.out += e.message; over = 1; }); x.on('close', (code) => { over = code ?? 1; });
+    for (const t0 = Date.now(); Date.now() - t0 < most;) { await new Promise((k) => setTimeout(k, 150)); const u = LOCAL.exec(job.out)?.[0]; if (u && over === null) { await new Promise((k) => setTimeout(k, 400)); return { url: u.replace('0.0.0.0', 'localhost').replace(/[.,)]+$/, ''), stop }; } if (over !== null) { this.up.delete(key); return { stop, error: over ? job.out.trim() || `It ended with ${over}.` : '' }; } }
+    return { stop, error: '' };
+  }
   async test(p, c) {
     if (!c) return { ok: false, say: `${cap(p.label)} has no tests yet.` }; const r = await this.hands.command(c, p.dir), text = `${r.out}\n${r.err}`.replace(PLAIN, '').trim(); this.ui({ t: 'card', title: `Test of ${p.label}`, text: text.split('\n').slice(-40).join('\n') || 'Nothing to show.' });
     return r.code === 0 ? { ok: true, say: `${cap(p.label)} passed its tests.` } : { ok: false, error: text.slice(-1500), say: `${cap(p.label)} did not pass its tests. The details are on the screen.` };

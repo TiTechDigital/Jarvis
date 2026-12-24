@@ -26,6 +26,7 @@
     <p id="you"></p>
     <p id="reply"></p>
     <p id="own"></p>
+    <button class="no" id="back" hidden>Undo</button>
   </section>
   <aside id="side" aria-label="What he is doing">
     <div id="ask" hidden><p id="ask-by"></p><p id="ask-what"></p><div class="row"><button class="yes" id="yes">Yes, do it</button><button class="no" id="no">No</button><button class="no" id="always" hidden>Auto accept</button></div><p class="hint" id="ask-hint">Or just say yes or no.</p></div>
@@ -33,11 +34,19 @@
     <div id="news" hidden><p role="status"></p><i hidden></i><button class="yes">Install</button></div>
     <div id="card" hidden><div class="head"><h2 id="card-title"></h2><button class="quiet" id="card-close">Close</button></div><pre id="card-text"></pre></div>
     <img id="seen" alt="What he just saw through the camera" hidden>
+    <div id="m-card" hidden><b></b><span></span><i></i><button class="no">Watch the mission</button></div>
     <ul id="jobs"></ul>
     <ol id="steps"></ol>
     <ul id="timers"></ul>
   </aside>
 </main>
+<section id="mission" aria-label="The mission" hidden>
+  <div class="tale"><h1 id="m-title"></h1><p id="m-line" role="status"></p><dl id="m-brief"></dl></div>
+  <div class="pic"><img id="m-shot" alt="What has been built so far" hidden><pre id="m-order" tabindex="0" hidden></pre><p id="m-none"></p></div>
+  <div class="weave"><svg aria-hidden="true"></svg><ol aria-label="The steps"></ol></div>
+  <div class="helm"><div class="row" id="m-do"></div><p id="m-facts"></p><button class="quiet" id="m-order-see" hidden></button><button class="quiet" id="m-close">Back to Jarvis</button></div>
+</section>
+<section id="voice" aria-label="Learning your voice" hidden><canvas aria-hidden="true"></canvas><div class="told"><h1 aria-live="polite"></h1><p class="how" role="status"></p><p class="hint" aria-live="polite"></p><div class="row"></div></div></section>
 <footer>
   <div id="dock"><button id="mic" aria-label="Talk"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0013 0M12 18v3"/></svg></button>
   <form id="form"><input id="text" autocomplete="off" spellcheck="false" aria-label="Type to him" placeholder="Say &quot;Jarvis&quot;, or type here"></form></div>
@@ -61,7 +70,7 @@
 
 <dialog id="settings" aria-label="Settings">
   <div class="top"><h1>Settings</h1><button class="yes" id="close-settings">Done</button></div>
-  <div class="tabs" role="tablist" aria-orientation="vertical"><button role="tab" data-tab="voice">Voice and hearing</button><button role="tab" data-tab="brains">Brains</button><button role="tab" data-tab="learned">What he learned</button><button role="tab" data-tab="study">Lessons</button><button role="tab" data-tab="eyes">His eyes</button><button role="tab" data-tab="morning">Morning</button><button role="tab" data-tab="wakes">Wake-ups</button><button role="tab" data-tab="control">Control</button><button role="tab" data-tab="you">You and notes</button><button role="tab" data-tab="services">Services</button></div>
+  <div class="tabs" role="tablist" aria-orientation="vertical"><button role="tab" data-tab="voice">Voice and hearing</button><button role="tab" data-tab="brains">Brains</button><button role="tab" data-tab="learned">What he learned</button><button role="tab" data-tab="study">Lessons</button><button role="tab" data-tab="missions">Missions</button><button role="tab" data-tab="skills">Skills</button><button role="tab" data-tab="eyes">His eyes</button><button role="tab" data-tab="morning">Morning</button><button role="tab" data-tab="wakes">Wake-ups</button><button role="tab" data-tab="control">Control</button><button role="tab" data-tab="undo">Undo</button><button role="tab" data-tab="you">You and notes</button><button role="tab" data-tab="services">Services</button></div>
   <div class="panes">
   <section role="tabpanel" data-pane="voice"><h2>His voice</h2><div class="voices" data-voices role="radiogroup" aria-label="Voice"></div><div class="fetch" hidden><p></p><i></i><button class="no" hidden></button></div>
     <div class="pair"><label>Speed<input type="range" id="o-speed" min="0.8" max="1.35" step="0.05"></label><div class="row"><button class="no" id="o-try">Hear him at this speed</button></div></div>
@@ -70,6 +79,8 @@
     <label class="check"><input type="checkbox" id="o-badge"><span><b>Small Jarvis on the screen when I leave his window</b><span id="o-badge-why"></span></span></label>
     <label class="check"><input type="checkbox" id="o-interrupt"><span><b>Stop talking when I talk over him</b></span></label>
     <label class="check"><input type="checkbox" id="o-follow"><span><b>Keep listening for a few seconds after he answers</b></span></label>
+    <h2>Whose word counts</h2><div class="own-voice"><canvas id="o-who-rings" aria-hidden="true"></canvas><div><p id="o-who-about"></p><div class="row teach"><button class="no" id="o-who-teach"></button><button class="quiet" id="o-who-forget" hidden>Forget my voice</button></div></div></div>
+    <label class="check" id="o-who-row" hidden><input type="checkbox" id="o-who"><span><b>Only I can tell him what to do</b>Others still get music, the weather, a timer and answers to questions. Typing and the buttons always count as you.</span></label>
     <h2>Understanding you</h2><div class="row teach"><button class="no" id="o-teach">Teach him how I say his name</button><span id="o-teach-msg" role="status"></span></div>
     <label>Names and words he should know<textarea id="o-words" rows="3" placeholder="One per line: people, places, projects"></textarea></label></section>
   <section role="tabpanel" data-pane="brains" hidden><h2>Brains</h2><div class="links" data-links></div><label class="check"><input type="checkbox" class="o-plan"><span><b>Use my plans only</b>Ignore pay-per-use API keys found on this computer, so nothing extra is billed.</span></label>
@@ -84,6 +95,16 @@
     <form id="o-study"><label>What should he learn?<input id="o-study-topic" maxlength="200"></label><label>From whom?<select id="o-study-who"></select></label><button class="yes" id="o-study-go">Start the lesson</button></form><p class="msg" id="o-study-msg" role="status"></p>
     <label class="check"><input type="checkbox" id="o-study-alone"><span><b>Ask by himself when something did not work</b>At most three lessons a day, when you are not talking to him.</span></label>
     <div id="o-talk-head" class="talkhead" hidden><h2 id="o-talk-title"></h2><button class="no" id="o-study-stop">Stop</button></div><ol id="o-talk" class="talk" aria-live="off"></ol></section>
+  <section role="tabpanel" data-pane="missions" hidden><h2>Missions</h2><p>Say what you want once, for example “build a website for my pizza shop”. He makes a plan, asks what he has to know, and Claude builds it step by step. After each step he opens the result himself and looks for mistakes. That looking costs no tokens.</p>
+    <form id="o-mission"><label>What shall he build?<input id="o-mission-wish" maxlength="2000" placeholder="a website for my pizza shop, with the menu and a map"></label><button class="yes">Make a plan</button></form><p class="msg" id="o-mission-msg" role="status"></p><div class="row teach"><button class="no" id="o-mission-open">Open the mission screen</button></div>
+    <label class="half">Ask me when a mission has used about<select id="o-mission-limit"><option value="200000">200 thousand tokens</option><option value="500000">500 thousand tokens</option><option value="1000000">1 million tokens</option><option value="0">Never ask</option></select></label>
+    <h2>Plans he uses again</h2><p id="o-plans-about"></p><ul id="o-plans" class="known"></ul>
+    <h2>What he tells Claude about your taste</h2><p id="o-briefs-about"></p><ul id="o-briefs" class="known"></ul></section>
+  <section role="tabpanel" data-pane="skills" hidden><h2>Skills</h2><p id="o-skill-intro">A skill is a guide written by others that shows him and Claude how to do something well, like good presentations or clean spreadsheets. You find many on GitHub, for example at github.com/anthropics/skills. Before he uses one, he looks through it and shows you what is inside.</p>
+    <form id="o-skill-form"><label>Link to a skill on GitHub<input id="o-skill-link" maxlength="600" spellcheck="false" autocomplete="off" placeholder="https://github.com/anthropics/skills"></label><button class="yes" id="o-skill-look">Look at it</button></form><div class="row teach"><button class="no" id="o-skill-folder">Choose a folder</button><button class="no" id="o-skill-file">Choose a file</button></div><p class="msg" id="o-skill-msg" role="status"></p>
+    <div id="o-skill-card" tabindex="-1" hidden></div>
+    <div id="o-skill-mine"><h2>On his shelf</h2><ul class="known"></ul><div class="row teach"><button class="quiet" id="o-skill-open">Open the folder</button></div></div><div id="o-skill-many" hidden><h2></h2><ul class="known"></ul></div></section>
+  <section role="tabpanel" data-pane="undo" hidden><h2>What he can take back</h2><p>Files he moved, copied, replaced or put in the bin, timers and wake-ups, what he remembers, and what Claude changed in a project. He keeps the old state for seven days on this computer. Messages, commands and clicks cannot be taken back.</p><ul id="o-undo" class="known"></ul><p class="msg" id="o-undo-msg" role="status"></p><div class="row teach"><button class="no" id="o-undo-redo" hidden>Put the last one back again</button><button class="quiet" id="o-undo-clear" hidden>Delete the old copies</button></div></section>
   <section role="tabpanel" data-pane="eyes" hidden><h2>His eyes</h2><p id="o-eyes-about" role="status"></p>
     <label class="check"><input type="checkbox" id="o-eyes-open"><span><b>Eyes open</b>When this is off, the camera is off. You can also say “close your eyes”.</span></label>
     <h2>What he may see</h2><div id="o-eyes"></div>

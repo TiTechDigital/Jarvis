@@ -59,6 +59,11 @@ async function loadMouth(dir, k) {
   });
   mouth = made; kind = k; spoken = a; mouthDir = dir;
 }
+// Who is speaking: a sentence becomes 192 numbers that are alike whenever the same person talks. Only loaded when he knows your voice.
+let knows = null;
+/** Without the quiet at both ends and in between, which would only say something about the room. */
+function onlyTalk(x) { const E = []; let top = 0; for (let i = 0; i + 160 <= x.length; i += 160) { const e = size(x.subarray(i, i + 160)); E.push(e); top = Math.max(top, e); } const on = E.map((e) => e > top * 0.06), keep = on.map((_, i) => on.slice(Math.max(0, i - 6), i + 7).some(Boolean)), n = keep.filter(Boolean).length, o = new Float32Array(n * 160); let at = 0; keep.forEach((k, i) => { if (k) { o.set(x.subarray(i * 160, i * 160 + 160), at); at += 160; } }); return { x: o, secs: on.filter(Boolean).length / 100 }; }
+function whose(x) { if (!knows) return {}; try { const p = onlyTalk(x); if (p.x.length < RATE * 0.2) return {}; const st = knows.createStream(); st.acceptWaveform({ sampleRate: RATE, samples: p.x }); st.inputFinished(); return { vec: Array.from(knows.compute(st, false)), talk: p.secs }; } catch (e) { tell({ t: 'fault', what: 'who', msg: String(e.message || e) }); return {}; } }
 let earLine = Promise.resolve(), cost = 250, reads = 0, toldSlow = false;
 const hear = (samples) => (earLine = earLine.then(async () => {
   const t = Date.now(), st = ear.createStream(); st.acceptWaveform({ sampleRate: RATE, samples }); const r = await ear.decodeAsync(st); cost = cost * 0.6 + (Date.now() - t) * 0.4; if (++reads > 6 && cost > 900 && !toldSlow) { toldSlow = true; tell({ t: 'slow', ms: cost }); }
@@ -110,7 +115,7 @@ function onAudio(chunk, out, plain, untouched) {
     if (!his && !self.talking) { volume.heard(loud / volume.by, n / RATE); ui?.postMessage({ t: 'volume', by: volume.by }); }
     if (loud < 0.0007) { tell({ t: 'heard', text: '', secs: n / RATE, loud, his }); continue; }
     const got = early && vad.isEmpty() && early.to >= at + n ? early.p : null; early = null; yoursAt = 0;   // a soft last word after the early reading must not be lost
-    (got ? got.then((text) => text || hear(x)) : hear(x)).then((text) => tell({ t: 'heard', text, ms: Date.now() - t0, secs: n / RATE, loud, his, over: during })).catch((err) => tell({ t: 'fault', what: 'hearing', msg: String(err.message || err) }));
+    (got ? got.then((text) => text || hear(x)) : hear(x)).then((text) => tell({ t: 'heard', text, ms: Date.now() - t0, secs: n / RATE, loud, his, over: during, ...(his || !text ? {} : whose(x)) })).catch((err) => tell({ t: 'fault', what: 'hearing', msg: String(err.message || err) }));
   }
   if (!on) own = false;
 }
@@ -186,6 +191,7 @@ port0.on('message', async (e) => {
     else if (m.t === 'line') chain = chain.then(async () => { const r = await make(m.text); if (r.samples.length) ui?.postMessage({ t: 'line', key: m.key, ...r }); }).catch((err) => tell({ t: 'fault', what: 'voice', msg: String(err.message || err) }));
     else if (m.t === 'prepare') prepare(m.list);
     else if (m.t === 'hush') { epoch++; until = 0; queue = []; }
+    else if (m.t === 'who') { knows = null; knows = m.file ? new s.SpeakerEmbeddingExtractor({ model: m.file, numThreads: 1, debug: false }) : null; if (knows) whose(new Float32Array(RATE).map((_, i) => Math.sin(i / 9) * 0.1)); tell({ t: 'who', on: !!knows }); }
     else if (m.t === 'hearing') hearing = m.on;
     else if (m.t === 'test-audio') onAudio(m.samples, m.out, m.plain);
   } catch (err) { tell({ t: 'fault', what: m.t, msg: String(err.message || err) }); }

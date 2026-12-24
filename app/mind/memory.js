@@ -19,7 +19,7 @@ class Memory {
   save() { clearTimeout(this.t); this.t = setTimeout(() => this.write(), 400); this.t.unref?.(); }
   write() { clearTimeout(this.t); fs.mkdirSync(path.dirname(this.file), { recursive: true }); const t = this.file + '.tmp'; fs.writeFileSync(t, JSON.stringify({ learned: this.learned, names: this.names, wrong: this.wrong.slice(-200), opened: this.opened }, null, 1)); fs.renameSync(t, this.file); }
   /** from: "you" when you taught it, "watching" when he saw the big brain do it. */
-  add({ said, steps, from }) { const k = key(said); this.learned = this.learned.filter((x) => key(x.said) !== k); this.wrong = this.wrong.filter((x) => x !== k); this.learned.push({ said: said.trim().replace(/[.!?,\s]+$/, ''), do: steps, from, used: 0, on: new Date().toISOString().slice(0, 10) }); if (this.learned.length > 500) this.learned.splice(this.learned.findIndex((x) => x.from !== 'you'), 1); this.save(); }
+  add({ said, steps, from }) { const k = key(said); if (from === 'you') this.past?.(said, this.exact(said)); this.learned = this.learned.filter((x) => key(x.said) !== k); this.wrong = this.wrong.filter((x) => x !== k); this.learned.push({ said: said.trim().replace(/[.!?,\s]+$/, ''), do: steps, from, used: 0, on: new Date().toISOString().slice(0, 10) }); if (this.learned.length > 500) this.learned.splice(this.learned.findIndex((x) => x.from !== 'you'), 1); this.save(); }
   exact(text) { const k = key(text); return this.learned.find((x) => key(x.said) === k) || null; }
   /** The same thing in other words. Strict on purpose: a wrong guess is worse than asking the big brain. */
   near(text, vec) {
@@ -31,9 +31,11 @@ class Memory {
     }
     return best;
   }
+  /** Puts one back exactly as it was. Null takes it out. */
+  put(said, was) { const k = key(said), now = this.exact(said); this.learned = this.learned.filter((x) => key(x.said) !== k); if (was) this.learned.push(was); this.save(); return now; }
   isWrong(text) { return this.wrong.includes(key(text)); }
   mark(text) { const k = key(text); this.learned = this.learned.filter((x) => key(x.said) !== k); if (!this.wrong.includes(k)) this.wrong.push(k); this.save(); }
-  drop(said) { const n = this.learned.length + Object.keys(this.names).length, k = key(said); this.learned = this.learned.filter((x) => x.said !== said && key(x.said) !== k); for (const a of Object.keys(this.names)) if (a === said || key(a) === k) delete this.names[a]; this.save(); return n !== this.learned.length + Object.keys(this.names).length; }
+  drop(said, undoing) { const was = this.learned.find((x) => x.said === said) || this.exact(said); if (was?.from === 'you' && !undoing) this.past?.(was.said, was, true); const n = this.learned.length + Object.keys(this.names).length, k = key(said); this.learned = this.learned.filter((x) => x.said !== said && key(x.said) !== k); for (const a of Object.keys(this.names)) if (a === said || key(a) === k) delete this.names[a]; this.save(); return n !== this.learned.length + Object.keys(this.names).length; }
   clear() { this.learned = []; this.names = {}; this.wrong = []; this.opened = {}; this.vecs.clear(); this.write(); }
   used(x) { x.used = (x.used || 0) + 1; this.save(); }
   open(name) { const k = flat(name); this.opened[k] = (this.opened[k] || 0) + 1; this.save(); }
