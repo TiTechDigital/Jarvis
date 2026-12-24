@@ -181,4 +181,4 @@ class Missions {
     return !this.projects().some((p) => { const w = flat(p.replace(/-/g, ' ')).split(' ').filter((x) => x.length > 2 && !new RegExp(`^(?:${THING})s?$|^(?:the|and|for)$`).test(x)); return w.length > 0 && w.every((x) => t.split(' ').includes(x)); });
   }
 }
-module.exports = { Missions, planner, readPlan, resetAt, type, features };
+module.exports = { Missions, json, planner, readPlan, resetAt, type, features };

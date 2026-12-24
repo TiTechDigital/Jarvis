@@ -96,6 +96,8 @@ class Who {
   }
 
   // ---- getting to know you -----------------------------------------------------------------------
+  /** The part that tells voices apart, for a meeting: there he needs it even when he does not know yours. */
+  async bring(progress, signal) { if (!this.here) await this.F.install(this.part, this.dir, progress, signal); if (!this.loaded && !await this.load(this.model)) throw new Error('The part that tells voices apart did not start.'); }
   /** Fetches what he needs, then listens to five sentences and three times yes. */
   async teach() {
     if (this.stage && this.stage !== 'done' && this.stage !== 'fail') return; const run = ++this.run, live = () => run === this.run; Object.assign(this, { stage: 'get', at: 0, tries: 0, hint: '', got: [], ayes: [], parts: [] }); this.front(); this.tell({ open: true });

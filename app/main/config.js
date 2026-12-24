@@ -45,6 +45,7 @@ const DEFAULTS = {
   morningDay: '',            // the day he did it last
   morningAsked: false,       // whether he has told you that he can read your calendar and count your mails
   calendars: '',             // private links to your calendars, one per line
+  meetingBrain: true,   // your brain writes the summary of a meeting. Off: only the words, and they stay here
   nightFrom: '23:00', nightTo: '07:00',   // the night shift works between these, once you are away
   mailAt: 'gmail',          // where your mails are: gmail, outlook or work (Outlook of a company)
   morningMail: false,        // he opens Gmail and tells how many mails are unread

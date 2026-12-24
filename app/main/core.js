@@ -45,14 +45,14 @@ class Core extends EventEmitter {
   /** The name detector: reacts while you are still speaking, before the sentence is even over. It is quick but often wrong, so it only makes him
    *  listen, or quieter while he talks. What he says or does is given up only when the words are really for him. */
   onName() {
-    if (this.speaking && flat(this.lastSaid || '').includes(flat(this.cfg.get('wake')))) return; this.named = Date.now(); if (this.asking || this.teaching || this.guide) return;
+    if (this.speaking && flat(this.lastSaid || '').includes(flat(this.cfg.get('wake')))) return; this.named = Date.now(); if (this.asking || this.teaching || this.guide || this.meeting?.on) return;
     if (this.speaking) { this.ui({ t: 'duck', on: true }); clearTimeout(this.lift); this.lift = setTimeout(() => this.ui({ t: 'duck', on: false }), 2500); return; } if (this.busy) return;
     this.awake = Math.max(this.awake, this.open()); if (this.state !== 'listening') this.set('listening');
   }
   /** What he has understood so far, while you are still talking. */
   onPartial(text) {
     if (this.who?.teaching) return this.who.partial(text);
-    if (this.asking || this.teaching || this.guide) return;
+    if (this.asking || this.teaching || this.guide || this.meeting?.on) return;
     if (this.speaking) { if (this.stopOver(text)) return this.stopAll(); if (this.cfg.get('interrupt') && this.meantForHim(text)) this.interrupt(); return; }
     if (!this.awake && !this.pieces.length) return;
     this.ui({ t: 'heard', text: [...this.pieces, text].join(' '), live: true });
@@ -68,6 +68,7 @@ class Core extends EventEmitter {
     if (loud !== undefined && text) { this.quietCount = loud < 0.008 ? this.quietCount + 1 : 0; if (this.quietCount === 6) this.ui({ t: 'mic-low' }); }
     if (!text || !/[\p{L}\p{N}]/u.test(text)) return;
     if (over && this.stopOver(text)) return this.stopAll();
+    if (this.meeting?.on && !this.asking && this.meeting.heard(this.yours(text), { ...x, over }, Date.now() - this.named < 7000)) { this.named = 0; return; }
     // It began while he was talking and is only a "yeah" or half a word: a leftover of his own voice, not a request.
     if (over && !this.speaking && !this.asking && !this.guide && !this.teaching && !this.meantForHim(text)) return;
     text = this.yours(text); if (this.who?.teaching) return this.who.said(text, x, over); if (this.teaching) return this.learnName(text);
@@ -172,7 +173,7 @@ class Core extends EventEmitter {
     const f = fullControl(text); if (f !== null && !(f === false && !this.full && autoAccept(text) === false)) return { how: 'simple', ...await this.whole(f) };
     if (this.full && autoAccept(text)) return { how: 'simple', say: 'You have given me full control, so I accept everything already.' };
     if (this.always(text)) return { how: 'simple', say: this.cfg.get('autoAccept') ? 'Good. From now on I accept what Claude needs for coding, PowerShell too. I still ask when something could be deleted or published.' : 'Good. From now on I ask you again.' };
-    if (M?.memory.exact(said)?.from !== 'you') { for (const k of ['who', 'jobs', 'undo', 'night', 'missions', 'mails', 'morning', 'wakes', 'skills', 'news', 'tune', 'sharing', 'sky', 'first', 'again']) { const x = await (k === 'who' ? this.who?.command(text, run?.by) : this[k]?.command(text)); if (x) return { how: 'simple', ...x }; } const x = computer.command(text, ctx.hands) || await this.update?.command(text); if (x) return { how: 'simple', ...x }; }
+    if (M?.memory.exact(said)?.from !== 'you') { for (const k of ['who', 'jobs', 'undo', 'meeting', 'night', 'missions', 'mails', 'morning', 'wakes', 'skills', 'news', 'tune', 'sharing', 'sky', 'first', 'again']) { const x = await (k === 'who' ? this.who?.command(text, run?.by) : this[k]?.command(text)); if (x) return { how: 'simple', ...x }; } const x = computer.command(text, ctx.hands) || await this.update?.command(text); if (x) return { how: 'simple', ...x }; }
     if (M) { const c = await M.command(text, act); if (c || !alive()) return c && { how: 'simple', ...c }; }
     // Work on the screen in plain words comes before what he picked up by watching: only a phrase you taught him yourself counts more.
     if (M?.memory.exact(said)?.from !== 'you' && !M?.memory.isWrong(said)) { const p = hand(text, (n) => findService(this.cfg.get('services') || [], n), ctx.hands); if (p && M) { const r = await act(p); if (r || !alive()) return r && done(p, p.quiet && !/leave it/.test(r.say || '') ? { say: '', quiet: true } : r, 'simple'); const x = this.trace.findLast((y) => !y.ok); if (x) this.tried = { what: x.label, err: x.err }; return null; } }
