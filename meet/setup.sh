@@ -56,12 +56,14 @@ realm=$NAME
 no-cli
 no-tls
 no-dtls
+no-tcp-relay
 no-multicast-peers
 total-quota=40
 max-bps=1000000
 S
   if [ "$OUT" != "$IN" ]; then echo "external-ip=$OUT/$IN"; fi
-  # Nobody gets into the network of the server through the relay.
+  # Nobody gets into the network of the server through the relay. Only UDP to the server itself stays possible, whatever is written here:
+  # that is where a phone and a computer meet when both need the relay. So no TCP (above), and nothing private on UDP on this server.
   for x in 0.0.0.0-0.255.255.255 10.0.0.0-10.255.255.255 100.64.0.0-100.127.255.255 127.0.0.0-127.255.255.255 169.254.0.0-169.254.255.255 172.16.0.0-172.31.255.255 192.168.0.0-192.168.255.255 ::1 fc00::-fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff fe80::-febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff; do echo "denied-peer-ip=$x"; done
 } > /etc/turnserver.conf; chown root:turnserver /etc/turnserver.conf; chmod 640 /etc/turnserver.conf
 if [ -f /etc/default/coturn ]; then sed -i 's/^#\?TURNSERVER_ENABLED=.*/TURNSERVER_ENABLED=1/' /etc/default/coturn; fi

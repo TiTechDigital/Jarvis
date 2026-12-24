@@ -90,6 +90,7 @@ realm=meet.example.com
 no-cli
 no-tls
 no-dtls
+no-tcp-relay
 no-multicast-peers
 total-quota=40
 max-bps=1000000
