@@ -28,6 +28,7 @@
 - **He can take things back.** Say "undo that" for files he moved, replaced or put in the bin, for sound, timers and memory, and for what Claude changed in a project. The old state stays on your computer for seven days.
 - **He knows your voice.** Teach him once with five sentences, and only you can give orders and say yes. Guests can ask questions, play music and use the timer. This is a convenience and no lock: a good recording could fool him.
 - **He takes skills from others.** Skills are guides in the open SKILL.md format, for example from [anthropics/skills](https://github.com/anthropics/skills). He looks through every file, shows you what is inside and what looks suspicious, and uses it only after your click.
+- **All Jarvises learn together.** If you say yes, what works on your computer helps every Jarvis, and the other way round: a shortcut, a way to open something, the cure for an error. Only short lines in a closed language, with no words for anything about you. You see each one and can take it back. [What is sent](docs/SHARING.md).
 - **He takes lessons.** He asks Claude or ChatGPT how something is done on a computer or in code, up to five questions, and writes what he learned into the notebook. Ask for one, or let him ask by himself after something did not work, up to three times a day. You can read along in the settings, stop a lesson, or switch it off. It uses the plan of the AI you connected.
 - **He starts the day with you.** The first time you use the computer in the morning he tells you the time, the weather, your meetings and how many mails are unread, and offers to play your music. Meetings come from the private link of your calendar, the number of mails from the Gmail page in your own browser. You choose all of it in Settings, Morning.
 - **He wakes up by himself.** Tell him a time, and he gets the computer out of sleep, rings for you, does something, or runs a script, and lets it sleep again when nobody is there. Claude can write such a script and hand it to him. He shows it to you and asks once; if it is changed later, he asks again. Windows uses its Task Scheduler for this and Linux a systemd timer, both without administrator rights. A computer that is shut down completely cannot be woken.
@@ -82,6 +83,7 @@ Open the installer. It is not signed, so Windows shows a warning: choose "More i
 | No questions at all | "You have full control", "Ask me again" |
 | This computer | "Look at this computer", "How much processor do you use?" |
 | New versions | "Is there a new version?", "Update yourself", "What's new?" |
+| Learning together | "Share what you learn", "What do you share?", "Stop sharing" |
 | Changing your mind | Just talk over him: "No, open Firefox instead" |
 | More thought, or more speed | "Be smarter", "Be faster" |
 | Stop | "Jarvis, stop", the red button, or <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>Backspace</kbd> |
@@ -107,6 +109,8 @@ If you try one of the open boxes, [tell us how it went](https://github.com/TiTec
 ## Privacy
 
 What you say is turned into text on your computer. Only sentences meant for him go to the AI you connected, along with window text or screen pictures when he needs them. When he takes a lesson by himself, his question names what did not work. Every few hours he asks GitHub whether there is a new version; you can switch that off. If you teach him your voice, he keeps a list of numbers that describe it, no recording, and it never leaves your computer. Skills are fetched from GitHub only when you give him a link. Your calendar link stays on your computer and is only used to read that calendar. He refuses to type passwords and card numbers. History and what he learned are stored as plain text, so do not tell him secrets. More in [SECURITY.md](SECURITY.md).
+
+**Learning together.** He asks you once whether he may share what works, so every Jarvis gets better. Without your yes nothing is shared. What he shares are short lines like “Spotify on Windows: Ctrl+K for search”, in a closed language that has no words for names, files, addresses or sentences. You see every line in the settings, and saying no later deletes them on the server. What exactly is sent, where it goes and for how long: [docs/SHARING.md](docs/SHARING.md).
 
 ## Build it yourself
 

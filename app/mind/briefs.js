@@ -24,14 +24,14 @@ const list = (l) => (Array.isArray(l) ? l : l ? [l] : []).map((x) => line(x, 300
 
 class Briefs {
   /** facts: what he remembers about you. taste: what you said about earlier work. */
-  constructor({ file, facts = () => [], taste = () => [], on = () => true, log = () => {}, changed = () => {}, now = () => Date.now() }) { Object.assign(this, { file, facts, taste, on, log, changed, now }); let d = {}; try { d = JSON.parse(fs.readFileSync(file, 'utf8')); } catch {} this.jobs = Array.isArray(d.jobs) ? d.jobs : []; this.known = d.known || {}; this.miss = d.miss || {}; }
+  constructor({ file, facts = () => [], taste = () => [], on = () => true, log = () => {}, changed = () => {}, now = () => Date.now(), missed = () => {}, others = () => [] }) { Object.assign(this, { file, facts, taste, on, log, changed, now, missed, others }); let d = {}; try { d = JSON.parse(fs.readFileSync(file, 'utf8')); } catch {} this.jobs = Array.isArray(d.jobs) ? d.jobs : []; this.known = d.known || {}; this.miss = d.miss || {}; }
   save() { try { fs.mkdirSync(path.dirname(this.file), { recursive: true }); fs.writeFileSync(this.file + '.tmp', JSON.stringify({ known: this.known, miss: this.miss, jobs: this.jobs.slice(-120) }, null, 1)); fs.renameSync(this.file + '.tmp', this.file); } catch (e) { this.log(`briefs: ${e.message}`); } this.changed(); }
   clear() { this.jobs = []; this.known = {}; this.miss = {}; this.save(); }
   drop(k) { delete this.known[k]; delete this.miss[k]; this.save(); }
 
   /** The one thing worth asking: it went wrong when it was guessed, and nothing says it this time. */
   gap(wish, brief = {}) {
-    const said = `${wish} ${JSON.stringify(brief)}`, facts = this.about(), told = (k) => facts.some((f) => OPEN[k][0].test(f) && (k !== 'colours' || /colou?rs?/i.test(f))), l = Object.entries(this.miss).filter(([k, n]) => OPEN[k] && n >= 2 && !this.known[k] && !OPEN[k][0].test(said) && !told(k)).sort((a, b) => b[1] - a[1])[0]; return l ? { kind: l[0], ask: OPEN[l[0]][1] } : null;
+    const said = `${wish} ${JSON.stringify(brief)}`, facts = this.about(), told = (k) => facts.some((f) => OPEN[k][0].test(f) && (k !== 'colours' || /colou?rs?/i.test(f))), l = Object.entries(this.miss).filter(([k, n]) => OPEN[k] && n >= 2 && !this.known[k] && !OPEN[k][0].test(said) && !told(k)).sort((a, b) => b[1] - a[1])[0]?.[0] || this.others(wish).find((k) => OPEN[k] && !this.known[k] && !OPEN[k][0].test(said) && !told(k)); return l ? { kind: l, ask: OPEN[l][1] } : null;
   }
   /** You answered. Colours, language, pictures and the way to reach you are the same next time. */
   answer(kind, text) { if (!OPEN[kind] || !this.on() || clean(text) !== text) return; if (['colours', 'style', 'language', 'pictures', 'contact'].includes(kind)) { this.known[kind] = line(text, 200); this.save(); } }
@@ -53,7 +53,7 @@ class Briefs {
   /** You were not happy, or asked for a change soon after. What the change is about, had been guessed. */
   wrong(project, text) {
     if (!this.on()) return []; const j = [...this.jobs].reverse().find((x) => x.project === project && this.now() - x.at < 2 * 864e5); if (!j || clean(text) !== text) return []; const about = kindsIn(text), guessed = kindsIn(j.guessed.join(' ')), l = about.filter((k) => (guessed.includes(k) || !kindsIn(j.task).includes(k)) && !j.fixed.some((f) => f.kind === k)); if (!l.length && j.fixed.length) return [];
-    for (const k of l) this.miss[k] = (this.miss[k] || 0) + 1; j.fixed.push(...(l.length ? l : ['']).map((kind) => ({ kind, text: line(text, 160) }))); this.save(); return l;
+    for (const k of l) this.miss[k] = (this.miss[k] || 0) + 1; j.fixed.push(...(l.length ? l : ['']).map((kind) => ({ kind, text: line(text, 160) }))); this.missed(j.task, l); this.save(); return l;
   }
   /** A new order for a project he just finished: a correction, when it says so. Adding something new is none. */
   again(project, task) { const j = [...this.jobs].reverse().find((x) => x.project === project && x.ok); if (!j || this.now() - j.at > 864e5) return []; return /\b(change|instead|too|not|wrong|fix|should (?:be|have)|make (?:it|the|them)|different|bigger|smaller|darker|lighter|brighter|remove|replace|less|more|doesn't|does not|don't)\b/i.test(task) && !/^\s*(?:add|also add|and add|build|create)\b/i.test(task) ? this.wrong(project, task) : []; }

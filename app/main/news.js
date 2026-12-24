@@ -5,6 +5,7 @@ const { flat } = require('./words'), { newer } = require('./update');
 const MOST = 8;
 /** The big things, best first. v: since which version. say: what he says. brief: one line, for when there is no room for a page. ask: the sentence that does it, which also starts it here. */
 const THINGS = [
+  { k: 'together', v: '1.9.0', name: 'Learning together', title: 'We learn together', ask: 'share what you learn', text: 'What works on one computer can help every Jarvis: a shortcut, a way to open something, the cure for an error. Only if you say yes, and never anything about you.', say: 'From now on we can learn together. What works for one Jarvis helps all the others. But only if you say yes, and never anything about you.' },
   { k: 'voice', v: '1.7.0', name: 'Your voice', title: 'I know your voice', ask: 'learn my voice', text: 'Read me five sentences. From then on only you can tell me what to do. Guests still get music, a timer and answers to questions.', say: 'I can learn your voice. Read me five sentences, and from then on, only you can tell me what to do.' },
   { k: 'missions', v: '1.7.0', name: 'Missions', title: 'Say something big, once', ask: 'build a website for my pizza shop', text: 'I make a plan and ask what I have to know. Claude builds it step by step, and I open the result and check it after every step.', say: 'Give me something big. A website for your shop, for example. I make the plan, Claude builds it, and I check every step.' },
   { k: 'use', v: '1.8.0', name: 'Using the PC', title: 'I can use the whole computer', ask: 'what do you know about using the computer?', text: 'I see every button, menu and word on your screen, and I get everywhere with the mouse. I also know where each setting is and how the usual jobs are done.', say: 'I had lessons in using a computer. I see everything on your screen now, I reach it with the mouse, and I know where the settings are.' },
@@ -35,10 +36,11 @@ const OUT = /^(?:stop|skip (?:all|everything|the rest|them all|all of (?:it|them
 const ASKS = /^(?:(?:show|tell) me )?(?:what(?:'s| is|s) new(?: (?:in|with|since|after) (?:you|this version|the (?:new|last|latest) (?:version|update)|the update|(?:ti ?)?jarvis))?(?: jarvis)?|(?:what (?:are|is) )?(?:the |your )?(?:new|latest) (?:features?|things|functions)(?: again)?|what(?: new things)? can you do now|what (?:has|have) (?:you learned|changed)(?: (?:in|since|with) (?:this version|the (?:last |new )?(?:update|version)))?|what did (?:the|this|your) (?:last )?update (?:change|bring|add))$/;
 
 class News {
-  /** used(k): you already do that. start(k): begins it, and gives back whether it ends by itself. free: resolves when he has nothing to say or do. after: when it is over. */
-  constructor(o) { Object.assign(this, { store: null, version: '0', core: null, ui() {}, log() {}, used: () => false, start() {}, front() {}, after() {}, wait: 6500 }, o); this.run = 0; this.on = false; this.away = false; this.at = 0; this.list = []; this.small = []; }
+  /** used(k): you already do that. has(k): it can be done here at all. start(k): begins it, and gives back whether it ends by itself. free: resolves when he has nothing to say or do. after: when it is over. */
+  constructor(o) { Object.assign(this, { store: null, version: '0', core: null, ui() {}, log() {}, used: () => false, has: () => true, start() {}, front() {}, after() {}, wait: 6500 }, o); this.run = 0; this.on = false; this.away = false; this.at = 0; this.list = []; this.small = []; }
   /** Something you have not seen yet. On a new computer that is never the case: what was new before you came is nothing new to you. */
-  get due() { if (!this.store.get('setupDone') || this.store.get('seen') === this.version) return false; const f = fresh(this.store.get('seen'), this.version, this.used); if (f.list.length) return true; this.saw(); return false; }
+  get due() { if (!this.store.get('setupDone') || this.store.get('seen') === this.version) return false; const f = fresh(this.store.get('seen'), this.version, this.used, this.things); if (f.list.length) return true; this.saw(); return false; }
+  get things() { return THINGS.filter((x) => this.has(x.k)); }
   saw() { this.store.set({ seen: this.version }); }
   get pages() { return this.list.length + (this.small.length ? 1 : 0); }
   view() { return { on: this.on, away: this.away, at: this.at, list: this.list.map(({ k, name, title, text, ask }) => ({ k, name, title, text, ask })), small: this.small }; }
@@ -46,7 +48,7 @@ class News {
 
   /** self: he comes by himself, after an update. Otherwise you asked, and then you see all of it. */
   show(self) {
-    if (this.on) return; if (this.coming) return this.tell({ open: true }); const f = fresh(self ? this.store.get('seen') : '', this.version, self ? this.used : undefined); if (!f.list.length) return; Object.assign(this, f); this.self = !!self; this.at = 0; this.away = false; this.coming = true; this.first = true; if (!self) this.front(); this.tell({ open: true });
+    if (this.on) return; if (this.coming) return this.tell({ open: true }); const f = fresh(self ? this.store.get('seen') : '', this.version, self ? this.used : undefined, this.things); if (!f.list.length) return; Object.assign(this, f); this.self = !!self; this.at = 0; this.away = false; this.coming = true; this.first = true; if (!self) this.front(); this.tell({ open: true });
   }
   /** His window is ready for it. Until now nothing has changed, so whatever you wanted from him in between went first. */
   async up() {

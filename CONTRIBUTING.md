@@ -23,12 +23,13 @@ node --test test/*.test.js
 
 | Folder | What is in it |
 | --- | --- |
-| `app/main` | Start-up, conversation logic, quick commands, notes, downloads. `mission.js` runs missions, `look.js` opens a result unseen and looks for mistakes, `who.js` knows your voice, `tune.js` sets him up for the computer he is on, `news.js` shows what is new after an update. A new feature gets its line there, and its drawing in `app/ui/whatsnew.js` |
+| `app/main` | Start-up, conversation logic, quick commands, notes, downloads. `mission.js` runs missions, `look.js` opens a result unseen and looks for mistakes, `who.js` knows your voice, `tune.js` sets him up for the computer he is on, `sharing.js` asks whether he may share what works, `news.js` shows what is new after an update. A new feature gets its line there, and its drawing in `app/ui/whatsnew.js` |
 | `app/brains` | Claude, ChatGPT, Muse, the coder, and his character |
-| `app/mind` | His own brain. `net.js` runs the network, `plan.js` turns meaning into actions, `memory.js` keeps what he learned, `mind.js` decides, `briefs.js` writes the orders for Claude, `skills.js` checks and keeps skills from others, `computer.js` is his course in using a computer: settings pages, shortcuts and how the usual jobs are done |
+| `app/mind` | His own brain. `net.js` runs the network, `plan.js` turns meaning into actions, `memory.js` keeps what he learned, `mind.js` decides, `briefs.js` writes the orders for Claude, `skills.js` checks and keeps skills from others, `computer.js` is his course in using a computer: settings pages, shortcuts and how the usual jobs are done, `tongue.js` is the closed language in which he shares what works, `together.js` collects, sends and gets those lines |
 | `app/hands` | Everything he can do on the computer, per system. `glance.js` puts together what is on the screen and looks if a click did something, `reader.js` reads words out of a picture, `reach.js` finds what you named, `undo.js` takes it back |
 | `app/voice` | Hearing and speaking, in their own process. `aloud.js` writes numbers and prices out in words before he says them |
 | `app/ui` | The screen. `threads.js` draws his threads of light, `wake.js` draws him waking up, `awaken.js` plays it with music and voice, `intro.js` is the simple version for slow computers, `voices` holds the lines he says before his voice is downloaded |
+| `learn` | The small server and the database for learning together |
 | `training` | How his own brain is trained and examined |
 | `studio` | Makes the music and the recorded lines of the intro |
 | `packaging` | Windows installer and Arch package |

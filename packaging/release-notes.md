@@ -5,6 +5,13 @@ On first start he downloads his voice and hearing once, about 620 MB with Robert
 
 The program is now called **TiJarvis**. The one you talk to is still Jarvis: say "Jarvis", as before. An update keeps your name, settings, voices and notes.
 
+## New in 1.9.0
+
+- **All Jarvises learn together, if you say yes.** When a shortcut works in a program, when he finds out how something opens, or when Claude solves an error, he notes it in one short line. If you allow it, this line helps every other Jarvis, and theirs help you. He asks you once, with two buttons. No voice, no full control and no auto accept can answer for you.
+- **Nothing about you can be in it.** The lines are written in a small language that knows well-known programs, buttons, keys and common errors, and no other words. Names, files, addresses and sentences cannot be said in it. There is no account, and nobody can tell which lines come from the same computer.
+- **You see every line, and you can take it back.** Settings, Learning together, shows them as they are sent. Say "stop sharing", and they are deleted on the server too. If you say no, he works the same and still gets what the others found out.
+- **He gets better at coding orders.** What Claude often guessed wrong in the same kind of job, he now asks you first.
+
 ## New in 1.8.0
 
 - **He shows you what is new.** The first time you open him after an update he shows the new things, one after the other, and tells you what each one does. "Try it" starts it right there, and afterwards he goes on with the rest. You can skip one or all of them. When you jumped over versions he shows the best of all of them, and he leaves out what you already use. Say "What's new?" to see it again, or open it in Settings, Control. It also comes when you installed the update by hand.

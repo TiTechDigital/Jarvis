@@ -47,6 +47,10 @@ const DEFAULTS = {
   updateLater: {},           // you said not now
   updating: null,            // an update is on its way
   seen: '',                  // the version whose new things he has shown you last
+  share: null,               // may he share what works, so every Jarvis learns: null = you have not been asked, true, false
+  shareAt: '',               // when you decided that
+  shareAsked: {},            // how often he asked, and when
+  useShared: true,           // he uses what works for the others
   studyAlone: true,          // asks them by himself when something did not work
   place: {},                 // where you opened things last: web player or app, and what plays your music
   services: null,            // filled from hands/services.js on first start
