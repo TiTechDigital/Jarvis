@@ -29,6 +29,7 @@ node --test test/*.test.js
 | `app/hands` | Everything he can do on the computer, per system. `undo.js` takes it back |
 | `app/voice` | Hearing and speaking, in their own process. `aloud.js` writes numbers and prices out in words before he says them |
 | `app/ui` | The screen. `threads.js` draws his threads of light, `wake.js` draws him waking up, `awaken.js` plays it with music and voice, `intro.js` is the simple version for slow computers, `voices` holds the lines he says before his voice is downloaded |
+| `meet` | The meeting point: a small server where a phone and a computer find each other, and in `meet/page` the page the phone opens. `app/main/phone.js` decides what a phone may do, `app/ui/phone.js` holds the line |
 | `training` | How his own brain is trained and examined |
 | `studio` | Makes the music and the recorded lines of the intro |
 | `packaging` | Windows installer and Arch package |

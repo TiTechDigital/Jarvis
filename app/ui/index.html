@@ -35,6 +35,7 @@
     <div id="card" hidden><div class="head"><h2 id="card-title"></h2><button class="quiet" id="card-close">Close</button></div><pre id="card-text"></pre></div>
     <img id="seen" alt="What he just saw through the camera" hidden>
     <div id="m-card" hidden><b></b><span></span><i></i><button class="no">Watch the mission</button></div>
+    <div id="on-phone" hidden><p role="status"></p><button class="no">Disconnect it</button></div>
     <ul id="jobs"></ul>
     <ol id="steps"></ol>
     <ul id="timers"></ul>
@@ -70,7 +71,7 @@
 
 <dialog id="settings" aria-label="Settings">
   <div class="top"><h1>Settings</h1><button class="yes" id="close-settings">Done</button></div>
-  <div class="tabs" role="tablist" aria-orientation="vertical"><button role="tab" data-tab="voice">Voice and hearing</button><button role="tab" data-tab="brains">Brains</button><button role="tab" data-tab="learned">What he learned</button><button role="tab" data-tab="study">Lessons</button><button role="tab" data-tab="missions">Missions</button><button role="tab" data-tab="skills">Skills</button><button role="tab" data-tab="eyes">His eyes</button><button role="tab" data-tab="morning">Morning</button><button role="tab" data-tab="wakes">Wake-ups</button><button role="tab" data-tab="control">Control</button><button role="tab" data-tab="undo">Undo</button><button role="tab" data-tab="you">You and notes</button><button role="tab" data-tab="services">Services</button></div>
+  <div class="tabs" role="tablist" aria-orientation="vertical"><button role="tab" data-tab="voice">Voice and hearing</button><button role="tab" data-tab="brains">Brains</button><button role="tab" data-tab="learned">What he learned</button><button role="tab" data-tab="study">Lessons</button><button role="tab" data-tab="missions">Missions</button><button role="tab" data-tab="skills">Skills</button><button role="tab" data-tab="eyes">His eyes</button><button role="tab" data-tab="morning">Morning</button><button role="tab" data-tab="wakes">Wake-ups</button><button role="tab" data-tab="control">Control</button><button role="tab" data-tab="phone">Your phone</button><button role="tab" data-tab="undo">Undo</button><button role="tab" data-tab="you">You and notes</button><button role="tab" data-tab="services">Services</button></div>
   <div class="panes">
   <section role="tabpanel" data-pane="voice"><h2>His voice</h2><div class="voices" data-voices role="radiogroup" aria-label="Voice"></div><div class="fetch" hidden><p></p><i></i><button class="no" hidden></button></div>
     <div class="pair"><label>Speed<input type="range" id="o-speed" min="0.8" max="1.35" step="0.05"></label><div class="row"><button class="no" id="o-try">Hear him at this speed</button></div></div>
@@ -130,6 +131,12 @@
     <h2>New versions</h2><p id="o-up-about" role="status"></p><div class="row teach"><button class="no" id="o-up-look">Look now</button><button class="yes" id="o-up-do" hidden>Install</button></div>
     <label class="check"><input type="checkbox" id="o-up-auto"><span><b>Look for new versions by himself</b>Every few hours he looks at his page on GitHub. He installs nothing without your yes, and he keeps everything he knows.</span></label>
     <h2>Again from the start</h2><div class="row teach"><button class="no" id="o-watch">Watch him wake up</button><button class="no" id="o-again">Set up again</button></div></section>
+  <section role="tabpanel" data-pane="phone" hidden><h2>This computer on your phone</h2><p>See this screen on your phone, touch it, and talk to him as if you sat here. It works from everywhere, not only at home. Nothing to install: the phone opens a page. Picture, sound and touches are encrypted, and only your phone can read them.</p>
+    <label class="check"><input type="checkbox" id="o-phone-on"><span><b>Let my phones in</b>Only phones you paired here, and only with your PIN. While one is connected, a sign stays on this screen.</span></label><p id="o-phone-about" role="status"></p><p class="msg" id="o-phone-msg" role="status"></p>
+    <h2>Your PIN</h2><form id="o-phone-pin-form" class="ask-one"><label><span id="o-phone-pin-about"></span><input id="o-phone-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="12"></label><button class="no">Save the PIN</button></form>
+    <h2>Add a phone</h2><div class="pairing"><canvas id="o-phone-code" role="img" aria-label="Code to scan with the camera of your phone" hidden></canvas><div><p id="o-phone-how"></p><div class="row teach"><button class="yes" id="o-phone-add">Show the code</button></div></div></div>
+    <h2>Paired phones</h2><ul id="o-phones" class="known"></ul>
+    <h2>Meeting point</h2><p>A small server where phone and computer find each other. It passes on one sealed letter and cannot read it. But your phone also gets its page from there, so only use one that you run yourself or trust. How to run your own is in the folder “meet” of the project.</p><form id="o-phone-server-form" class="ask-one"><label>Address<input id="o-phone-server" spellcheck="false" autocomplete="off" maxlength="200" placeholder="https://"></label><button class="no">Save the address</button></form></section>
   <section role="tabpanel" data-pane="you" hidden><h2>You</h2><div class="pair"><label>Name<input id="o-name" maxlength="40"></label><label>City<input id="o-city" maxlength="60"></label><label>He answers to<input id="o-wake" maxlength="20"></label></div>
     <h2>Notes</h2><p id="o-notes"></p><div class="row"><button class="no" id="o-notes-open">Open the folder</button><button class="no" id="o-notes-pick">Choose another</button></div><label class="check"><input type="checkbox" id="o-history"><span><b>Save a history of what we say</b></span></label>
     <p class="foot"><span id="o-about"></span><button class="quiet" id="o-log">Show the log file</button></p></section>
