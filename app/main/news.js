@@ -1,7 +1,7 @@
 'use strict';
 // What is new. The first time you open him after an update he shows what he can do now, one thing after the other, and
 // starts it with you when you want to try it. Whoever jumps over versions sees the best of all of them. A new computer sees nothing.
-const { flat } = require('./words'), { newer } = require('./update');
+const { flat, isStop, yesNo } = require('./words'), lang = require('../lang'), { newer } = require('./update');
 const MOST = 8;
 /** The big things, best first. v: since which version. say: what he says. brief: one line, for when there is no room for a page. ask: the sentence that does it, which also starts it here. */
 const THINGS = [
@@ -67,7 +67,7 @@ class News {
   /** You touched something: from now on nothing moves by itself. */
   stay() { this.still = true; clearTimeout(this.t); this.tell(); }
   heard(text, called, marks) {
-    const t = flat(text), x = this.list[this.at]; if (!t || !this.on) return; if (this.core.speaking && t.split(' ').length < 4 && flat(this.core.lastSaid || '').includes(t)) return;   // his own words, out of the speakers
+    const yes = lang.now() ? yesNo(text) : null, t = lang.now() && isStop(text) ? 'stop' : flat(lang.hear(text) ?? (yes === null ? text : yes ? 'yes' : 'no')), x = this.list[this.at]; if (!t || !this.on) return; if (this.core.speaking && t.split(' ').length < 4 && flat(this.core.lastSaid || '').includes(t)) return;   // his own words, out of the speakers
     if (OUT.test(t)) return this.leave('skip'); if (NEXT.test(t)) return this.next(); if (BACK.test(t)) return this.page(this.at - 1); if (AGAIN.test(t)) return this.page(this.at); if (x && TRY.test(t)) return this.try();
     const its = this.list.findIndex((y) => t === flat(y.ask)), named = this.list.findIndex((y) => new RegExp(`^(?:(?:show me|go to|what about|tell me about) )?(?:the |your )?${flat(y.name)}$`).test(t)); if (its >= 0) return this.try(its); if (named >= 0) return this.page(named);
     if (ASKS.test(t)) return this.page(0); if (called) { this.leave('gone'); this.core.take(text, marks ? this.core.from(marks) : {}); }   // you want something else from him, and that comes first

@@ -5,14 +5,16 @@
 // Used by the program (require) and by his windows (a plain script), so there is only one of it.
 (function (root) {
   const tidy = (s) => String(s).replace(/\s+/g, ' ').trim(), esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const DAY = '(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day', KIND = { n: '(-?\\d[\\d.,]*)', time: '(\\d{1,2}[:.]\\d\\d)', date: `(${DAY}\\b[^.!?]*?|\\d{1,2} [A-Z][a-z]{2,8}(?: \\d{4})?)` };
+  const DAY = '(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day', COUNT = 'one two three four five six seven eight nine ten eleven twelve'.split(' '), KIND = { n: `(-?\\d[\\d.,]*|${COUNT.slice(1).join('|')}|${COUNT.slice(1).map((x) => x[0].toUpperCase() + x.slice(1)).join('|')})`, time: '(\\d{1,2}[:.]\\d\\d)', date: `(${DAY}\\b[^.!?]*?|\\d{1,2} [A-Z][a-z]{2,8}(?: \\d{4})?)` };
   const parts = (s) => s.split(/(?<=[.!?\u2026]["\u201d']?)\s+(?=["\u201c'A-Z\u00c0-\u00de{\d])/);
   const lower = (s) => s.charAt(0).toLowerCase() + s.slice(1), upper = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
   /** 1,250.5 as he writes it is 1.250,5 in his other languages. */
   const swap = (x) => (/^-?\d{1,3}(?:,\d{3})+(?:\.\d+)?$|^-?\d+\.\d+$/.test(x) ? x.replace(/[.,]/g, (c) => (c === '.' ? ',' : '.')) : x);
-  /** fixes: small repairs of the grammar afterwards, as [pattern, new text]. */
-  function translator(dict, words = {}, fixes = []) {
+  // A short pattern such as "{0} stopped" must not swallow half of an English sentence that nobody has translated.
+  const ENGLISH = /\b(?:the|where|when|which|what|that|this|is|are|was|were|will|I|you|your|my|its|for|with|because|and|of|to|not|there|it|he|his)\b/, WEAK = 14, STILL = /\b(?:where|when|which|what|that|this|are|was|were|will|you|your|my|its|with|because|and|there|not|from|have|been|about|on|of|to|by|or)\b/gi, rest = (t) => (t.replace(/["“][^"”]*["”]/g, '').match(STILL) || []).length;
+  /** fixes: small repairs of the grammar afterwards, as [pattern, new text]. more: his word for "and", and the numbers from one to twelve. */
+  function translator(dict, words = {}, fixes = [], more = {}) {
     const mend = fixes.map(([a, b]) => [new RegExp(a, 'g'), b]);
     const exact = new Map(), forms = new Map(), done = new Map(), names = Object.keys(words).sort((a, b) => b.length - a.length), some = names.length ? new RegExp(`\\b(${names.map(esc).join('|')})\\b`, 'g') : null;
     const learn = (k, v, own) => {
@@ -31,14 +33,19 @@
     const one = (s, deep) => {
       if (exact.has(s)) return exact.get(s); const l = lower(s), u = upper(s); if (l !== s && exact.has(l)) return upper(exact.get(l)); if (u !== s && exact.has(u)) return lower(exact.get(u));
       if (deep > 3) return null; const w = /^([A-Za-z']+)/.exec(s)?.[1].toLowerCase();
-      for (const list of [w && forms.get(w), forms.get('')]) for (const f of list || []) { const m = f.re.exec(s); if (!m) continue; const got = {}; f.keys.forEach((k, i) => { got[k] = part(m[i + 1], deep + 1); }); return f.v.replace(/\{(\w+)\}/g, (x, k) => (k in got ? got[k] : x)); }
+      for (const list of [w && forms.get(w), forms.get('')]) for (const f of list || []) { const m = f.re.exec(s); if (!m) continue; const got = {}; f.keys.forEach((k, i) => { got[k] = part(m[i + 1], deep + 1); }); if (f.weight < WEAK && f.keys.some((k, i) => got[k] === m[i + 1] && ENGLISH.test(got[k]))) continue; return f.v.replace(/\{(\w+)\}/g, (x, k) => (k in got ? got[k] : x)); }
       return null;
     };
+    // "Marco and Anna", "the lights and the TV": each by itself, when all of them are his own words or names.
+    const row = (t, deep) => { if (!more.and || deep > 2 || !/ and |, /.test(t)) return null; const l = t.split(/,? and |, /); if (l.length < 2 || l.length > 12 || l.some((x) => !x)) return null; let hit = false; const r = l.map((x) => { const y = one(x, deep + 1); if (y !== null) hit = true; return y ?? (/^[\p{Lu}\d]/u.test(x) && !ENGLISH.test(x) && x.split(' ').length < 5 ? x : null); }); return r.includes(null) || (!hit && l.length < 2) ? null : / and /.test(t) ? `${r.slice(0, -1).join(', ')} ${more.and} ${r.at(-1)}` : r.join(', '); };
+    const number = (t) => { const i = COUNT.indexOf(lower(t)); return i < 0 || !more.count ? null : /^[A-Z]/.test(t) ? upper(more.count[i]) : more.count[i]; };
     /** A piece inside a sentence: translated when it is one of his own, left alone when it is a name, a file or your words. */
-    const part = (s, deep) => { const t = tidy(s); if (!t) return s; if (!/[A-Za-z]/.test(t)) return swap(t); const r = one(t, deep); if (r !== null) return s.replace(t, () => r); const e = /^(.*?)([.,:;!?]+)$/s.exec(t), q = e && one(e[1], deep); return q ? q + e[2] : day(s); };
+    const part = (s, deep) => { const t = tidy(s); if (!t) return s; if (!/[A-Za-z]/.test(t)) return swap(t); const l = parts(t), r = number(t) ?? (l.length > 1 && deep < 3 ? best([() => one(t, deep), () => many(l, deep)]) : one(t, deep)) ?? row(t, deep); if (r !== null) return s.replace(t, () => r); const e = /^(.*?)([.,:;!?]+)$/s.exec(t), q = e && one(e[1], deep); return q ? q + e[2] : day(s); };
+    // Several sentences: whole pieces first, unless a pattern has swallowed a sentence that has its own translation.
+    const best = (l) => { let r = null, n = Infinity; for (const t of l) { const x = t(); if (x === null) continue; const k = rest(x); if (k < n) { r = x; n = k; } if (!k) break; } return r; };
+    const many = (l, deep) => { const out = []; let hit = false; for (let i = 0; i < l.length;) { let size = 1; const x = best(Array.from({ length: Math.min(4, l.length - i) }, (_, k) => k + 1).reverse().map((n) => () => { const y = one(l.slice(i, i + n).join(' '), deep); if (y !== null) tried.set(y, n); return y; })); if (x !== null) { size = tried.get(x) || 1; hit = true; } out.push(x ?? l[i]); tried.clear(); i += size; } return hit ? out.join(' ') : null; }, tried = new Map();
     const all = (text) => {
-      const s = tidy(text); if (!s || !/[A-Za-z]/.test(s)) return null; const r = one(s, 0); if (r !== null) return r;
-      const l = parts(s); if (l.length > 1) { const out = []; let hit = false; for (let i = 0; i < l.length;) { let n = Math.min(4, l.length - i), x = null; for (; n > 0; n--) if ((x = one(l.slice(i, i + n).join(' '), 0)) !== null) break; if (x !== null) { hit = true; out.push(x); i += n; } else out.push(l[i++]); } if (hit) return out.join(' '); }
+      const s = tidy(text); if (!s || !/[A-Za-z]/.test(s)) return null; const l = parts(s), r = best([() => one(s, 0), ...(l.length > 1 ? [() => many(l, 0)] : [])]); if (r !== null) return r;
       const d = day(s); return d === s ? null : d;
     };
     /** The text in his language, or as it was. known tells whether anything was found, for the check that nothing is missing. */

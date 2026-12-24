@@ -1,7 +1,7 @@
 'use strict';
 // The one question about learning together, and everything you can say about it later. Only a press on one of the two buttons counts as an answer:
 // no voice, no full control and no auto accept can say yes here. Saying no works in every way, also by voice.
-const { flat, yesNo } = require('./words');
+const { flat, yesNo } = require('./words'), lang = require('../lang');
 const DAY = 24 * 3600e3, ASK = 'One question, and only you can decide it. May I share what I learn about using computers, so that every Jarvis gets better? Your name, your files and your voice stay here.';
 const STOP = /^(?:(?:stop|do not|don t|dont|quit|end|no more) (?:sharing|share)(?: (?:it|that|this|anything|my (?:lessons|notes)|what you (?:learn|learned|know)|your (?:lessons|notes)|with (?:others|the others|anyone|other computers)))*|delete what you (?:have )?shared|switch off sharing|turn off sharing)$/;
 const START = /^(?:(?:you (?:may|can) )?(?:start (?:to )?)?(?:share|sharing) (?:what you (?:learn|learned|know)|your (?:lessons|notes)|with (?:others|the others|every jarvis))|learn together(?: with (?:the )?others)?|switch on sharing|turn on sharing|learn from (?:all|the) other (?:users|computers|jarvises))$/;
@@ -21,7 +21,7 @@ class Sharing {
     this.core.stopAll(true); this.core.guide = this.hold = (t, called, marks) => this.heard(t, called, marks); this.tell({ open: true }); await this.core.tell(ASK); if (this.on) this.core.rest();
   }
   heard(text, called, marks) {
-    const t = flat(text); if (!t || !this.on || (this.core.speaking && flat(ASK).includes(t))) return; if (/^(?:later|not now|ask me later|close(?: it| this)?|skip(?: it| this)?)$/.test(t)) return this.close();
+    const t = flat(lang.hear(text) ?? text); if (!t || !this.on || (this.core.speaking && flat(ASK).includes(t))) return; if (/^(?:later|not now|ask me later|close(?: it| this)?|skip(?: it| this)?)$/.test(t)) return this.close();
     if (yesNo(text) !== null || START.test(t) || STOP.test(t)) return void this.core.tell('Please press one of the two buttons. I take this answer only from your hand.').then(() => this.on && this.core.rest()); if (called) { this.close(); this.core.take(text, marks ? this.core.from(marks) : {}); }
   }
   close() { if (!this.on) return; this.on = false; if (this.core.guide === this.hold) this.core.guide = null; this.core.hush(); this.core.rest(); this.tell({ open: false }); }

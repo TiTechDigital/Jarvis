@@ -5,7 +5,7 @@ const NAMES = { en: 'English', it: 'Italiano', sq: 'Shqip' }, IN_ENGLISH = { en:
 const LOCALE = { en: 'en-GB', it: 'it-IT', sq: 'sq-AL' }, made = {};
 let code = 'en';
 
-const load = (c) => made[c] || (made[c] = (() => { const l = require(`./${c}.js`), text = require(`./${c}.json`); return { ...l, text, tr: translator(text, l.words, l.fixes) }; })());
+const load = (c) => made[c] || (made[c] = (() => { const l = require(`./${c}.js`), text = require(`./${c}.json`); return { ...l, text, tr: translator(text, l.words, l.fixes, l.more) }; })());
 const now = () => (code === 'en' ? null : load(code));
 const known = (c) => Object.hasOwn(NAMES, c);
 const use = (c) => { code = known(c) ? c : 'en'; return code; };
@@ -37,4 +37,4 @@ function wish(text) {
   for (const [c, w] of Object.entries(WISH)) if (new RegExp(`^(?:(?:can|could|will) you )?(?:speak|talk|switch to|change to|use|answer(?: me)?(?: in)?|(?:set|change)(?: the| your)? language to|parla(?:mi)?|puoi parlare|rispondi(?:mi)?|passa a(?:ll')?|usa l'|cambia(?: la)? lingua in|fol|flit|a mund te flasesh|pergjigju|kalo ne|perdor|ndrysho gjuhen ne) ?(?:in |ne )?(?:${w})(?: language)?$`).test(t)) return c;
   return null;
 }
-module.exports = { NAMES, IN_ENGLISH, LOCALE, use, now, tr, hear, big, wish, guess, known, get code() { return code; }, get locale() { return LOCALE[code]; }, window: () => ({ code, locale: LOCALE[code], text: now()?.text || null, words: now()?.words || null, fixes: now()?.fixes || null }) };
+module.exports = { NAMES, IN_ENGLISH, LOCALE, use, now, tr, hear, big, wish, guess, known, get code() { return code; }, get locale() { return LOCALE[code]; }, window: () => ({ code, locale: LOCALE[code], text: now()?.text || null, words: now()?.words || null, fixes: now()?.fixes || null, more: now()?.more || null }) };
