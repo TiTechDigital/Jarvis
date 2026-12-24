@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-visual">
+<meta name="theme-color" content="#0a1333">
+<meta name="robots" content="noindex">
+<title>TiJarvis on your phone</title>
+<link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
+<link rel="stylesheet" href="phone.css">
+</head>
+<body data-state="idle">
+<main id="door">
+  <canvas class="thread" aria-hidden="true"></canvas>
+  <h1 id="title"></h1>
+  <p id="about" role="status"></p>
+  <ul id="pcs"></ul>
+  <form id="pin" hidden><label for="pin-in">Your PIN</label><input id="pin-in" type="password" inputmode="numeric" autocomplete="off" maxlength="12" required><button class="yes">Unlock</button></form>
+  <button class="yes" id="go" hidden></button>
+  <button class="quiet" id="back" hidden>Cancel</button>
+</main>
+<main id="live" hidden>
+  <header><b id="pc"></b><div id="screens" role="group" aria-label="Screens"></div><button class="quiet" id="end">Disconnect</button></header>
+  <div id="glass"><video id="view" muted autoplay playsinline aria-label="The screen of your computer"></video><p id="cover" role="status"></p></div>
+  <canvas class="thread" aria-hidden="true"></canvas>
+  <section id="words"><p id="now" role="status"></p><p id="you"></p><p id="reply" aria-live="polite"></p><pre id="card" hidden></pre><ol id="steps"></ol></section>
+  <div id="ask" role="alertdialog" aria-labelledby="ask-what" hidden><p id="ask-by"></p><p id="ask-what"></p><div class="row"><button id="yes">Yes, do it</button><button id="no">No</button><button id="always" hidden>Auto accept</button></div><p id="ask-hint"></p></div>
+  <footer>
+    <div id="keys" role="group" aria-label="Keys for the computer" hidden></div>
+    <div id="dock">
+      <button id="board" aria-pressed="false" aria-label="Keyboard for the computer"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14.4h8"/></svg></button>
+      <form id="form"><input id="text" autocomplete="off" enterkeyhint="send" aria-label="Type to him" placeholder="Type to him"></form>
+      <button id="stop" aria-label="Stop him"><i></i></button>
+      <button id="mic" aria-pressed="false" aria-label="Microphone"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0013 0M12 18v3"/></svg></button>
+    </div>
+  </footer>
+  <textarea id="typing" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Typing on the computer" tabindex="-1"></textarea>
+</main>
+<audio id="voice" autoplay></audio>
+<script type="module" src="app.js"></script>
+</body>
+</html>

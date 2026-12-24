@@ -18,6 +18,7 @@ The installers also contain the parts below. One of them, espeak-ng, is under GP
 | [MASSIVE](https://github.com/alexa/massive) by Amazon | Part of the sentences he was trained on. The data itself is not included, only numbers his network made from about 550 of the sentences (`basics.bin`) | CC BY 4.0 |
 | [7-Zip](https://www.7-zip.org) (Windows only) | Unpacks downloads | LGPL 2.1 |
 | [ical.js](https://github.com/kewisch/ical.js) | Reads your calendar for the morning talk | MPL 2.0 |
+| [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) | Draws the code your phone scans | MIT |
 | [Muse Code SDK](https://github.com/meta-models/muse-code-sdk) | Talks to Muse | MIT |
 | [Mona Sans](https://github.com/github/mona-sans) | Font | SIL OFL 1.1 |
 | Recorded lines in `app/ui/voices`, made with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) and [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) | What he says during set up and when he wakes up | See the voices below |

@@ -160,3 +160,7 @@ body.eyeing header { position: relative; z-index: 2; } body.eyeing :is(.home-onl
 @media (max-height: 640px) { #eyes .told { padding-bottom: 72px; } #eyes .hint { display: none; } }
 @media (prefers-reduced-motion: reduce) { #eyes, #eyes * { transition: none !important; } }
 #o-morning-city { margin-top: 14px; } body[data-state=asking] #news { display: none; }
+
+/* Your phone: the code to scan, and that one is connected. */
+.pairing { display: flex; gap: 26px; align-items: center; margin-top: 14px; } .pairing canvas { border-radius: 14px; flex: none; } .ask-one { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: end; margin-top: 14px; } .ask-one label { margin: 0; }
+#on-phone { background: var(--pane); border-left: 5px solid var(--yellow); border-radius: 18px; padding: 14px 18px; } #on-phone button { margin-top: 10px; }

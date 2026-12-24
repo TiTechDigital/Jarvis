@@ -36,6 +36,7 @@
 - **His colours follow the sky outside.** The sun over your city, clouds, rain, snow, fog and storms, and how warm it is. The sun he works out by himself, the weather comes from [Open-Meteo.com](https://open-meteo.com) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) every ten minutes. You can switch it off, then the colours follow the clock.
 - **He starts the day with you.** The first time you use the computer in the morning he tells you the time, the weather, your meetings and how many mails are unread, and offers to play your music. Meetings come from the private link of your calendar, the number of mails from the Gmail page in your own browser. You choose all of it in Settings, Morning.
 - **He wakes up by himself.** Tell him a time, and he gets the computer out of sleep, rings for you, does something, or runs a script, and lets it sleep again when nobody is there. Claude can write such a script and hand it to him. He shows it to you and asks once; if it is changed later, he asks again. Windows uses its Task Scheduler for this and Linux a systemd timer, both without administrator rights. A computer that is shut down completely cannot be woken.
+- **You can take him with you.** See this computer on your phone, from anywhere, touch it, type on it, and talk to him as if you sat in front of it. The phone needs no app: it scans a code and opens a page. Picture and sound go encrypted from the computer to the phone. You need a small server of your own where the two find each other, see [meet](meet/README.md), and the computer has to be on and awake.
 - **He keeps himself new.** When there is a new version he asks you. Say yes, and he downloads it, checks it against the fingerprint on the release page, installs it and comes back with everything he knows. He copies his memory every day and before every update, and repairs a broken file from that copy. The first time you open him after an update he shows you what is new, one thing after the other, and starts it with you when you want to try it.
 - **He trains on your words.** When you are away he practises on what you said, on your computer. He then tests himself on sentences of yours he had not practised, and keeps the result only if he got better without new mistakes.
 
@@ -108,6 +109,7 @@ This is young software. Honest status:
 | Arch, X11 | Voice, apps, mouse, keyboard, windows, files, screen | |
 | Arch, Wayland | Windows and screen pictures on Sway | Mouse and keyboard, Hyprland, KDE, GNOME |
 | Windows | Installer, voice and PC control, checked under Wine | The whole app on a real PC |
+| Your phone | Arch with X11 and a phone browser, checked in one network and through a relay | Real iPhones and Android phones, Windows, Wayland (there the desktop asks at the computer before it shares the screen) |
 | Claude, ChatGPT | Full chain, checked with stand-in servers | Daily use with real accounts |
 | Muse | | Everything |
 
