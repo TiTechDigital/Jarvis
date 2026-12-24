@@ -3,9 +3,10 @@
 // directly between the two, encrypted from end to end. The meeting point only passes on the first sealed letters.
 // Nothing is open unless you switched it on, scanned the code at this computer, and know the PIN.
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
-const { promisify } = require('util'), scrypt = promisify(crypto.scrypt);
+const { promisify } = require('util'), scrypt = promisify(crypto.scrypt), lang = require('../lang'), { flat } = require('../lang/flat');
 
 const CODE = 5 * 60000, TRIES = 5, AGAIN = 5 * 60000, QUIET = 60000;   // how long a code is good, wrong PINs, coming back without the PIN, silence of the meeting point
+const HIS = { state: ['what', 'by'], step: ['label'], card: ['title', 'text'], 'not-you': ['text'], trouble: ['text'], bye: ['why'] }, own = (m) => { const o = { ...m }; for (const k of HIS[m.t] || []) if (typeof o[k] === 'string') o[k] = lang.tr(o[k]); if (o.asking) o.asking = own({ ...o.asking, t: 'state' }); return o; };
 const nap = (ms) => new Promise((k) => setTimeout(k, ms)), random = (n = 32) => crypto.randomBytes(n).toString('base64url');
 const boxOf = (token) => crypto.createHash('sha256').update(token).digest('base64url').slice(0, 22);
 /** A letter only somebody with the key can read or write. to: who it is for, so that it cannot be sent back to its writer. */
@@ -75,6 +76,11 @@ class Phone {
       else if (what === 'end') this.end('Ended at the computer.');
     } catch (e) { this.msg = String(e.message || e); } return this.view();
   }
+  /** "Connect my phone". The code itself he shows only after a click: whoever scans it sees this computer. */
+  command(text) {
+    const t = flat(text).replace(/^(?:please|can you|could you|i want to) /, '').replace(/ please$/, ''); if (!/^(?:(?:connect|pair|link|add) (?:my|a|this|the|another) (?:phone|iphone|mobile)|(?:show|make)(?: me)? the code for (?:my|the) phone|(?:use|see|control) (?:you|this computer|my computer|the computer) (?:from|on|with) my (?:phone|iphone|mobile))$/.test(t)) return null;
+    this.page?.(); return { say: !this.server ? 'For that you need a meeting point, a small server where your phone and this computer find each other. Enter its address on this page.' : !this.d.pin ? 'Choose a PIN on this page first. Then I show you the code for your phone.' : 'Press “Show the code” on this page, and scan it with your phone.' };
+  }
   /** A code for one phone and five minutes. The key stands behind the #, and that part of a link is never sent to a server. */
   code() {
     if (!this.server) throw new Error('First enter the address of the meeting point.'); if (!this.d.pin) throw new Error('First choose a PIN.'); if (!this.d.on) { this.d.on = true; this.save(); }
@@ -120,7 +126,8 @@ class Phone {
     if (what === 'answer') return this.answer(c, String(x)).catch((e) => { this.log('phone: ' + e.message); this.drop(c); });
     if (what === 'up') return this.up(c); if (what === 'down') return this.gone(c); if (what === 'got' && x && typeof x === 'object') return this.got(c, x);
   }
-  send(c, m) { this.ui({ t: 'phone', do: 'send', n: c.n, m }); }
+  /** His own words go out in his language. What you said and what the AI answers stay as they are. */
+  send(c, m) { this.ui({ t: 'phone', do: 'send', n: c.n, m: lang.now() ? own(m) : m }); }
   tell(m) { if (this.now) this.send(this.now, m); }
   up(c) {
     if (c.stage !== 'calling') return;
@@ -128,7 +135,7 @@ class Phone {
       if (this.pair?.key !== c.key) return this.bye(c, 'That code was already used. Make a new one at the computer.'); this.pair = null; clearTimeout(this.old);
       const p = { id: random(12), key: random(), name: c.name, at: Date.now(), seen: Date.now(), wrong: 0 }; this.d.phones.push(p); this.save(); c.id = p.id; this.log(`phone: paired ${p.name}`); this.send(c, { t: 'paired', id: p.id, key: p.key, name: this.name() }); return this.open(c);
     }
-    if (this.now?.id === c.id || (this.back?.id === c.id && Date.now() < this.back.until)) return this.open(c); c.stage = 'pin'; this.send(c, { t: 'pin' });
+    if (this.now?.id === c.id || (this.back?.id === c.id && Date.now() < this.back.until)) return this.open(c); c.stage = 'pin'; this.send(c, { t: 'pin', lang: lang.code });
   }
   async pin(c, given) {
     const p = this.d.phones.find((x) => x.id === c.id); if (!p || c.checking) return; c.checking = true; const s = String(given || '').slice(0, 12);
@@ -136,13 +143,13 @@ class Phone {
     const out = () => { if (!this.d.phones.includes(p)) return this.bye(c, 'Too many wrong PINs. Pair this phone again at the computer.'); this.d.phones = this.d.phones.filter((x) => x !== p); this.save(); this.note?.('A phone was locked out', `${p.name} entered a wrong PIN ${TRIES} times. To use it again, pair it again at this computer.`); this.bye(c, 'Too many wrong PINs. Pair this phone again at the computer.'); this.tune(); this.paint(); };
     p.wrong = (p.wrong || 0) + 1; this.save(); if (p.wrong > TRIES) return out(); const h = await scrypt(s, this.d.pin.salt, 32), ok = crypto.timingSafeEqual(h, Buffer.from(this.d.pin.hash, 'base64url')); c.checking = false; if (!this.calls.has(c.n)) return; if (!this.d.phones.includes(p)) return out();
     if (ok) { p.wrong = 0; this.save(); return this.open(c); } this.log(`phone: wrong PIN from ${p.name}, ${p.wrong}`);
-    p.wrong < TRIES ? this.send(c, { t: 'pin', left: TRIES - p.wrong }) : out();
+    p.wrong < TRIES ? this.send(c, { t: 'pin', lang: lang.code, left: TRIES - p.wrong }) : out();
   }
   async open(c) {
     if (this.now && this.now !== c) this.now.id === c.id ? this.gone(this.now, true) : this.bye(this.now, 'Another phone took over.'); this.now = c;   // the same phone again: its old line broke and nobody had noticed yet
     c.stage = 'open'; clearTimeout(c.late); this.back = null; const p = this.d.phones.find((x) => x.id === c.id); if (p) { p.seen = Date.now(); this.save(); }
     this.log(`phone: ${c.name} is connected`); this.sign?.(c.name); const l = this.screens.list(); this.screen = l.some((s) => s.id === this.screen) ? this.screen : l[0]?.id;
-    this.send(c, { t: 'open', name: this.name(), ...this.hello(), screens: l, screen: this.screen }); this.paint(); await this.show(c, true);
+    this.send(c, { t: 'open', lang: lang.code, name: this.name(), ...this.hello(), screens: l, screen: this.screen }); this.paint(); await this.show(c, true);
   }
   /** Which screen the phone sees. */
   async show(c, first) { let source = ''; try { source = await this.screens.source(this.screen); } catch (e) { this.log('phone: ' + e.message); } if (this.now !== c) return; if (!source) this.send(c, { t: 'trouble', text: 'The computer does not let me show its screen.' }); this.ui({ t: 'phone', do: first ? 'open' : 'show', n: c.n, source, sound: !!this.screens.sound }); }

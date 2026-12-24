@@ -1,0 +1,42 @@
+'use strict';
+// He speaks Italian and Albanian too: every text has its translation, and what he tells you to say is understood.
+const t = require('node:test'), a = require('node:assert'), fs = require('fs'), path = require('path');
+const lang = require('../app/lang'), { translator } = require('../app/lang/tr'), D = { it: require('../app/lang/it.json'), sq: require('../app/lang/sq.json') }, { THINGS } = require('../app/main/news');
+const each = (f) => { try { for (const c of ['it', 'sq']) { lang.use(c); f(c, D[c]); } } finally { lang.use('en'); } }, holes = (s) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join();
+
+t('both languages have the same texts, with nothing lost in them', () => {
+  a.deepEqual(Object.keys(D.it), Object.keys(D.sq)); each((c, d) => { for (const [k, v] of Object.entries(d)) { a.ok(v && v.trim(), `${c}: ${k}`); a.equal(holes(v), holes(k), `${c}: ${k}`); } });
+});
+
+t('sentences are turned over whole, piece by piece, and never half', () => {
+  const T = translator({ 'It is open.': 'È aperto.', 'I open {a}.': 'Apro {a}.', 'You have {n} mails.': 'Hai {n} mail.', 'the lights': 'le luci', 'the {a}': '{a}', 'It is {time}.': 'Ore {time}.', '{0} stopped': '{0} si è fermato', 'Marco said {a}': 'Marco ha detto {a}', 'Go on. It resets {a}.': 'Vai avanti. Si azzera alle {a}.' }, { Monday: 'lunedì' }, [], { and: 'e', count: ['uno', 'due', 'tre'] });
+  for (const [en, it] of [['It is open.', 'È aperto.'], ['I open the lights.', 'Apro le luci.'], ['I open the lights and the TV.', 'Apro le luci e TV.'], ['You have 3 mails.', 'Hai 3 mail.'], ['You have three mails.', 'Hai tre mail.'], ['It is open. You have 2 mails.', 'È aperto. Hai 2 mail.'], ['It is 7:30.', 'Ore 7:30.'], ['continue where I stopped', 'continue where I stopped'], ['It resets 2am. It is open.', 'Si azzera alle 2am. È aperto.'], ['Meeting on Monday', 'Meeting on lunedì'], ['Nobody knows this one.', 'Nobody knows this one.'], ['', '']]) a.equal(T(en), it);
+  a.equal(T.known('It is open.'), true); a.equal(T.known('Nobody knows this one.'), false);
+});
+
+t('what he says is in his language', () => {
+  const L = { 'The TV is on.': ['TV: acceso.', 'TV: ndezur.'], 'It is paused.': ['È in pausa.', 'Është në pauzë.'], 'Good. I wake up every day at 6:00.': ['Bene. Mi sveglio ogni giorno alle 6:00.', 'Mirë. Zgjohem çdo ditë në 6:00.'],
+    'I see you, sitting in front of me. Around you I see a phone, two chairs and a cup.': ['Ti vedo, davanti a me. Intorno a te vedo un telefono, due sedie e una tazza.', 'Të shoh, përballë meje. Rreth teje shoh një telefon, dy karrige dhe një filxhan.'],
+    'The notes are ready. One decision, and three things to do. Marco has two and Anna has one.': ['Gli appunti sono pronti. Una decisione e tre cose da fare. Marco ne ha due e Anna ne ha una.', 'Shënimet janë gati. Një vendim dhe tre gjëra për të bërë. Marco ka dy dhe Anna ka një.'] };
+  let n = 0; each((c) => { for (const [en, l] of Object.entries(L)) a.equal(lang.tr(en), l[n], c); n++; }); a.equal(lang.tr('It is paused.'), 'It is paused.');
+});
+
+t('everything he suggests himself he also understands', () => each((c) => {
+  for (const x of THINGS) { const said = lang.tr(x.ask); a.notEqual(said, x.ask, `${c}: ${x.ask}`); a.ok(lang.hear(said) || lang.big(said) || lang.wish(said), `${c}: ${said}`); }
+}));
+
+t('simple wishes become the command he knows, with your names as you said them', () => {
+  const S = { it: { 'Apri Spotify': 'open Spotify', 'Jarvis, che ore sono?': /time/, 'Alza il volume': /volume|louder/, 'Annulla la missione': /mission/, 'Riprendi da dove ero': 'continue where I stopped' }, sq: { 'Hap Spotify': 'open Spotify', 'Sa është ora?': /time/, 'Vazhdo ku e lashë': 'continue where I stopped' } };
+  each((c) => { for (const [s, w] of Object.entries(S[c])) { const h = lang.hear(s.replace(/^Jarvis, /, '')); a.ok(h, `${c}: ${s}`); if (w instanceof RegExp) a.match(h, w); else a.equal(h.toLowerCase(), w.toLowerCase()); } a.equal(lang.hear(c === 'it' ? 'Cosa pensi della filosofia di Kant?' : 'Çfarë mendon për filozofinë e Kantit?'), null); });
+});
+
+t('the language can be changed by voice, from every language', () => {
+  try { for (const [c, s, w] of [['en', 'speak Italian', 'it'], ['en', 'speak Albanian', 'sq'], ['it', 'Parla inglese', 'en'], ['it', 'Parla albanese', 'sq'], ['sq', 'Fol anglisht', 'en'], ['sq', 'Fol italisht', 'it']]) { lang.use(c); a.equal(lang.wish(s), w, s); } } finally { lang.use('en'); }
+  a.match(fs.readFileSync(path.join(__dirname, '../app/main/main.js'), 'utf8'), /core\.language = speakIn/);
+});
+
+t('the page on the phone has every text in both languages', async () => {
+  const src = fs.readFileSync(path.join(__dirname, '../meet/page/tongue.js'), 'utf8'), app = fs.readFileSync(path.join(__dirname, '../meet/page/app.js'), 'utf8') + fs.readFileSync(path.join(__dirname, '../meet/page/link.js'), 'utf8') + fs.readFileSync(path.join(__dirname, '../meet/page/index.html'), 'utf8');
+  const TEXT = new Function(`${/const TEXT = \{[\s\S]*?\n\};/.exec(src)[0]} return TEXT;`)(), en = new Set([...Object.keys(TEXT.it), ...Object.keys(TEXT.sq)]); for (const k of en) if (k !== 'Enter') for (const c of ['it', 'sq']) { a.ok(TEXT[c][k], `${c}: ${k}`); a.equal(holes(TEXT[c][k]), holes(k)); }
+  for (const m of app.matchAll(/(?:Trouble\(|\.textContent = |door\(|say\(|cover\(|broke\()'([A-Z][^']+)'/g)) a.ok(en.has(m[1]), m[1]); for (const m of app.matchAll(/aria-label="([^"]+)"|placeholder="([^"]+)"/g)) a.ok(en.has(m[1] || m[2]), m[0]);
+});

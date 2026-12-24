@@ -2,7 +2,7 @@
 // Records what he says before his voice is downloaded, in Italian and Albanian. English: lines.js
 //   node tongues.js <it|sq> <Kokoro folder> <Supertonic or Edon folder> <work folder>
 const { execFileSync } = require('child_process'), fs = require('fs'), path = require('path'), s = require('../app/node_modules/sherpa-onnx-node'), { mouth } = require('../app/voice/build'), { aloud } = require('../app/voice/aloud');
-const [, , lang, OLD, NEW, WORK] = process.argv, OUT = path.join(__dirname, '..', 'app', 'ui', 'voices', lang); fs.mkdirSync(OUT, { recursive: true });
+const [, , lang, OLD, NEW, WORK] = process.argv, OUT = path.join(__dirname, '..', 'app', 'ui', 'voices', lang); for (const d of [OUT, WORK]) fs.mkdirSync(d, { recursive: true });
 const TEXT = {
   it: { wake: { a: 'Porto tutto online.', v1: 'Voce.', v2: 'Udito.', v3: 'Memoria.', v4: 'Mente.', morning: 'Buongiorno.', afternoon: 'Buon pomeriggio.', evening: 'Buonasera.', c: 'Io sono Jarvis.', d: 'Tutti i sistemi sono online.', e: 'Da dove cominciamo?' },
     sample: 'La tua riunione è alle tre, quindi ho spostato il pranzo. Vuoi che avvisi Anna?', brain: 'Adesso collegami a un cervello. Basta un abbonamento che hai già.', ready: 'Non mi serve altro. Da adesso, di\u2019 solo il mio nome.', name: 'Come ti devo chiamare?', voice: 'Questa è la mia voce. Se ne preferisci un\u2019altra, sceglila qui.', hello: (h) => `${h} Io sono Jarvis.` },

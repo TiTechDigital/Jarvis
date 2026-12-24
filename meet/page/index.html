@@ -20,11 +20,11 @@
   <button class="quiet" id="back" hidden>Cancel</button>
 </main>
 <main id="live" hidden>
-  <header><b id="pc"></b><div id="screens" role="group" aria-label="Screens"></div><button class="quiet" id="end">Disconnect</button></header>
+  <header><b id="pc" translate="no"></b><div id="screens" role="group" aria-label="Screens"></div><button class="quiet" id="end">Disconnect</button></header>
   <div id="glass"><video id="view" muted autoplay playsinline aria-label="The screen of your computer"></video><p id="cover" role="status"></p></div>
   <canvas class="thread" aria-hidden="true"></canvas>
-  <section id="words"><p id="now" role="status"></p><p id="you"></p><p id="reply" aria-live="polite"></p><pre id="card" hidden></pre><ol id="steps"></ol></section>
-  <div id="ask" role="alertdialog" aria-labelledby="ask-what" hidden><p id="ask-by"></p><p id="ask-what"></p><div class="row"><button id="yes">Yes, do it</button><button id="no">No</button><button id="always" hidden>Auto accept</button></div><p id="ask-hint"></p></div>
+  <section id="words"><p id="now" role="status"></p><p id="you" translate="no"></p><p id="reply" translate="no" aria-live="polite"></p><pre id="card" translate="no" hidden></pre><ol id="steps" translate="no"></ol></section>
+  <div id="ask" role="alertdialog" aria-labelledby="ask-what" hidden><p id="ask-by" translate="no"></p><p id="ask-what" translate="no"></p><div class="row"><button id="yes">Yes, do it</button><button id="no">No</button><button id="always" hidden>Auto accept</button></div><p id="ask-hint"></p></div>
   <footer>
     <div id="keys" role="group" aria-label="Keys for the computer" hidden></div>
     <div id="dock">

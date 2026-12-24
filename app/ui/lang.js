@@ -1,9 +1,10 @@
 'use strict';
 // Shows his windows in the language of the owner. The code writes English, and this turns it over as soon as it is on the page,
 // before anybody sees it. What belongs to you or comes from the AI stands inside translate="no" and is never touched.
+// A program window knows no Albanian dates, so there they are written the English way and turned over like everything else.
 (() => {
   const L = window.him?.lang || { code: 'en', locale: 'en-GB' }, tr = L.text ? window.translator(L.text, L.words || {}, L.fixes || [], L.more || {}) : null;
-  window.lang = L.code; window.locale = L.locale; window.tr = tr || ((s) => s); if (!tr) return; document.documentElement.lang = L.code;
+  window.lang = L.code; window.locale = Intl.DateTimeFormat.supportedLocalesOf(L.locale).length ? L.locale : 'en-GB'; window.tr = tr || ((s) => s); if (!tr) return; document.documentElement.lang = L.code;
   const ATTR = ['aria-label', 'placeholder', 'title', 'alt'], mine = new WeakMap(), SKIP = /^(SCRIPT|STYLE|TEXTAREA)$/;
   const yours = (e) => !e || SKIP.test(e.nodeName) || !!e.closest('[translate=no]');
   const text = (n) => { const s = n.data; if (s === mine.get(n) || !/[A-Za-z]/.test(s) || yours(n.parentElement)) return; const r = tr(s); if (r !== s) { mine.set(n, r); n.data = r; } };

@@ -11,6 +11,8 @@ const known = (c) => Object.hasOwn(NAMES, c);
 const use = (c) => { code = known(c) ? c : 'en'; return code; };
 /** The language of the computer, if he speaks it. */
 const guess = (locale) => { const c = String(locale || '').toLowerCase().split(/[-_]/)[0]; return known(c) ? c : 'en'; };
+/** What an AI is told whose words the owner reads or hears: which of them have to be in his language. Empty in English. */
+const want = (what) => (code === 'en' ? '' : `The owner speaks ${IN_ENGLISH[code]}: ${what} in natural, everyday ${IN_ENGLISH[code]}.`);
 const tr = (s) => { const l = now(); return l ? l.tr(s) : s; };
 
 /** Your words, as the English command he knows. Null when it is nothing simple: then the big brain reads it as you said it.
@@ -37,4 +39,4 @@ function wish(text) {
   for (const [c, w] of Object.entries(WISH)) if (new RegExp(`^(?:(?:can|could|will) you )?(?:speak|talk|switch to|change to|use|answer(?: me)?(?: in)?|(?:set|change)(?: the| your)? language to|parla(?:mi)?|puoi parlare|rispondi(?:mi)?|passa a(?:ll')?|usa l'|cambia(?: la)? lingua in|fol|flit|a mund te flasesh|pergjigju|kalo ne|perdor|ndrysho gjuhen ne) ?(?:in |ne )?(?:${w})(?: language)?$`).test(t)) return c;
   return null;
 }
-module.exports = { NAMES, IN_ENGLISH, LOCALE, use, now, tr, hear, big, wish, guess, known, get code() { return code; }, get locale() { return LOCALE[code]; }, window: () => ({ code, locale: LOCALE[code], text: now()?.text || null, words: now()?.words || null, fixes: now()?.fixes || null, more: now()?.more || null }) };
+module.exports = { NAMES, IN_ENGLISH, LOCALE, use, now, want, tr, hear, big, wish, guess, known, get code() { return code; }, get locale() { return LOCALE[code]; }, window: () => ({ code, locale: LOCALE[code], text: now()?.text || null, words: now()?.words || null, fixes: now()?.fixes || null, more: now()?.more || null }) };

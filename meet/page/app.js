@@ -1,4 +1,4 @@
-import { Link, Trouble } from './link.js'; import { Touch, changes } from './touch.js';
+import { Link, Trouble } from './link.js'; import { Touch, changes } from './touch.js'; import { begin, speak } from './tongue.js';
 const $ = (s) => document.querySelector(s), el = (t, x = {}, ...k) => { const e = document.createElement(t); Object.assign(e, x); e.append(...k); return e; }, still = matchMedia('(prefers-reduced-motion: reduce)');
 const hour = () => { const h = new Date().getHours(); document.body.dataset.hour = h >= 5 && h < 12 ? 'morning' : h >= 12 && h < 18 ? 'afternoon' : h >= 18 && h < 22 ? 'evening' : 'night'; document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.body).getPropertyValue('--sky').trim(); }; hour(); setInterval(hour, 60000);
 
@@ -8,10 +8,13 @@ let code = null, now = null, tries = 0, again = 0, live = false, state = 'idle',
 { const m = /^#p=([\w-]{22})\.([\w-]{43})$/.exec(location.hash); if (m) code = { box: m[1], key: m[2], id: 'new', name: 'your computer' }; if (location.hash) history.replaceState(null, '', location.pathname); }   // the key does not stay in the address or the history
 async function phoneName() { const u = navigator.userAgent; try { const m = (await navigator.userAgentData?.getHighEntropyValues(['model']))?.model; if (m) return m; } catch {} return /iPhone/.test(u) ? 'iPhone' : /iPad|Macintosh/.test(u) && navigator.maxTouchPoints > 1 ? 'iPad' : /Android/.test(u) ? 'Android phone' : /Windows/.test(u) ? 'Windows computer' : /Mac/.test(u) ? 'Mac' : 'Phone'; }
 
+// ---- the language: what he speaks on the computer. Before the first time, the one of the phone. ------
+const tongue = (c) => { if (!c) return; try { localStorage.setItem('language', c); } catch {} speak(c); }; begin((() => { try { return localStorage.getItem('language'); } catch { return ''; } })() || navigator.language);
+
 // ---- the door -------------------------------------------------------------------------------
 function door(title, about = '', x = {}) {
   live = false; $('#live').hidden = true; $('#door').hidden = false; document.body.dataset.state = 'idle'; $('#title').textContent = title; $('#about').textContent = about; $('#pin').hidden = !x.pin; $('#go').hidden = !x.go; if (x.go) { $('#go').textContent = x.go[0]; $('#go').onclick = x.go[1]; } $('#back').hidden = !x.back; $('#back').onclick = x.back || null;
-  $('#pcs').replaceChildren(...(x.list || []).map((p) => { const b = el('button', { textContent: p.name, onclick: () => connect(p) }), f = el('button', { className: 'quiet', textContent: 'Forget' }); b.setAttribute('aria-label', `Connect to ${p.name}`); f.setAttribute('aria-label', `Forget ${p.name}`); f.onclick = () => { if (!f.dataset.sure) { f.dataset.sure = 1; f.textContent = 'Really?'; setTimeout(() => { delete f.dataset.sure; f.textContent = 'Forget'; }, 3000); return; } store.save(store.list.filter((q) => q.id !== p.id)); start(); }; return el('li', {}, b, f); }));
+  $('#pcs').replaceChildren(...(x.list || []).map((p) => { const b = el('button', { textContent: p.name, translate: false, onclick: () => connect(p) }), f = el('button', { className: 'quiet', textContent: 'Forget' }); b.setAttribute('aria-label', `Connect to ${p.name}`); f.setAttribute('aria-label', `Forget ${p.name}`); f.onclick = () => { if (!f.dataset.sure) { f.dataset.sure = 1; f.textContent = 'Really?'; setTimeout(() => { delete f.dataset.sure; f.textContent = 'Forget'; }, 3000); return; } store.save(store.list.filter((q) => q.id !== p.id)); start(); }; return el('li', {}, b, f); }));
 }
 function start(about = '') {
   clearTimeout(again); const l = store.list;
@@ -36,7 +39,7 @@ const link = new Link({
   picture: (s) => { $('#view').srcObject = s; $('#view').play().catch(() => {}); }, voice: (s) => { $('#voice').srcObject = s; $('#voice').play().catch(() => { deaf = true; }); }, lost: broke,
   got(m) {
     switch (m.t) {
-      case 'pin': door('Your PIN.', m.left ? `That was not it. ${m.left === 1 ? 'One try' : `${m.left} tries`} left.` : `To unlock ${now?.name || 'your computer'}.`, { pin: true, back: hangUp }); $('#pin-in').focus(); break;
+      case 'pin': tongue(m.lang); door('Your PIN.', m.left ? `That was not it. ${m.left === 1 ? 'One try' : `${m.left} tries`} left.` : `To unlock ${now?.name || 'your computer'}.`, { pin: true, back: hangUp }); $('#pin-in').focus(); break;
       case 'paired': { now = { box: now.box, id: m.id, key: m.key, name: m.name || 'My computer' }; code = null; if (!store.save([...store.list.filter((p) => p.box !== now.box), now])) unsaved = true; break; }
       case 'open': opened(m); break; case 'ears': ears = m.on; paint(); break; case 'screens': screens = m.list; screen = m.id; paintScreens(); break; case 'screen': screen = m.id; paintScreens(); break;
       case 'bye': now = null; link.close(); shut(); start(m.why || 'Your computer ended it.'); break; case 'locked': cover(m.on ? 'Your computer is locked. Unlock it there: a phone may not do that.' : ''); break; case 'trouble': say(m.text, 6000); break; default: his(m);
@@ -45,7 +48,7 @@ const link = new Link({
 });
 let deaf = false, unsaved = false;
 function opened(m) {
-  tries = 0; live = true; wake = m.wake || 'Jarvis'; ears = m.hears !== false; screens = m.screens || []; screen = m.screen; $('#door').hidden = true; $('#live').hidden = false; $('#pc').textContent = m.name; cover($('#view').videoWidth ? '' : 'Waiting for the picture'); paintScreens(); his({ t: 'state', state: m.state, ...m.asking }); lay(); stayOn(); if (mic.on) listen(true);
+  tongue(m.lang); tries = 0; live = true; wake = m.wake || 'Jarvis'; ears = m.hears !== false; screens = m.screens || []; screen = m.screen; $('#door').hidden = true; $('#live').hidden = false; $('#pc').textContent = m.name; cover($('#view').videoWidth ? '' : 'Waiting for the picture'); paintScreens(); his({ t: 'state', state: m.state, ...m.asking }); lay(); stayOn(); if (mic.on) listen(true);
   if (unsaved) say('This browser forgets pages in private mode. Open the page in a normal window to stay paired.', 9000);
 }
 function paintScreens() { $('#screens').replaceChildren(...(screens.length > 1 ? screens.map((s, i) => { const b = el('button', { textContent: i + 1, onclick: () => link.send({ t: 'screen', id: s.id }) }); b.setAttribute('aria-label', s.name); b.setAttribute('aria-pressed', s.id === screen); return b; }) : [])); }

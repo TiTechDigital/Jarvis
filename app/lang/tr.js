@@ -41,11 +41,13 @@
     const number = (t) => { const i = COUNT.indexOf(lower(t)); return i < 0 || !more.count ? null : /^[A-Z]/.test(t) ? upper(more.count[i]) : more.count[i]; };
     /** A piece inside a sentence: translated when it is one of his own, left alone when it is a name, a file or your words. */
     const part = (s, deep) => { const t = tidy(s); if (!t) return s; if (!/[A-Za-z]/.test(t)) return swap(t); const l = parts(t), r = number(t) ?? (l.length > 1 && deep < 3 ? best([() => one(t, deep), () => many(l, deep)]) : one(t, deep)) ?? row(t, deep); if (r !== null) return s.replace(t, () => r); const e = /^(.*?)([.,:;!?]+)$/s.exec(t), q = e && one(e[1], deep); return q ? q + e[2] : day(s); };
+    /** A sentence, or two of them held together by "and". */
+    const line = (s, deep) => { const x = one(s, deep); if (x !== null) return x; const e = /^(.*?)([.!?]*)$/s.exec(s), r = row(e[1], deep); return r === null ? null : r + e[2]; };
     // Several sentences: whole pieces first, unless a pattern has swallowed a sentence that has its own translation.
     const best = (l) => { let r = null, n = Infinity; for (const t of l) { const x = t(); if (x === null) continue; const k = rest(x); if (k < n) { r = x; n = k; } if (!k) break; } return r; };
-    const many = (l, deep) => { const out = []; let hit = false; for (let i = 0; i < l.length;) { let size = 1; const x = best(Array.from({ length: Math.min(4, l.length - i) }, (_, k) => k + 1).reverse().map((n) => () => { const y = one(l.slice(i, i + n).join(' '), deep); if (y !== null) tried.set(y, n); return y; })); if (x !== null) { size = tried.get(x) || 1; hit = true; } out.push(x ?? l[i]); tried.clear(); i += size; } return hit ? out.join(' ') : null; }, tried = new Map();
+    const many = (l, deep) => { const out = []; let hit = false; for (let i = 0; i < l.length;) { let size = 1; const x = best(Array.from({ length: Math.min(4, l.length - i) }, (_, k) => k + 1).reverse().map((n) => () => { const y = (n === 1 ? line : one)(l.slice(i, i + n).join(' '), deep); if (y !== null) tried.set(y, n); return y; })); if (x !== null) { size = tried.get(x) || 1; hit = true; } out.push(x ?? l[i]); tried.clear(); i += size; } return hit ? out.join(' ') : null; }, tried = new Map();
     const all = (text) => {
-      const s = tidy(text); if (!s || !/[A-Za-z]/.test(s)) return null; const l = parts(s), r = best([() => one(s, 0), ...(l.length > 1 ? [() => many(l, 0)] : [])]); if (r !== null) return r;
+      const s = tidy(text); if (!s || !/[A-Za-z]/.test(s)) return null; const l = parts(s), r = best([() => (l.length > 1 ? one : line)(s, 0), ...(l.length > 1 ? [() => many(l, 0)] : [])]); if (r !== null) return r;
       const d = day(s); return d === s ? null : d;
     };
     /** The text in his language, or as it was. known tells whether anything was found, for the check that nothing is missing. */

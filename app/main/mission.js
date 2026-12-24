@@ -19,7 +19,7 @@ function resetAt(text, now = new Date()) {
 
 /** What the planner is told. It only thinks, it has no hands. */
 const planner = ({ name = 'Jarvis', system = '' }) => `You plan work for ${name}, an assistant on its owner's computer${system ? ` (${system})` : ''}. The owner says a wish, usually by voice. ${name} hands your steps one after the other to Claude Code, which builds them in one project folder, and checks after each one that it really works. You only plan or write text; you cannot touch the computer.
-When you are asked for a plan, answer with one JSON object and nothing else. When you are asked to find something out or to write a text, answer with that text only, in plain Markdown, and say where facts come from. Never invent facts, prices, addresses or reviews.`;
+When you are asked for a plan, answer with one JSON object and nothing else. When you are asked to find something out or to write a text, answer with that text only, in plain Markdown, and say where facts come from. Never invent facts, prices, addresses or reviews.${lang.want('write "title", "question", "assume", the titles of the steps and every text the owner reads').replace(/^(?=.)/, '\n')}`;
 const ASK = ({ wish, known, projects, example, today }) => `Make the plan for this wish: "${wish}"
 ${today ? `Today is ${today}.\n` : ''}${known.length ? `Known about the owner:\n${known.map((x) => `- ${x}`).join('\n')}\n` : ''}${projects.length ? `Projects that already exist: ${projects.join(', ')}. Use one of these names only if the wish is clearly about it.\n` : ''}${example ? `A plan that worked for something similar, as an example:\n${example}\n` : ''}
 Answer with exactly this JSON:
