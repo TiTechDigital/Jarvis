@@ -5,7 +5,7 @@ function hide() { clearTimeout(off); if (hot) him.ask('badge', 'touch', hot = fa
 const resting = () => !ears ? 'He is still waking up' : mic.ok ? `I can hear you. Say “${wake}”` : mic.why || 'I cannot hear you. Open me to choose a microphone';
 him.on((m) => {
   switch (m.t) {
-    case 'state': { const old = st; st = m.state; if (st === 'listening' && old !== 'listening') show('I am listening', 'soft'); else if (st === 'asking') show(m.what ? `${m.by ? m.by + ': ' : ''}${m.what}?` : 'I need your answer', 'ask'); else if (st === 'stopped') show('Stopped', 'soft', false, 1200); else if (st === 'idle' || st === 'off') { if (was) { clearTimeout(off); off = setTimeout(hide, was === 'reply' ? 2600 : 900); } } break; }
+    case 'state': { const old = st; st = m.state; if (st === 'listening' && old !== 'listening') show('I am listening', 'soft'); else if (st === 'asking') $('#always').hidden = !m.auto, show(m.what ? `${m.by ? m.by + ': ' : ''}${m.what}?` : 'I need your answer', 'ask'); else if (st === 'stopped') show('Stopped', 'soft', false, 1200); else if (st === 'idle' || st === 'off') { if (was) { clearTimeout(off); off = setTimeout(hide, was === 'reply' ? 2600 : 900); } } break; }
     case 'heard': case 'you': show(m.text, m.live ? 'you live' : 'you'); break;
     case 'answered': hide(); break;
     case 'step': if (m.state === 'run' && st !== 'asking') show(m.label, 'step', true); break;
@@ -15,4 +15,4 @@ him.on((m) => {
     case 'settings': wake = m.view.settings.wake; break;
   }
 });
-x.onclick = () => him.ask('stop'); $('#yes').onclick = () => him.ask('answer', true); $('#no').onclick = () => him.ask('answer', false); him.ask('hello').then((v) => { wake = v.settings.wake; ears = v.ready.ears; mic = v.mic || mic; });
+x.onclick = () => him.ask('stop'); $('#yes').onclick = () => him.ask('answer', true); $('#no').onclick = () => him.ask('answer', false); $('#always').onclick = () => him.ask('answer', 'always'); him.ask('hello').then((v) => { wake = v.settings.wake; ears = v.ready.ears; mic = v.mic || mic; });

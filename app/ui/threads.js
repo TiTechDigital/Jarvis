@@ -53,11 +53,14 @@ precision highp float; in vec2 p; out vec4 o; uniform vec3 sa, sb, ca, tone; uni
 void main(){ vec3 c=mix(sb,sa,smoothstep(-1.,1.,p.y)); float d=length(vec2(p.x*.55,(p.y-cy)*1.25)); c+=mix(ca,tone,tint)*exp(-d*d*3.2)*.085*open;
   c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/200.; o=vec4(c,1.); }`;
 
+/** Without a graphics card the processor has to draw every picture. Then a few threads must do, a few times a second. */
+const slow = (gl) => { const x = gl.getExtension('WEBGL_debug_renderer_info'); return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER))); };
+
 export class Threads {
   constructor(canvas, { count = 96, points = 520, wide = 5, size = 1 } = {}) {
     Object.assign(this, { cv: canvas, N: count, M: points, wide, t: 0, level: 0, spec: new Float32Array(33), mode: 'idle', birth: 1, open: 1, mark: -1, relief: 0, tint: 0, tone: [1, 1, 1], look: [0, 0], lookWant: [0, 0], cy: 0, scale: size, tweens: new Map(), word: '', until: 0 });
     this.w = MODES.map((_, i) => i ? 0 : 1); this.spot = [0, size]; this.still = matchMedia('(prefers-reduced-motion: reduce)').matches; this.dye();
-    const gl = this.gl = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'low-power' }); if (gl) this.setup(gl); else this.flat = canvas.getContext('2d');
+    const gl = this.gl = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'low-power' }); if (gl) { if (slow(gl)) Object.assign(this, { soft: true, fine: .5, N: Math.min(count, 44), M: Math.min(points, 120) }); this.setup(gl); } else this.flat = canvas.getContext('2d');
     canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.dead = true; }); canvas.addEventListener('webglcontextrestored', () => { this.setup(gl); this.dead = false; if (this.word) this.spell(); });
     new ResizeObserver(() => this.size()).observe(canvas); this.size();
   }
@@ -72,7 +75,7 @@ export class Threads {
     this.tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, this.tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
   }
-  size() { const r = this.dpr = Math.min(devicePixelRatio || 1, 2) * (this.fine || 1), w = Math.max(2, Math.round(this.cv.clientWidth * r)), h = Math.max(2, Math.round(this.cv.clientHeight * r)); if (this.cv.width !== w || this.cv.height !== h) { this.cv.width = w; this.cv.height = h; if (this.word) this.spell(); } }
+  size() { const r = this.dpr = Math.min(devicePixelRatio || 1, 2) * (this.fine || 1), w = Math.max(2, Math.round(this.cv.clientWidth * r)), h = Math.max(2, Math.round(this.cv.clientHeight * r)); if (this.cv.width !== w || this.cv.height !== h) { this.cv.width = w; this.cv.height = h; if (this.word) this.spell(); if (this.going && !this.rest) this.draw(); } }   // a new size wipes the picture, so it is drawn again at once
   set(mode, tone) { this.mode = MODES.includes(mode) ? mode : 'idle'; this.hue = tone && TONE[tone] ? rgb(TONE[tone]) : null; if (!['speaking', 'idle', 'thinking'].includes(this.mode)) this.hide(); }
   /** Moves the bundle: height from -1 (bottom) to 1 (top), and size. */
   place(y, size) { this.spot = [y, size]; }
@@ -110,7 +113,8 @@ export class Threads {
     for (let i = 0; i < n; i++) { const v = i / (n - 1) * 2 - 1; c.beginPath(); for (let j = 0; j <= 90; j++) { const u = j / 45 - 1, e = Math.exp(-u * u * 3.2), s = this.spec[Math.min(32, Math.floor(Math.abs(u) * 32))], q = .33 * Math.cos(.45 + 1.1 * Math.sin(u * 1.5 + T * .21)) * (1 - talk - hear) + talk * (.05 + s * .6) + hear * (.05 + (.3 + near * .3) * e); if ((u + 1) / 2 > this.birth) break; c.lineTo((u + 1) / 2 * W, mid - (v * q + .08 * Math.sin(u * 2.1 + T * .3) * (1 - talk - hear)) * k * this.open); } c.stroke(); }
     if (this.relief > .02) { const s = Math.min(H * .2, W * .9 / Math.max(3, this.word.length)); c.font = `640 ${s}px "Mona Sans", sans-serif`; c.textAlign = 'center'; c.fillStyle = hex(hue, this.relief); c.fillText(this.word, W / 2, mid + s * .35); }
   }
-  run() { let last = performance.now(); const tick = (n) => { requestAnimationFrame(tick); if (document.hidden || this.rest || this.unseen) { last = n; return; } const calm = ['idle', 'asking', 'stopped'].includes(this.mode) && !this.word && !this.tweens.size && Math.abs(this.cy - this.spot[0]) < .004, gap = Math.max(calm ? 1000 / 30 : 1000 / 60, this.pause || 0); if (n - last < gap - 2) return; const dt = Math.min(.1, (n - last) / 1000); last = n; this.before?.(); this.step(dt); if (n - (this.asked || 0) < (this.asked ? 2500 : 700) || !this.gl) return this.draw(); this.asked = n; const t = performance.now(); this.draw(); this.gl.readPixels(0, 0, 1, 1, this.gl.RGBA, this.gl.UNSIGNED_BYTE, new Uint8Array(4)); this.easy(performance.now() - t); }; requestAnimationFrame(tick); }
+  /** At rest he moves so slowly that fewer pictures look the same. */
+  run() { this.going = true; let last = performance.now(); const tick = (n) => { requestAnimationFrame(tick); if (document.hidden || this.rest || this.unseen) { last = n; return; } const calm = ['idle', 'asking', 'stopped'].includes(this.mode) && !this.word && !this.tweens.size && Math.abs(this.cy - this.spot[0]) < .004, gap = Math.max(calm ? 1000 / (this.soft ? 8 : document.hasFocus() ? 24 : 12) : 1000 / (this.soft ? 15 : 60), (calm ? 2 : 1) * (this.pause || 0)); if (n - last < gap - 2) return; const dt = Math.min(.1, (n - last) / 1000); last = n; this.before?.(); this.step(dt); if (n - (this.asked || 0) < (this.asked ? 2500 : 700) || !this.gl) return this.draw(); this.asked = n; const t = performance.now(); this.draw(); this.gl.readPixels(0, 0, 1, 1, this.gl.RGBA, this.gl.UNSIGNED_BYTE, new Uint8Array(4)); this.easy(performance.now() - t); }; requestAnimationFrame(tick); }
   /** Now and then he measures how long one picture takes. On a computer without a good graphics card the processor draws it, and then his voice
       would stutter while he speaks. So there the picture gets a little coarser and comes less often. The voice matters more. */
   easy(ms) { this.ms = this.ms ? this.ms * .5 + ms * .5 : ms; this.pause = this.ms > 6 ? Math.min(90, this.ms * 4) : 0; if (this.ms > 14 && (this.fine || 1) > .5) { this.fine = Math.max(.5, (this.fine || 1) * .75); this.size(); } }

@@ -5,6 +5,14 @@ On first start he downloads his voice and hearing once, about 620 MB with Robert
 
 The program is now called **TiJarvis**. The one you talk to is still Jarvis: say "Jarvis", as before. An update keeps your name, settings, voices and notes.
 
+## New in 1.6.0
+
+- **He wakes up by himself.** "Wake me up at 7." "Wake up at 3 at night and run the backup script." "Every day at 8 open Gmail." He gets the computer out of sleep, does it, and lets it sleep again when nobody is there. An alarm rings until you answer, and "five more minutes" works. Everything is in Settings, Wake-ups. A computer that is shut down completely cannot be woken.
+- **Scripts from Claude.** When Claude writes a script that should run at a set time, he takes it over: he shows it to you, asks once, and runs it from then on. When somebody changes the script, he asks again. You can also put scripts into his folder "Wake-ups" yourself.
+- **Auto accept.** Say "auto accept", or switch it on in Settings, Control, and Claude's questions while coding are answered with yes, PowerShell too. He shows you each one. Before something is deleted, published or shut down he still asks. "Stop auto accept" switches it off.
+- **Much lighter on your computer.** The two small bars in his window made it redraw itself all day, and at every start he made his ready phrases anew. Both are gone. He also reads along less while you talk, so your sentence is read sooner.
+- **A lighter hearing.** Settings, Voice and hearing: it reads about twice as fast and needs a quarter of the memory, but knows only English. On a slow computer he offers it by himself, once.
+
 ## New in 1.5.0
 
 - **He updates himself.** When a new version is there he asks you. Say yes, and he downloads it, checks that the file is the real one, installs it and comes back. You can also say "update yourself", or switch it off in Settings, Control. This version you still install by hand, once.

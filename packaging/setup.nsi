@@ -87,6 +87,8 @@ SectionEnd
 Section "Uninstall"
   nsExec::Exec 'taskkill /IM Jarvis.exe /F'
   Pop $0
+  nsExec::Exec 'schtasks /Delete /TN "TiJarvis wake" /F'
+  Pop $0
   Sleep 600
   Delete "$SMPROGRAMS\TiJarvis.lnk"
   Delete "$DESKTOP\TiJarvis.lnk"

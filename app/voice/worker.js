@@ -4,6 +4,8 @@
 const path = require('path'), fs = require('fs'), os = require('os');
 const s = require('sherpa-onnx-node'), { aloud } = require('./aloud'), { Self, Volume } = require('./self');
 const port0 = process.parentPort, RATE = 16000;
+// Listening and speaking come before everything else on the computer. Linux allows that only to administrators.
+try { os.setPriority(os.constants.priority.PRIORITY_ABOVE_NORMAL); } catch {}
 const threads = Math.max(2, Math.min(4, Math.floor((os.cpus().length || 4) / 2)));
 
 let ui = null, vad = null, ear = null, mouth = null, spot = null, spotS = null, cfg = {}, hearing = true;
@@ -57,9 +59,9 @@ async function loadMouth(dir, k) {
   });
   mouth = made; kind = k; spoken = a; mouthDir = dir;
 }
-let earLine = Promise.resolve(), cost = 250;
+let earLine = Promise.resolve(), cost = 250, reads = 0, toldSlow = false;
 const hear = (samples) => (earLine = earLine.then(async () => {
-  const t = Date.now(), st = ear.createStream(); st.acceptWaveform({ sampleRate: RATE, samples }); const r = await ear.decodeAsync(st); cost = cost * 0.6 + (Date.now() - t) * 0.4;
+  const t = Date.now(), st = ear.createStream(); st.acceptWaveform({ sampleRate: RATE, samples }); const r = await ear.decodeAsync(st); cost = cost * 0.6 + (Date.now() - t) * 0.4; if (++reads > 6 && cost > 900 && !toldSlow) { toldSlow = true; tell({ t: 'slow', ms: cost }); }
   return (r?.text ?? ear.getResult(st).text ?? '').trim();
 }, () => ''));
 
@@ -96,8 +98,9 @@ function onAudio(chunk, out, plain, untouched) {
     const r = size(chunk); top = Math.max(top, r); if (r > top * 0.12) { lastLoud = total; early = null; }
     else if (!early && total - lastLoud > RATE * 0.17 && total - from > RATE * 1.35 && Date.now() - earlyAt > 300) { earlyAt = Date.now(); peeked = total; early = { p: hear(cut(from, total)), to: total }; }
   }
+  // Not once you have gone quiet: then the whole sentence is read, and it must not have to wait for this.
   // While you talk he already reads along, for live captions and so you can interrupt him.
-  if (on && !own && cfg.peek && !peeking && !early && total - peeked > Math.max(0.4, cost * 2 / 1000) * RATE && total - from > RATE * 0.55 && total - from < RATE * 9) {
+  if (on && !own && cfg.peek && !peeking && !early && total === lastLoud && total - peeked > Math.max(0.4, cost * 3 / 1000) * RATE && total - from > RATE * 0.55 && total - from < RATE * 9) {
     peeking = true; peeked = total; const mine = turn; hear(cut(from, total)).then((text) => { peeking = false; if (mine === turn && speechOn && text) tell({ t: 'partial', text }); });
   }
   while (!vad.isEmpty()) {
@@ -155,7 +158,22 @@ function say(id, seq, text, last) {
     }
   }).catch((e) => { tell({ t: 'fault', what: 'voice', msg: String(e.message || e) }); out = out.then(() => { if (mine === epoch) ui?.postMessage({ t: 'pcm', id, seq, rate: 24000, samples: new Float32Array(0), text, last }); }); }).finally(() => { waiting--; });
 }
-async function prepare(list) { for (const t of list) { while (waiting || speechOn || Date.now() < calm) await new Promise((k) => setTimeout(k, 400)); if (!mouth) return; await (chain = chain.then(() => make(t)).catch(() => {})); await new Promise((k) => setTimeout(k, 60)); } }
+// The phrases he says all the time are made once and kept on the disk. Making them again at every start kept the processor busy for the first half minute.
+const crypto = require('crypto'), fsp = require('fs/promises'), slip = (t) => path.join(cfg.phrases, crypto.createHash('sha1').update(tag(t)).digest('hex') + '.pcm');
+async function kept(t) {
+  const b = await fsp.readFile(slip(t)).catch(() => null); if (!b || b.length < 6 || b.length % 2) return false; const rate = b.readUInt32LE(0), n = (b.length - 4) / 2; if (rate < 8000 || rate > 96000) return false;
+  const x = new Float32Array(n); for (let i = 0; i < n; i++) x[i] = b.readInt16LE(4 + i * 2) / 32767; ready.set(tag(t), { samples: x, rate }); return true;
+}
+async function store(t) {
+  const r = ready.get(tag(t)); if (!r?.samples.length) return; const b = Buffer.alloc(4 + r.samples.length * 2); b.writeUInt32LE(r.rate, 0); for (let i = 0; i < r.samples.length; i++) b.writeInt16LE(Math.round(Math.max(-1, Math.min(1, r.samples[i])) * 32767), 4 + i * 2);
+  const f = slip(t); await fsp.mkdir(cfg.phrases, { recursive: true }); await fsp.writeFile(f + '.tmp', b); await fsp.rename(f + '.tmp', f);
+  const l = await fsp.readdir(cfg.phrases); if (l.length > 200) { const o = await Promise.all(l.map(async (n) => ({ n, at: (await fsp.stat(path.join(cfg.phrases, n)).catch(() => ({ mtimeMs: 0 }))).mtimeMs }))); for (const x of o.sort((a, b) => a.at - b.at).slice(0, l.length - 120)) await fsp.rm(path.join(cfg.phrases, x.n), { force: true }); }   // other voices you tried
+}
+let lot = 0;
+async function prepare(list) {
+  const mine = ++lot, todo = []; for (const t of list) if (!cfg.phrases || !await kept(t).catch(() => false)) todo.push(t);
+  for (const t of todo) { do await new Promise((k) => setTimeout(k, 1200)); while (waiting || speechOn || Date.now() < calm); if (!mouth || mine !== lot) return; await (chain = chain.then(() => make(t)).catch(() => {})); if (cfg.phrases) await store(t).catch(() => {}); }   // slowly, so that nobody notices
+}
 
 port0.on('message', async (e) => {
   const m = e.data;
