@@ -49,7 +49,7 @@ class Core extends EventEmitter {
     text = this.yours(text); if (this.teaching) return this.learnName(text);
     if (this.guide && !this.asking) return this.guide(findWake(text, this.cfg.get('wake'), this.cfg.get('taught'))?.said || text);   // he is asking you something of his own, like whether to switch on his eyes
     const name = this.cfg.get('wake'), taught = this.cfg.get('taught'), byEar = Date.now() - this.named < 7000; let called = findWake(text, name, taught); if (!called && byEar) { if (couldBeName(text)) called = { said: dropName(text) }; else if (!this.busy && !this.speaking && !this.pieces.length) { this.awake = 0; this.rest(); return this.ui({ t: 'overheard', text }); } } this.named = 0;
-    if (this.asking) { const a = yesNo(called ? called.said || text : text); if (a !== null) this.answer(a); return; }
+    if (this.asking) { const a = yesNo(called ? called.said || text : text); if (a !== null && !(this.asking.loose && called?.said && flat(called.said).split(' ').length > 4)) return this.answer(a); if (!this.asking.loose || !called?.said) return; this.answer(null); }   // something he only offered makes room for what you really want
     if (this.speaking) { if (!called && (!this.cfg.get('interrupt') || !this.meantForHim(text))) return this.ui({ t: 'duck', on: false }); if (isStop(called ? called.said : text)) return this.stopAll(); const run = this.run; this.interrupt(); if (!called) { this.pieces = this.sameBreath(run, text) ? [run.text, text] : [text]; return this.wait(); } }
     if (this.busy) {
       const so = called ? called.said : text; if (isStop(so)) return this.stopAll();
@@ -87,7 +87,7 @@ class Core extends EventEmitter {
 
   // ---- doing ----------------------------------------------------------------
   async take(text) {
-    const heard = Date.now(); if (isStop(text)) return this.stopAll(); if (this.busy) this.stopAll(true);
+    const heard = Date.now(); if (isStop(text)) return this.stopAll(); if (this.asking?.loose) this.answer(null); if (this.busy) this.stopAll(true);
     this.usedAt = Date.now(); this.mind?.notebook?.heard(text); const run = this.run = { id: Date.now(), text }; this.toolRuns = 0; this.trace = []; this.busy = true; this.awake = 0; this.did = []; this.tried = null; this.ui({ t: 'you', text }); this.set('thinking'); let reply = '';
     try {
       const t0 = performance.now(), q = await this.own(text, run);
@@ -112,6 +112,7 @@ class Core extends EventEmitter {
   async own(text, run) {
     const M = this.mind, alive = () => run === this.run, ctx = this.quickCtx, act = (p) => M.act(p, { call: (n, a) => ctx.call(n, a, 'quick'), ctx, alive }), done = (p, r, how) => { M.done(text, p); return { ...r, how }; };
     const e = this.eyes?.command(text); if (e) return { how: 'simple', ...e };
+    if (M?.memory.exact(text)?.from !== 'you') { const x = this.morning?.command(text) || await this.update?.command(text); if (x) return { how: 'simple', ...x }; }
     if (M) { const c = await M.command(text, act); if (c || !alive()) return c && { how: 'simple', ...c }; }
     // Work on the screen in plain words comes before what he picked up by watching: only a phrase you taught him yourself counts more.
     if (M?.memory.exact(text)?.from !== 'you' && !M?.memory.isWrong(text)) { const p = hand(text, (n) => findService(this.cfg.get('services') || [], n)); if (p && M) { const r = await act(p); if (r || !alive()) return r && done(p, p.quiet && !/leave it/.test(r.say || '') ? { say: '', quiet: true } : r, 'simple'); const x = this.trace.findLast((y) => !y.ok); if (x) this.tried = { what: x.label, err: x.err }; return null; } }
@@ -144,7 +145,16 @@ class Core extends EventEmitter {
     });
     return (this.line = (this.line || Promise.resolve()).then(next, next));
   }
-  answer(yes) { const q = this.asking; if (!q) return; clearTimeout(q.timer); this.asking = null; this.hush(); this.set(this.busy ? 'thinking' : 'idle'); this.ui({ t: 'answered', yes }); q.ok(yes); }
+  /** Something he offers by himself, like your music or a new version. Yes is true, no is false, and null when you did not answer or wanted something else. */
+  offer(text, what, ms = 30000) {
+    const next = () => new Promise((ok) => { const q = { what, by: '', ok, light: true, loose: true }; this.asking = q; this.set('asking', { what, by: '' }); this.say(text, true); q.timer = setTimeout(() => this.asking === q && this.answer(null), ms + text.length * 60); });
+    return (this.line = (this.line || Promise.resolve()).then(next, next));
+  }
+  /** Says something and tells whether he could finish. */
+  tell(text) { const u = this.say(text); return new Promise((ok) => { const end = (y) => { clearInterval(t); clearTimeout(z); this.off('spoken', f); ok(y); }, f = (x) => x === u && end(true), t = setInterval(() => this.cur?.u !== u && end(false), 200), z = setTimeout(() => end(true), 60000); this.on('spoken', f); }); }
+  /** Waits until he is not talking, listening or working. */
+  async free(ms = 90000) { const end = Date.now() + ms; while (Date.now() < end && (this.guide || this.busy || this.speaking || this.asking || this.talking || this.pieces.length)) await new Promise((k) => setTimeout(k, 150)); }
+  answer(yes) { const q = this.asking; if (!q) return; clearTimeout(q.timer); this.asking = null; this.hush(); this.set(this.busy ? 'thinking' : 'idle'); this.ui({ t: 'answered', yes: !!yes }); q.ok(yes); }
 
   stopAll(quietly) {
     this.run = null; this.busy = false; clearTimeout(this.filler); this.halted = true; clearTimeout(this.halt); this.halt = setTimeout(() => { this.halted = false; }, quietly ? 50 : 1500); this.pieces = []; clearTimeout(this.settle); this.awake = 0; if (this.asking) this.answer(false); this.hush(); this.brains.stop(); if (!quietly) { this.set('stopped'); setTimeout(() => this.state === 'stopped' && this.rest(), 1100); }

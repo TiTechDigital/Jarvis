@@ -1,7 +1,7 @@
 # Maintainer: TiTechDigital
 # Built by packaging/build.sh, which fills src/ first.
 pkgname=jarvis
-pkgver=${JARVIS_VERSION:-1.4.0}
+pkgver=${JARVIS_VERSION:-1.5.0}
 pkgrel=1
 pkgdesc="TiJarvis: Jarvis, a voice assistant that controls this computer, with Claude, ChatGPT or Muse as the brain"
 arch=(x86_64)

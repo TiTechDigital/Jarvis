@@ -5,6 +5,13 @@ On first start he downloads his voice and hearing once, about 620 MB with Robert
 
 The program is now called **TiJarvis**. The one you talk to is still Jarvis: say "Jarvis", as before. An update keeps your name, settings, voices and notes.
 
+## New in 1.5.0
+
+- **He updates himself.** When a new version is there he asks you. Say yes, and he downloads it, checks that the file is the real one, installs it and comes back. You can also say "update yourself", or switch it off in Settings, Control. This version you still install by hand, once.
+- **He keeps his memory, always.** An update never touches it. Now he also makes a copy of it every day and before every update, and repairs a broken file from that copy.
+- **A real morning.** The first time you use the computer in the morning he tells you the time, the weather, your meetings and your unread mails, and asks if he should play your music. You choose what he tells in Settings, Morning.
+- **He makes room for you.** When he offers something and you ask for something else, he simply does that.
+
 ## New in 1.4.0
 
 - **Your hand really moves the mouse now.** On many computers the pointer stood still or jumped once and stopped. He also finds your hand about twice as fast, and the pointer glides.

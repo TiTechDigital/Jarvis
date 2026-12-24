@@ -9,7 +9,7 @@ const slug = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/
 
 class Coder {
   constructor(ctx) { this.ctx = ctx; this.jobs = new Map(); this.file = path.join(ctx.dir, 'projects.json'); try { this.known = JSON.parse(fs.readFileSync(this.file, 'utf8')); } catch { this.known = {}; } }
-  save() { fs.writeFileSync(this.file, JSON.stringify(this.known, null, 2)); }
+  save() { fs.writeFileSync(this.file + '.tmp', JSON.stringify(this.known, null, 2)); fs.renameSync(this.file + '.tmp', this.file); }
   locate(name) {
     if (path.isAbsolute(name)) return { key: slug(path.basename(name)).toLowerCase(), dir: name };
     const key = slug(name).toLowerCase(), k = this.known[key] || Object.entries(this.known).find(([n]) => n.includes(key) || key.includes(n))?.[1];

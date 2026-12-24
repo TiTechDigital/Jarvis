@@ -46,14 +46,14 @@ header strong { font-stretch: 125%; font-weight: 560; margin-right: auto; } head
 #own { color: var(--soft); font-size: 14px; margin-top: 12px; } #own:empty { display: none; }
 #side { width: 344px; overflow: auto; align-self: end; max-height: 100%; padding: 4px 4px 20px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; display: flex; flex-direction: column; gap: 14px; }
 #side:not(:has(> :not([hidden], :empty))) { display: none; } #side ol, #side ul { list-style: none; padding: 0; } #side > :empty { display: none; }
-#steps, #timers, #card, #jobs li, #side .fetch, .panes .fetch { background: var(--pane); border-radius: 18px; padding: 14px 18px !important; }
+#steps, #timers, #card, #jobs li, #news, #side .fetch, .panes .fetch { background: var(--pane); border-radius: 18px; padding: 14px 18px !important; }
 #steps li { display: grid; grid-template-columns: 14px 1fr; gap: 10px; padding: 4px 0; color: var(--soft); overflow-wrap: anywhere; } #steps li::before { content: ''; width: 8px; height: 8px; margin-top: 8px; border-radius: 50%; background: var(--line); } #steps li.run { color: var(--ink); } #steps li.run::before { background: var(--yellow); animation: beat .7s infinite alternate; } #steps li.done::before { background: var(--green); } #steps li.fail::before { background: var(--red); }
 @keyframes beat { to { opacity: .25; } }
 #jobs li + li { margin-top: 8px; } #jobs b { display: block; font-size: 17px; font-stretch: 118%; font-weight: 520; } #jobs span { color: var(--soft); display: block; } #jobs .over b { color: var(--green); } #jobs .bad b { color: #ff9a90; } #jobs button { margin-top: 10px; }
 #seen { width: 100%; border-radius: 18px; } #timers li { display: flex; justify-content: space-between; align-items: baseline; } #timers b { font-size: 20px; font-stretch: 125%; font-weight: 420; font-variant-numeric: tabular-nums; }
 #ask { background: var(--violet); color: #150d33; border-radius: 26px; padding: 22px 24px; } #ask-what { font-size: 22px; line-height: 1.25; font-weight: 460; margin: 2px 0 18px; overflow-wrap: anywhere; } #ask-by:empty { display: none; } #ask .yes { background: #150d33; color: #fff; } #ask .no { background: #150d3326; } #ask .hint { margin-top: 12px; } #ask :focus-visible { outline-color: #150d33; }
 #card pre { font: inherit; white-space: pre-wrap; user-select: text; overflow-wrap: anywhere; margin-top: 6px; max-height: 44vh; overflow: auto; scrollbar-width: thin; }
-.fetch p { font-variant-numeric: tabular-nums; } .fetch i { display: block; height: 4px; border-radius: 4px; margin-top: 8px; background: linear-gradient(var(--light), var(--light)) no-repeat 0 / var(--p, 0%) 100%, var(--line); } .fetch button { margin-top: 12px; }
+:is(.fetch, #news) p { font-variant-numeric: tabular-nums; } :is(.fetch, #news) i { display: block; height: 4px; border-radius: 4px; margin-top: 8px; background: linear-gradient(var(--light), var(--light)) no-repeat 0 / var(--p, 0%) 100%, var(--line); } :is(.fetch, #news) button { margin-top: 12px; }
 
 footer { grid-row: 3; display: flex; gap: 24px; align-items: center; padding: 0 32px 26px; }
 #dock { flex: 1; display: flex; align-items: center; background: var(--pane); border-radius: 99px; padding: 6px; box-shadow: inset 0 0 0 1px var(--line); transition: box-shadow .3s; } #dock:focus-within { box-shadow: inset 0 0 0 2px var(--tone); } #form { flex: 1; } #text { width: 100%; border: 0; background: none; outline: none; padding: 12px 20px 12px 16px; font-size: 17px; }
@@ -109,3 +109,4 @@ body.eyeing header { position: relative; z-index: 2; } body.eyeing :is(.home-onl
 #eye { padding: 8px; line-height: 0; } #eye svg { width: 24px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; } #eye .shut { display: none; } #eye.shut .shut { display: block; } #eye.live { color: var(--ink); } #eye.live circle { fill: currentColor; }
 @media (max-height: 640px) { #eyes .told { padding-bottom: 72px; } #eyes .hint { display: none; } }
 @media (prefers-reduced-motion: reduce) { #eyes, #eyes * { transition: none !important; } }
+#o-morning-city { margin-top: 14px; } body[data-state=asking] #news { display: none; }
