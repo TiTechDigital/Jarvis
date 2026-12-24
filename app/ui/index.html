@@ -24,8 +24,8 @@
 <main id="home">
   <section id="talk" aria-live="polite">
     <p id="now" role="status">Starting up</p>
-    <p id="you"></p>
-    <p id="reply"></p>
+    <p id="you" translate="no"></p>
+    <p id="reply" translate="no"></p>
     <p id="own"></p>
     <button class="no" id="back" hidden>Undo</button>
   </section>
@@ -33,10 +33,11 @@
     <div id="ask" hidden><p id="ask-by"></p><p id="ask-what"></p><div class="row"><button class="yes" id="yes">Yes, do it</button><button class="no" id="no">No</button><button class="no" id="always" hidden>Auto accept</button></div><p class="hint" id="ask-hint">Or just say yes or no.</p></div>
     <div class="fetch" hidden><p></p><i></i><button class="no" hidden></button></div>
     <div id="news" hidden><p role="status"></p><i hidden></i><button class="yes">Install</button></div>
-    <div id="card" hidden><div class="head"><h2 id="card-title"></h2><button class="quiet" id="card-close">Close</button></div><pre id="card-text"></pre></div>
+    <div id="card" hidden><div class="head"><h2 id="card-title"></h2><button class="quiet" id="card-close">Close</button></div><pre id="card-text" translate="no"></pre></div>
     <img id="seen" alt="What he just saw through the camera" hidden>
     <div id="more" hidden><p></p><div class="row"><button class="yes">Go on</button><button class="no">Not now</button></div></div>
     <div id="m-card" hidden><b></b><span></span><i></i><button class="no">Watch the mission</button></div>
+    <div id="on-phone" hidden><p role="status"></p><button class="no">Disconnect it</button></div>
     <ul id="jobs"></ul>
     <ol id="steps"></ol>
     <ul id="timers"></ul>
@@ -46,7 +47,13 @@
   <div class="tale"><h1 id="m-title"></h1><p id="m-line" role="status"></p><dl id="m-brief"></dl></div>
   <div class="pic"><img id="m-shot" alt="What has been built so far" hidden><pre id="m-order" tabindex="0" hidden></pre><p id="m-none"></p></div>
   <div class="weave"><svg aria-hidden="true"></svg><ol aria-label="The steps"></ol></div>
-  <div class="helm"><div class="row" id="m-do"></div><p id="m-facts"></p><button class="quiet" id="m-order-see" hidden></button><button class="quiet" id="m-close">Back to Jarvis</button></div>
+  <div class="helm"><div class="row" id="m-do"></div><p id="m-facts" translate="no"></p><button class="quiet" id="m-order-see" hidden></button><button class="quiet" id="m-close">Back to Jarvis</button></div>
+</section>
+<section id="meeting" aria-label="Notes of a meeting" hidden>
+  <div class="table"><p id="t-time" role="timer"></p><i class="free" hidden></i></div>
+  <div class="words"><header><h1 id="t-say" aria-live="polite"></h1><p id="t-how"></p></header><ol aria-label="What was said" translate="no" hidden></ol><p id="t-strange" role="status" hidden>Somebody here has not agreed yet. Their words are left out.</p></div>
+  <div class="sheet" hidden><div class="left"><h1 id="t-title" translate="no"></h1><p id="t-when" translate="no"></p><p id="t-who" translate="no"></p><p id="t-sum"></p><div id="t-more"></div></div><div class="right"></div></div>
+  <div class="helm"><div class="row" id="t-do"></div><p id="t-msg" role="status"></p><button class="quiet" id="t-close">Back to Jarvis</button></div>
 </section>
 <section id="voice" aria-label="Learning your voice" hidden><canvas aria-hidden="true"></canvas><div class="told"><h1 aria-live="polite"></h1><p class="how" role="status"></p><p class="hint" aria-live="polite"></p><div class="row"></div></div></section>
 <section id="whatsnew" aria-label="What is new" hidden><canvas aria-hidden="true"></canvas><h1 aria-live="polite"></h1><div class="tell"><p class="how"></p><ul class="small"></ul><div class="row"></div></div><p class="say"></p><nav aria-label="The new things"><ol></ol><button class="quiet">Skip all</button></nav></section>
@@ -67,7 +74,7 @@
 
 <section id="setup" aria-label="Set up" hidden>
   <div class="pages">
-    <div data-page="1"><h1>What should I call you?</h1><div class="pair"><label>Your name<input id="s-name" autocomplete="off" spellcheck="false" maxlength="40"></label><label>Your city, for the weather<input id="s-city" autocomplete="off" spellcheck="false" maxlength="60"></label></div></div>
+    <div data-page="1"><div class="tongues" translate="no" role="radiogroup" aria-label="Language"></div><h1>What should I call you?</h1><div class="pair"><label>Your name<input id="s-name" autocomplete="off" spellcheck="false" maxlength="40"></label><label>Your city, for the weather<input id="s-city" autocomplete="off" spellcheck="false" maxlength="60"></label></div></div>
     <div data-page="2" hidden><h1>Choose my voice</h1><div class="voices" data-voices role="radiogroup" aria-label="Voice"></div><p id="s-size"></p></div>
     <div data-page="3" hidden><h1>Connect me to a brain</h1><p>Sign in with a plan you already have. One is enough. Each opens its own page in your browser, and I never see your password.</p><div class="links" data-links></div><label class="check"><input type="checkbox" class="o-plan"><span><b>Use my plans only</b>Ignore pay-per-use API keys found on this computer, so nothing extra is billed.</span></label></div>
     <div data-page="4" hidden><h1>Now just say my name</h1><div class="pair"><div><p>Say <strong class="wake">Jarvis</strong>, then what you want. For example:</p><ul class="tries"><li>Open Spotify</li><li>What is the weather?</li><li>Find the PDF I downloaded yesterday</li><li>Build me a website for my shop</li></ul></div><div><p>I ask before I send, delete, install or run anything risky.</p><p>The red Stop button, or <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>Backspace</kbd>, halts me at once. <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>Space</kbd> makes me listen.</p><p id="s-notes"></p><div class="row teach"><button class="no" id="s-teach">Teach me how you say my name</button><span id="s-teach-msg" role="status"></span></div></div></div></div>
@@ -81,9 +88,9 @@
 
 <dialog id="settings" aria-label="Settings">
   <div class="top"><h1>Settings</h1><button class="yes" id="close-settings">Done</button></div>
-  <div class="tabs" role="tablist" aria-orientation="vertical"><button role="tab" data-tab="voice">Voice and hearing</button><button role="tab" data-tab="computer">This computer</button><button role="tab" data-tab="brains">Brains</button><button role="tab" data-tab="learned">What he learned</button><button role="tab" data-tab="study">Lessons</button><button role="tab" data-tab="together" hidden>Learning together</button><button role="tab" data-tab="jobs">Jobs you showed him</button><button role="tab" data-tab="first">What he says first</button><button role="tab" data-tab="missions">Missions</button><button role="tab" data-tab="skills">Skills</button><button role="tab" data-tab="eyes">His eyes</button><button role="tab" data-tab="morning">Morning</button><button role="tab" data-tab="wakes">Wake-ups</button><button role="tab" data-tab="control">Control</button><button role="tab" data-tab="undo">Undo</button><button role="tab" data-tab="you">You and notes</button><button role="tab" data-tab="services">Services</button></div>
+  <div class="tabs" role="tablist" aria-orientation="vertical"><button role="tab" data-tab="voice">Voice and hearing</button><button role="tab" data-tab="computer">This computer</button><button role="tab" data-tab="brains">Brains</button><button role="tab" data-tab="learned">What he learned</button><button role="tab" data-tab="study">Lessons</button><button role="tab" data-tab="together" hidden>Learning together</button><button role="tab" data-tab="jobs">Jobs you showed him</button><button role="tab" data-tab="first">What he says first</button><button role="tab" data-tab="missions">Missions</button><button role="tab" data-tab="night">Night shift</button><button role="tab" data-tab="meetings">Meetings</button><button role="tab" data-tab="home">Your home</button><button role="tab" data-tab="skills">Skills</button><button role="tab" data-tab="eyes">His eyes</button><button role="tab" data-tab="morning">Morning</button><button role="tab" data-tab="wakes">Wake-ups</button><button role="tab" data-tab="control">Control</button><button role="tab" data-tab="phone">Your phone</button><button role="tab" data-tab="undo">Undo</button><button role="tab" data-tab="you">You and notes</button><button role="tab" data-tab="services">Services</button></div>
   <div class="panes">
-  <section role="tabpanel" data-pane="voice"><h2>His voice</h2><div class="voices" data-voices role="radiogroup" aria-label="Voice"></div><div class="fetch" hidden><p></p><i></i><button class="no" hidden></button></div>
+  <section role="tabpanel" data-pane="voice"><h2>Language</h2><div class="tongues" translate="no" role="radiogroup" aria-label="Language"></div><h2>His voice</h2><div class="voices" data-voices role="radiogroup" aria-label="Voice"></div><div class="fetch" hidden><p></p><i></i><button class="no" hidden></button></div>
     <div class="pair"><label>Speed<input type="range" id="o-speed" min="0.8" max="1.35" step="0.05"></label><div class="row"><button class="no" id="o-try">Hear him at this speed</button></div></div>
     <h2>Microphone</h2><div class="pair"><label>Listen with<select id="o-mic"></select></label><label>When you pause, he waits<select id="o-patience"><option value="0.6">A moment</option><option value="1">Normal</option><option value="1.8">Longer</option></select></label></div><p class="msg" id="o-mic-msg"></p>
     <label class="half">Hearing<select id="o-ears"><option value="">What fits this computer</option><option value="exact">Exact: 25 languages, about 900 MB of memory</option><option value="light">Light: English only, reads faster, about 250 MB</option></select></label>
@@ -131,6 +138,11 @@
     <label class="half">Ask me when a mission has used about<select id="o-mission-limit"><option value="200000">200 thousand tokens</option><option value="500000">500 thousand tokens</option><option value="1000000">1 million tokens</option><option value="0">Never ask</option></select></label>
     <h2>Plans he uses again</h2><p id="o-plans-about"></p><ul id="o-plans" class="known"></ul>
     <h2>What he tells Claude about your taste</h2><p id="o-briefs-about"></p><ul id="o-briefs" class="known"></ul></section>
+  <section role="tabpanel" data-pane="home" hidden><h2>Lights, heating and television</h2><p>Say “Turn on the kitchen lights”, “Set the heating to 21” or “TV louder”. He talks to them directly in your own network. Doors, locks and alarms he only touches after your yes, every time.</p>
+    <ul id="o-home-hubs" class="known"></ul><div id="o-home-pair" class="night" hidden><b></b><span></span><button class="no">Cancel</button></div>
+    <div class="row teach"><button class="yes" id="o-home-look">Look for devices</button></div><p class="msg" id="o-home-msg" role="status"></p><ul id="o-home-found" class="known"></ul>
+    <details class="fold"><summary>What can he connect to?</summary><ul class="known"><li><span><b>Philips Hue</b> All lights and scenes on your bridge.</span></li><li><span><b>Home Assistant</b> Everything you have in it: heating, blinds, plugs, locks and lights of nearly every maker.</span></li><li><span><b>LG and Samsung televisions</b> On and off, volume, channels and apps. The television has to be on when you connect it.</span></li></ul><form id="o-home-at"><label>Address of Home Assistant, if he does not find it<input id="o-home-url" spellcheck="false" autocomplete="off" maxlength="200" placeholder="http://homeassistant.local:8123"></label><button class="no">Connect</button></form></details>
+    <div id="o-home-things"></div></section>
   <section role="tabpanel" data-pane="skills" hidden><h2>Skills</h2><p id="o-skill-intro">A skill is a guide written by others that shows him and Claude how to do something well, like good presentations or clean spreadsheets. You find many on GitHub, for example at github.com/anthropics/skills. Before he uses one, he looks through it and shows you what is inside.</p>
     <form id="o-skill-form"><label>Link to a skill on GitHub<input id="o-skill-link" maxlength="600" spellcheck="false" autocomplete="off" placeholder="https://github.com/anthropics/skills"></label><button class="yes" id="o-skill-look">Look at it</button></form><div class="row teach"><button class="no" id="o-skill-folder">Choose a folder</button><button class="no" id="o-skill-file">Choose a file</button></div><p class="msg" id="o-skill-msg" role="status"></p>
     <div id="o-skill-card" tabindex="-1" hidden></div>
@@ -145,7 +157,17 @@
     <h2>Your meetings</h2><p>He reads them from the private link of your calendar. Treat it like a key: whoever has the link can read your calendar. It stays on this computer.</p>
     <label>Private calendar links<textarea id="o-cal" rows="2" spellcheck="false" placeholder="One per line, each starts with https://"></textarea></label><div class="row teach"><button class="no" id="o-cal-try">Try it</button><span id="o-cal-msg" role="status"></span></div>
     <details class="fold"><summary>Where do I find that link?</summary><ul class="known"><li><span><b>Google</b> Open <a href="https://calendar.google.com/calendar/u/0/r/settings" target="_blank" rel="noreferrer">your calendar settings</a>, click your calendar on the left, then copy “Secret address in iCal format” at the bottom.</span></li><li><span><b>Outlook</b> In Outlook on the web: Settings, Calendar, Shared calendars, Publish a calendar. Copy the ICS link.</span></li><li><span><b>Apple</b> On icloud.com: click the person beside the calendar, switch on Public Calendar, and copy the link.</span></li></ul></details>
-    <h2>Your mails</h2><label class="check"><input type="checkbox" id="o-mail"><span><b>Tell me how many mails are unread</b>In the morning he opens Gmail in your browser, where you are signed in, and reads the number in the name of the page. He does not read the mails and never sees your password.</span></label></section>
+    <h2>Your mails</h2><p>Say “Read me my mails” or “Answer Marco that I am coming at five”. He uses the page in your browser, where you are signed in, and never sees your password. He reads every answer to you and sends it only after your yes.</p><label class="half">Your mails are at<select id="o-mail-at"><option value="gmail">Gmail</option><option value="outlook">Outlook.com</option><option value="work">Outlook at work or school</option></select></label><label class="check"><input type="checkbox" id="o-mail"><span><b>Tell me how many mails are unread</b>In the morning he opens Gmail in your browser and reads the number in the name of the page. He does not read the mails for that.</span></label></section>
+  <section role="tabpanel" data-pane="night" hidden><h2>He works while you sleep</h2><p>Give him a job in the evening. He asks what he has to know while you are still there, works quietly when you have gone, and in the morning he shows you what is done. Whatever needs a yes waits for you.</p>
+    <div id="o-night-now" class="night" hidden><b></b><span></span><button class="no">Stop the night shift</button></div>
+    <div id="o-night-need" hidden><h2>He needs you</h2><ul class="known"></ul></div>
+    <div id="o-night-last" hidden><h2>Last night</h2><ul class="known"></ul></div>
+    <h2>For tonight</h2><ul id="o-night-jobs" class="known"></ul><form id="o-night"><label>What shall he do?<input id="o-night-wish" maxlength="2000" placeholder="compare the three offers in my downloads and write a table"></label><button class="yes">Add for tonight</button></form><p class="msg" id="o-night-msg" role="status"></p>
+    <div class="row hours"><label>He begins at<input type="time" id="o-night-from" required></label><label>and stops at<input type="time" id="o-night-to" required></label></div><p>He only begins when nobody has touched the computer for ten minutes. Say “good night” and he begins sooner. Leave the computer switched on, and a laptop open and on its charger. The screen may be off.</p></section>
+  <section role="tabpanel" data-pane="meetings" hidden><h2>He writes the notes of your meetings</h2><p>Say “take notes of this meeting”. He asks everybody here for their name and their yes, and only then he writes: who said what, what was decided, and who has to do what. Somebody who comes in later is asked too. The sound is never kept.</p><p>For a video call, let the others come out of the loudspeaker. With headphones he only hears you.</p>
+    <div class="row teach"><button class="yes" id="o-meet">Take notes now</button><button class="no" id="o-meet-folder">Open the folder</button></div><p class="msg" id="o-meet-msg" role="status"></p>
+    <label class="check"><input type="checkbox" id="o-meet-brain"><span><b>Your brain writes the summary</b>For that the words of the meeting go to Claude or ChatGPT. He says so when he asks everybody. Without it the words stay on this computer, and there is no summary.</span></label>
+    <h2>Your notes</h2><p id="o-meets-none">None yet.</p><ul id="o-meets" class="known"></ul></section>
   <section role="tabpanel" data-pane="wakes" hidden><h2>He wakes up by himself</h2><p id="o-wakes-about" role="status"></p><div class="row teach" id="o-wakes-fix" hidden><button class="yes">Allow it</button></div>
     <ul id="o-wakes" class="known"></ul>
     <div id="o-wait-box" hidden><h2>Scripts waiting for your yes</h2><ul id="o-wait" class="known"></ul></div>
@@ -168,6 +190,12 @@
     <h2>New versions</h2><p id="o-up-about" role="status"></p><div class="row teach"><button class="no" id="o-up-look">Look now</button><button class="no" id="o-up-new">Show what is new</button><button class="yes" id="o-up-do" hidden>Install</button></div>
     <label class="check"><input type="checkbox" id="o-up-auto"><span><b>Look for new versions by himself</b>Every few hours he looks at his page on GitHub. He installs nothing without your yes, and he keeps everything he knows.</span></label>
     <h2>Again from the start</h2><div class="row teach"><button class="no" id="o-watch">Watch him wake up</button><button class="no" id="o-again">Set up again</button></div></section>
+  <section role="tabpanel" data-pane="phone" hidden><h2>This computer on your phone</h2><p>See this screen on your phone, touch it, and talk to him as if you sat here. It works from everywhere, not only at home. Nothing to install: the phone opens a page. Picture, sound and touches are encrypted, and only your phone can read them.</p>
+    <label class="check"><input type="checkbox" id="o-phone-on"><span><b>Let my phones in</b>Only phones you paired here, and only with your PIN. While one is connected, a sign stays on this screen.</span></label><p id="o-phone-about" role="status"></p><p class="msg" id="o-phone-msg" role="status"></p>
+    <h2>Your PIN</h2><form id="o-phone-pin-form" class="ask-one"><label><span id="o-phone-pin-about"></span><input id="o-phone-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="12"></label><button class="no">Save the PIN</button></form>
+    <h2>Add a phone</h2><div class="pairing"><canvas id="o-phone-code" role="img" aria-label="Code to scan with the camera of your phone" hidden></canvas><div><p id="o-phone-how"></p><div class="row teach"><button class="yes" id="o-phone-add">Show the code</button></div></div></div>
+    <h2>Paired phones</h2><ul id="o-phones" class="known"></ul>
+    <h2>Meeting point</h2><p>A small server where phone and computer find each other. It passes on one sealed letter and cannot read it. But your phone also gets its page from there, so only use one that you run yourself or trust. How to run your own is in the folder “meet” of the project.</p><form id="o-phone-server-form" class="ask-one"><label>Address<input id="o-phone-server" spellcheck="false" autocomplete="off" maxlength="200" placeholder="https://"></label><button class="no">Save the address</button></form><p>The number of this computer there is <code id="o-phone-box"></code>. A meeting point can be limited to numbers you choose.</p></section>
   <section role="tabpanel" data-pane="you" hidden><h2>You</h2><div class="pair"><label>Name<input id="o-name" maxlength="40"></label><label>City<input id="o-city" maxlength="60"></label><label>He answers to<input id="o-wake" maxlength="20"></label></div>
     <label class="check"><input type="checkbox" id="o-sky"><span><b>His colours follow the sky outside</b><span id="o-sky-line" role="status"></span></span></label><p class="fine" id="o-sky-from">The sun he works out by himself. The weather comes from <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>). He asks there every ten minutes while his window is open. It gets your city, and nothing else he knows about you.</p>
     <h2>Notes</h2><p id="o-notes"></p><div class="row"><button class="no" id="o-notes-open">Open the folder</button><button class="no" id="o-notes-pick">Choose another</button></div><label class="check"><input type="checkbox" id="o-history"><span><b>Save a history of what we say</b></span></label>
@@ -175,6 +203,6 @@
   <section role="tabpanel" data-pane="services" hidden><h2>Your services</h2><p>He opens these in your browser or app, where you are already signed in.</p><div id="o-services"></div><form id="o-add"><input id="o-add-name" placeholder="Name" aria-label="Service name" maxlength="40"><input id="o-add-url" placeholder="Web address" aria-label="Web address" maxlength="200"><button class="no">Add</button></form></section>
   </div>
 </dialog>
-<script type="module" src="app.js"></script>
+<script src="../lang/tr.js"></script><script src="lang.js"></script><script type="module" src="app.js"></script>
 </body>
 </html>

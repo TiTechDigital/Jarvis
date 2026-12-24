@@ -6,6 +6,7 @@ const fs = require('fs'), path = require('path');
 const { flat, yesNo, isStop } = require('./words'), quick = require('./quick'), hand = require('./hand'), { findService } = require('../hands/services');
 const LINES = ['This is my voice, and this is how I talk on a normal day.', 'Three blue birds sat on the old bridge and watched the boats.', 'I like the big things done first and the small ones later.', 'Show me the weather, then play something good for working.', 'When I ask you for something, you can be sure that it is me.'];
 const YES = ['Yes.', 'Yes.', 'Yes, do it.'];
+const { tr, hear } = require('../lang'), meant = (t) => hear(t) ?? t, read = (i) => tr(LINES[i]), ayes = (i) => tr(YES[i]);   // in the language he speaks now
 // Measured with 45 people: from about one and a half seconds on he takes 1 to 4 in 100 of your sentences for unsure, and fewer than 1 in 100 of a stranger's for yours.
 const SURE = 0.46, GAP = 0.12, LONG = 1.2, SHORT = 0.05, AYE = 0.46;
 /** What he does for everybody: nothing here can open, change, send, read or delete anything of yours. */
@@ -42,7 +43,7 @@ class Who {
   load(file) { this.loaded = false; clearTimeout(this.wait); this.gotIt?.(false); if (!this.send({ t: 'who', file }) || !file) return Promise.resolve(false); return new Promise((ok) => { this.gotIt = ok; this.wait = setTimeout(() => ok(false), 20000); }); }
   /** The ears answer. */
   ready(on) { this.loaded = !!on; clearTimeout(this.wait); const f = this.gotIt; this.gotIt = null; f?.(!!on); if (!this.stage) this.tell(); }
-  view() { return { known: !!this.print, on: this.on, wanted: this.cfg.get('knowVoice') !== false, here: this.here, size: this.part.size, stage: this.stage, at: this.at, line: this.stage === 'read' ? LINES[this.at] : this.stage === 'yes' ? YES[this.at] : '', lines: LINES.length, hint: this.hint, strands: this.stage ? this.got : this.print?.gen || [], ayes: this.stage ? this.ayes : [], good: this.print?.tight || 0, since: this.print?.on || 0, heard: this.print?.heard || 0, last: this.on && this.last ? { is: this.last.is, sure: this.last.sure } : null }; }
+  view() { return { known: !!this.print, on: this.on, wanted: this.cfg.get('knowVoice') !== false, here: this.here, size: this.part.size, stage: this.stage, at: this.at, line: this.stage === 'read' ? read(this.at) : this.stage === 'yes' ? ayes(this.at) : '', lines: LINES.length, hint: this.hint, strands: this.stage ? this.got : this.print?.gen || [], ayes: this.stage ? this.ayes : [], good: this.print?.tight || 0, since: this.print?.on || 0, heard: this.print?.heard || 0, last: this.on && this.last ? { is: this.last.is, sure: this.last.sure } : null }; }
   tell(x = {}) { this.ui({ t: 'who', view: this.view(), ...x }); }
 
   // ---- telling you from others ---------------------------------------------------------------
@@ -86,8 +87,8 @@ class Who {
     const { core, cfg } = this; let closed = false; const no = () => { closed = true; throw new Private(); }, call = (n, a) => OPEN.has(n) ? core.useTool(n, a, 'quick') : no(), ctx = { ...core.quickCtx, call, cfg: { get: (k) => k === 'userName' ? '' : cfg.get(k), set: no }, notes: { remember: no }, setBrain: no, renew: no }, M = core.mind;
     const refuse = () => ({ say: how === 'unsure' ? 'I am not sure that it is you. Say it once more, a little longer.' : `That I only do for ${this.owner()}. I can play music, tell the weather, set a timer, or answer a question.`, refused: true });
     try {
-      const q = await quick(text, ctx); if (!alive()) return null; if (closed) return refuse(); if (q !== null) return typeof q === 'string' ? { say: q } : q;
-      const p = hand(text, (n) => findService(cfg.get('services') || [], n)) || (M ? await M.understand(text).catch(() => null) : null); if (!alive()) return null;
+      const q = await quick(meant(text), ctx); if (!alive()) return null; if (closed) return refuse(); if (q !== null) return typeof q === 'string' ? { say: q } : q;
+      const p = hand(meant(text), (n) => findService(cfg.get('services') || [], n)) || (M ? await M.understand(meant(text)).catch(() => null) : null); if (!alive()) return null;
       if (p) { if (!p.steps?.length || !p.steps.every(([n]) => OPEN.has(n) || STEPS.has(n))) return refuse(); const r = await M?.act(p, { call, ctx, alive }); if (!alive()) return null; if (closed) return refuse(); if (r) return r; return { say: 'That did not work.' }; }
     } catch (e) { if (e instanceof Private) return refuse(); return { say: String(e.message || e) }; }
     if (how === 'unsure') return refuse(); const b = this.mind?.(); if (!b) return refuse();
@@ -95,6 +96,8 @@ class Who {
   }
 
   // ---- getting to know you -----------------------------------------------------------------------
+  /** The part that tells voices apart, for a meeting: there he needs it even when he does not know yours. */
+  async bring(progress, signal) { if (!this.here) await this.F.install(this.part, this.dir, progress, signal); if (!this.loaded && !await this.load(this.model)) throw new Error('The part that tells voices apart did not start.'); }
   /** Fetches what he needs, then listens to five sentences and three times yes. */
   async teach() {
     if (this.stage && this.stage !== 'done' && this.stage !== 'fail') return; const run = ++this.run, live = () => run === this.run; Object.assign(this, { stage: 'get', at: 0, tries: 0, hint: '', got: [], ayes: [], parts: [] }); this.front(); this.tell({ open: true });
@@ -107,16 +110,16 @@ class Who {
   }
   /** Something was said while he is learning. A pause in the middle of a sentence does not matter. */
   said(text, x, over) {
-    if (/^(stop|cancel|later|not now|skip)( (it|this|please))?$/.test(flat(text).replace(/^(hey )?jarvis /, ''))) return this.leave(); if (!x?.vec) return; if (over) { this.parts = []; return this.again('I was still talking. Once more, please.'); }
-    this.parts.push({ text, vec: unit(x.vec), talk: x.talk || 0 }); clearTimeout(this.t); const all = this.parts.map((p) => p.text).join(' '), done = this.stage === 'yes' ? yesNo(all) === true : share(LINES[this.at], all) >= 0.8; if (done) this.take(); else this.t = setTimeout(() => this.take(), 1900);
+    if (/^(stop|cancel|later|not now|skip)( (it|this|please))?$/.test(flat(meant(text)).replace(/^(hey )?jarvis /, ''))) return this.leave(); if (!x?.vec) return; if (over) { this.parts = []; return this.again('I was still talking. Once more, please.'); }
+    this.parts.push({ text, vec: unit(x.vec), talk: x.talk || 0 }); clearTimeout(this.t); const all = this.parts.map((p) => p.text).join(' '), done = this.stage === 'yes' ? yesNo(all) === true : share(read(this.at), all) >= 0.8; if (done) this.take(); else this.t = setTimeout(() => this.take(), 1900);
   }
   /** While you read: how many words of the sentence he has heard so far. */
   partial(text) { const g = flat(`${this.parts.map((p) => p.text).join(' ')} ${text}`).split(' '), w = flat(this.view().line).split(' '); let at = 0; for (const x of g) { const i = w.findIndex((y, k) => k >= at && k < at + 3 && (y === x || (y.length > 3 && y.slice(0, 3) === x.slice(0, 3)))); if (i >= 0) at = i + 1; } this.tell({ words: at }); }
   take() {
     clearTimeout(this.t); if (!this.teaching || !this.parts.length) return; const l = this.parts, text = l.map((p) => p.text).join(' '), talk = l.reduce((n, p) => n + p.talk, 0), v = mean(l.map((p) => p.vec), l.map((p) => Math.max(0.2, p.talk))); this.parts = [];
-    if (this.stage === 'yes') { if (yesNo(text) !== true && this.tries < 2) return this.again(`I heard “${text.slice(0, 60)}”. Please say: ${YES[this.at]}`); if (yesNo(text) === true && dot(v, mean(this.got)) > 0.15) this.ayes.push(v); return this.next(); }
+    if (this.stage === 'yes') { if (yesNo(text) !== true && this.tries < 2) return this.again(`I heard “${text.slice(0, 60)}”. Please say: ${ayes(this.at)}`); if (yesNo(text) === true && dot(v, mean(this.got)) > 0.15) this.ayes.push(v); return this.next(); }
     // An accent he reads badly is no reason to fail: from the second time on it only has to be long enough.
-    if (share(LINES[this.at], text) < 0.5 && !(this.tries && talk > 1.6)) return this.again(talk < 1.2 ? 'That was very short. Read the whole sentence, please.' : `I heard “${text.slice(0, 70)}”. Once more, please.`);
+    if (share(read(this.at), text) < 0.5 && !(this.tries && talk > 1.6)) return this.again(talk < 1.2 ? 'That was very short. Read the whole sentence, please.' : `I heard “${text.slice(0, 70)}”. Once more, please.`);
     if (this.got.length && dot(v, mean(this.got)) < 0.42) return this.tries >= 3 ? this.fail('It sounds different every time. Try it again where it is quieter, and close to the microphone.') : this.again('That sounded different. Once more, please, close to the microphone, and only you.');
     this.got.push(v); this.next();
   }

@@ -4,6 +4,7 @@ const fs = require('fs'), path = require('path');
 const DEFAULTS = {
   wake: 'Jarvis',            // the name he answers to
   userName: '',              // what he calls you
+  lang: '',                  // en, it or sq. '' until you choose: then the language of the computer on a new start, and English for everyone who had him before
   brain: 'auto',             // auto | chatgpt | claude | muse
   voice: 107,                // Robert. From 100 up: the newer engine, below: Kokoro
   speed: 1.0,
@@ -44,6 +45,9 @@ const DEFAULTS = {
   morningDay: '',            // the day he did it last
   morningAsked: false,       // whether he has told you that he can read your calendar and count your mails
   calendars: '',             // private links to your calendars, one per line
+  meetingBrain: true,   // your brain writes the summary of a meeting. Off: only the words, and they stay here
+  nightFrom: '23:00', nightTo: '07:00',   // the night shift works between these, once you are away
+  mailAt: 'gmail',          // where your mails are: gmail, outlook or work (Outlook of a company)
   morningMail: false,        // he opens Gmail and tells how many mails are unread
   updates: true,             // looks for new versions by himself, and asks before installing one
   updateLater: {},           // you said not now

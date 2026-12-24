@@ -78,7 +78,7 @@ module.exports = function windows({ resources, shell }) {
       if (kind === 'scroll') return a.side ? ask('scroll', { steps: Math.round(a.steps), side: true }) : swift('w', Math.round(a.steps));
     },
     keys: (list) => ask('keys', { vks: list.map(vk) }), type: (text) => ask('type', { text }, 60000), screenshot: async () => null,
-    readWindow: (window, o = {}) => ask('read', { window, limit: o.limit || 140, mine: process.pid, ...(o.kinds ? { kinds: o.kinds } : {}), ...Object.fromEntries(['all', 'rest', 'boxes', 'aside'].filter((k) => o[k]).map((k) => [k, true])) }), glide: (p) => ask('glide', { x: Math.round(p.px[0]), y: Math.round(p.px[1]) }), item: (id, what) => ask('act', { id, do: what }), focused: () => ask('focused', {}, 4000).catch(() => ({ secret: false })),
+    readWindow: (window, o = {}) => ask('read', { window, limit: o.limit || 140, mine: process.pid, ...(o.kinds ? { kinds: o.kinds } : {}), ...Object.fromEntries(['all', 'rest', 'boxes', 'aside', 'whole'].filter((k) => o[k]).map((k) => [k, true])) }), glide: (p) => ask('glide', { x: Math.round(p.px[0]), y: Math.round(p.px[1]) }), item: (id, what) => ask('act', { id, do: what }), focused: () => ask('focused', {}, 4000).catch(() => ({ secret: false })),
     watch: (on) => ask('watch', { on, mine: process.pid }, 30000), watched: async () => (await ask('watched')) || [],   // "watch me once", see watch.cs
     volume: { get: () => ask('volumeGet'), set: (level) => ask('volumeSet', { level }), mute: (on) => ask('mute', { on }) },
     media: (a) => ask('keys', { vks: [{ play: 0xB3, pause: 0xB3, toggle: 0xB3, next: 0xB0, previous: 0xB1, stop: 0xB2 }[a]] }), nowPlaying: async () => '',

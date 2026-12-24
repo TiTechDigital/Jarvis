@@ -1,0 +1,44 @@
+@font-face { font-family: 'Mona Sans'; src: url(mona-sans.woff2) format('woff2'); font-weight: 200 900; font-stretch: 75% 125%; font-display: swap; }
+
+/* The same light as on the computer: it follows the hour. app.js sets data-hour. */
+body { --sky: #0a1333; --light: #dbe6ff; --glow: #5b86ff; }
+body[data-hour=morning] { --sky: #14304a; --light: #ffe0b0; --glow: #6fd0e6; }
+body[data-hour=afternoon] { --sky: #06303f; --light: #e6fbff; --glow: #39bfe0; }
+body[data-hour=evening] { --sky: #1b1440; --light: #ffc79a; --glow: #a07bff; }
+body { --ink: #f4f6ff; --soft: color-mix(in srgb, var(--ink) 74%, var(--sky)); --line: color-mix(in srgb, var(--ink) 20%, transparent); --raise: color-mix(in srgb, var(--ink) 12%, var(--sky)); --tone: var(--light); --side: max(18px, env(safe-area-inset-left)); color-scheme: dark; }
+body[data-state=listening] { --tone: #46eea6; } body:is([data-state=working], [data-state=thinking]) { --tone: #ffc142; } body[data-state=asking] { --tone: #b79dff; }
+
+* { box-sizing: border-box; margin: 0; padding: 0; } [hidden] { display: none !important; }
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+body { background: var(--sky); color: var(--ink); font: 400 16px/1.5 'Mona Sans', system-ui, sans-serif; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; user-select: none; -webkit-user-select: none; }
+button, input, textarea { font: inherit; color: inherit; border: 0; background: none; } button { cursor: pointer; touch-action: manipulation; }
+:focus-visible { outline: 2px solid var(--light); outline-offset: 2px; } ul, ol { list-style: none; } svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; display: block; }
+.yes { background: var(--light); color: #0c1226; font-weight: 600; border-radius: 99px; min-height: 52px; padding: 0 28px; } .yes:disabled { opacity: .5; } .quiet { color: var(--soft); min-height: 44px; padding: 0 12px; }
+.thread { display: block; width: 100%; height: 40px; pointer-events: none; }
+
+/* The door: which computer, pairing, and the PIN. */
+#door { height: var(--high, 100%); display: flex; flex-direction: column; justify-content: center; align-items: flex-start; padding: calc(24px + env(safe-area-inset-top)) 28px calc(28px + env(safe-area-inset-bottom)); max-width: 560px; margin: 0 auto; overflow: auto; }
+#door .thread { flex: none; height: 96px; width: calc(100% + 56px); margin: 0 -28px 22px; } h1 { font-size: clamp(34px, 10.5vw, 48px); line-height: 1.06; font-weight: 340; font-stretch: 125%; letter-spacing: -.02em; text-wrap: balance; } #about { color: var(--soft); margin-top: 14px; max-width: 34em; text-wrap: pretty; } #about:empty { display: none; }
+#pcs { width: 100%; margin-top: 26px; } #pcs:empty { display: none; } #pcs li { display: flex; align-items: center; gap: 4px; border-top: 1px solid var(--line); } #pcs li:last-child { border-bottom: 1px solid var(--line); } #pcs button:first-child { flex: 1; min-height: 68px; text-align: left; font-size: 20px; font-stretch: 118%; font-weight: 480; overflow-wrap: anywhere; }
+#go { margin-top: 28px; } #back { margin: 8px 0 0 -12px; } #pin { width: 100%; margin-top: 26px; display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; } #pin label { grid-column: 1 / -1; color: var(--soft); } #pin input { min-width: 0; height: 52px; border-radius: 16px; background: var(--raise); padding: 0 18px; font-size: 22px; letter-spacing: .18em; }
+
+/* Connected: his screen above, the thread, and his words below. */
+#live { position: fixed; left: 0; right: 0; top: var(--top, 0px); height: var(--high, 100%); display: grid; grid-template: auto auto 40px minmax(0, 1fr) auto auto / minmax(0, 1fr); }
+header { display: flex; align-items: center; gap: 10px; padding: env(safe-area-inset-top) 6px 0 var(--side); min-height: 48px; } #pc { font-stretch: 118%; font-weight: 560; margin-right: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #screens { display: flex; gap: 2px; } #screens button { min-width: 44px; min-height: 40px; border-radius: 99px; color: var(--soft); } #screens button[aria-pressed=true] { background: var(--raise); color: var(--ink); }
+#glass { position: relative; overflow: hidden; background: #02040b; touch-action: none; height: var(--glass, 220px); } #view { position: absolute; left: 0; top: 0; transform-origin: 0 0; object-fit: fill; } #cover { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; padding: 20px; background: #02040bcc; } #cover:empty { display: none; }
+#words { overflow: auto; padding: 4px var(--side) 16px; overscroll-behavior: contain; user-select: text; -webkit-user-select: text; } #now { color: var(--tone); font-weight: 560; } #you { color: var(--soft); margin-top: 6px; } #you:empty { display: none; } #you:not(:empty)::before { content: 'You: '; }
+#reply { font-size: clamp(22px, 6.4vw, 28px); line-height: 1.24; font-weight: 360; font-stretch: 122%; letter-spacing: -.01em; margin-top: 6px; white-space: pre-line; overflow-wrap: anywhere; text-wrap: pretty; } #reply:empty { display: none; } #card { font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 12px; }
+#steps { margin-top: 12px; color: var(--soft); font-size: 15px; } #steps li { display: grid; grid-template-columns: 10px 1fr; gap: 10px; padding: 3px 0; overflow-wrap: anywhere; } #steps li::before { content: ''; width: 8px; height: 8px; border-radius: 50%; margin-top: 8px; background: var(--line); } #steps .run { color: var(--ink); } #steps .run::before { background: #ffc142; } #steps .done::before { background: #46eea6; } #steps .fail::before { background: #f0362a; }
+#ask { background: #b79dff; color: #150d33; margin: 0 10px 8px; border-radius: 26px; padding: 18px 20px; max-height: 60vh; overflow: auto; } #ask-what { font-size: 20px; line-height: 1.25; font-weight: 480; font-stretch: 116%; margin: 2px 0 14px; overflow-wrap: anywhere; } #ask-by:empty { display: none; } .row { display: flex; flex-wrap: wrap; gap: 10px; } #ask button { min-height: 48px; padding: 0 22px; border-radius: 99px; background: #150d3326; font-weight: 600; } #ask #yes { background: #150d33; color: #fff; } #ask-hint { margin-top: 10px; font-size: 14px; } #ask-hint:empty { display: none; } #ask :focus-visible { outline-color: #150d33; }
+footer { padding: 6px 10px calc(10px + env(safe-area-inset-bottom)); } .typing footer { padding-bottom: 8px; } #dock { display: flex; align-items: center; gap: 8px; } #dock > button { width: 52px; height: 52px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--raise); } #form { flex: 1; min-width: 0; } #text { width: 100%; height: 52px; border-radius: 99px; background: var(--raise); padding: 0 20px; } #text::placeholder { color: var(--soft); }
+#dock > #mic { width: 64px; height: 64px; } #mic[aria-pressed=true] { background: #46eea6; color: #06251a; box-shadow: 0 0 0 calc(var(--hear, 0) * 9px) #46eea640; } #board[aria-pressed=true] { background: var(--light); color: #0c1226; } #stop i { width: 16px; height: 16px; border-radius: 4px; background: #ff6d63; }
+#keys { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 8px; scrollbar-width: none; } #keys::-webkit-scrollbar { display: none; } #keys button { flex: none; min-width: 48px; height: 44px; padding: 0 13px; border-radius: 12px; background: var(--raise); } #keys button[aria-pressed=true] { background: var(--light); color: #0c1226; }
+#typing { position: absolute; left: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; font-size: 16px; resize: none; pointer-events: none; }
+
+/* On its side the phone is all screen, and he speaks into the picture. */
+@media (orientation: landscape) and (max-height: 560px) {
+  #live { grid-template: minmax(0, 1fr) auto auto / minmax(0, 1fr) 76px; } #glass { grid-area: 1 / 1 / 4 / 2; height: 100%; } header { grid-area: 1 / 2; flex-direction: column; justify-content: flex-start; padding: 8px 0 0; gap: 4px; } #pc { display: none; } #screens { flex-direction: column; } #end { font-size: 13px; padding: 0 2px; } #live > .thread { display: none; }
+  #words { grid-area: 2 / 1 / 4 / 2; z-index: 1; align-self: end; max-height: 52%; margin: 0 0 8px var(--side); padding: 10px 18px 14px; border-radius: 18px; background: #02040bb8; justify-self: start; max-width: 70%; pointer-events: none; } #reply { font-size: 18px; } #steps, #you { display: none; }
+  footer { grid-area: 3 / 2; padding: 0 6px 10px; } #dock { flex-direction: column; } #form { display: none; } #dock > #mic { width: 60px; height: 60px; } #ask { grid-area: 1 / 1 / 4 / 2; z-index: 2; align-self: end; justify-self: center; max-width: 520px; } #keys { position: absolute; left: 0; right: 76px; bottom: 0; padding: 8px var(--side); z-index: 2; background: #02040bb8; }
+}
+@media (prefers-reduced-motion: no-preference) { #mic { transition: box-shadow .1s; } }

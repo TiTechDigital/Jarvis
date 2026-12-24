@@ -2,7 +2,7 @@
 // Ears and voice, in their own process so the screen never stutters.
 // Everything here runs on this computer; no sound leaves it.
 const path = require('path'), fs = require('fs'), os = require('os');
-const s = require('sherpa-onnx-node'), { aloud, clause } = require('./aloud'), { Self, Volume } = require('./self'), build = require('./build'), { inner } = build;
+const s = require('sherpa-onnx-node'), { aloud, clause } = require('./aloud'), { Self, Volume } = require('./self'), build = require('./build'), { inner } = build, { once } = require('../lang/near'), { spoken: asSounds } = require('./sq-voice/sounds');
 const port0 = process.parentPort, RATE = 16000;
 // Listening and speaking come before everything else on the computer. Linux allows that only to administrators.
 try { os.setPriority(os.constants.priority.PRIORITY_ABOVE_NORMAL); } catch {}
@@ -10,12 +10,12 @@ try { os.setPriority(os.constants.priority.PRIORITY_ABOVE_NORMAL); } catch {}
 // How many are best on this one he finds out by trying (tune.js). Until then it is two.
 const threads = (what) => cfg.threads?.[what] || ((os.cpus().length || 4) >= 4 ? 2 : 1);
 
-let ui = null, vad = null, ear = null, mouth = null, spot = null, spotS = null, cfg = {}, hearing = true;
+let ui = null, vad = null, ear = null, mouth = null, spot = null, spotS = null, cfg = {}, hearing = true, albanian = false;
 const tell = (m) => port0.postMessage(m);
 
 async function loadEar(dir) {
   const d = inner(dir);
-  ear = await s.OfflineRecognizer.createAsync(build.ear(d, threads('ears')));
+  albanian = build.whisper(d); ear = await s.OfflineRecognizer.createAsync(build.ear(d, threads('ears')));
   await hear(new Float32Array(RATE));  // warm up so the first command is quick
 }
 function loadVad() {
@@ -31,7 +31,7 @@ function loadSpot() {
 // Two engines can speak. Voices from 100 up belong to the newer one, Supertonic, the others to Kokoro.
 // While the engine of the chosen voice is not on this computer yet, the other one stands in with its best voice.
 let kind = '', spoken = '', mouthDir = ''; const FAST = 5, steps = () => Math.max(FAST, cfg.steps || 6);   // more steps: a little cleaner sound, but slower. With five he is understood just as well
-const newer = () => (cfg.voice ?? 107) >= 100, old = () => newer() ? 16 : cfg.voice, sid = () => kind === 'new' ? (newer() ? (cfg.voice ?? 107) - 100 : 7) : old();
+const newer = () => (cfg.voice ?? 107) >= 100, tongue = () => cfg.lang || 'en', WOMEN = new Set([2, 3, 21, 35, 100, 104]), old = () => tongue() !== 'en' ? (WOMEN.has(cfg.voice) ? 35 : 36) : newer() ? 16 : cfg.voice === 35 ? 3 : cfg.voice === 36 ? 16 : cfg.voice, albanianOne = () => ({ 107: 0, 106: 1, 21: 3, 35: 4 })[cfg.voice] ?? (WOMEN.has(cfg.voice) ? 3 : 0), sid = () => kind === 'sq' ? albanianOne() : kind === 'new' ? (newer() ? (cfg.voice ?? 107) - 100 : 7) : old();
 /** Our own voices, blended from others. They take the place of two Kokoro voices that are not on offer: 1 is Edward, 5 is Arthur. */
 const BLENDS = { 1: { 24: 0.45, 16: 0.35, 26: 0.2 }, 5: { 27: 0.6, 17: 0.4 } };
 function blended(d) {
@@ -44,7 +44,7 @@ function blended(d) {
   } catch { return from; }
 }
 /** Each Kokoro voice needs the dictionary of its own accent, or it sounds wrong. 20 to 27 and our blends are British. */
-const accent = () => (old() >= 20 && old() <= 27) || BLENDS[old()] ? 'gb' : 'us';
+const accent = () => tongue() !== 'en' ? tongue() : (old() >= 20 && old() <= 27) || BLENDS[old()] ? 'gb' : 'us';
 async function loadMouth(dir, k) {
   const d = inner(dir), a = accent();
   const made = await s.OfflineTts.createAsync(build.mouth(d, k, threads('voice'), k === 'new' ? null : { voices: blended(d), accent: a }));
@@ -57,8 +57,8 @@ function onlyTalk(x) { const E = []; let top = 0; for (let i = 0; i + 160 <= x.l
 function whose(x) { if (!knows) return {}; try { const p = onlyTalk(x); if (p.x.length < RATE * 0.2) return {}; const st = knows.createStream(); st.acceptWaveform({ sampleRate: RATE, samples: p.x }); st.inputFinished(); return { vec: Array.from(knows.compute(st, false)), talk: p.secs }; } catch (e) { tell({ t: 'fault', what: 'who', msg: String(e.message || e) }); return {}; } }
 let earLine = Promise.resolve(), readingAt = 0, cost = 250, reads = 0, toldSlow = false;
 const hear = (samples) => (earLine = earLine.then(async () => {
-  const t = readingAt = Date.now(), st = ear.createStream(); st.acceptWaveform({ sampleRate: RATE, samples }); let r; try { r = await ear.decodeAsync(st); } finally { readingAt = 0; } cost = cost * 0.6 + (Date.now() - t) * 0.4; if (++reads > 6 && cost > 900 && !toldSlow) { toldSlow = true; tell({ t: 'slow', ms: cost }); }
-  return (r?.text ?? ear.getResult(st).text ?? '').trim();
+  const t = readingAt = Date.now(), got = []; try { for (const p of albanian ? build.pieces(samples) : [samples]) { readingAt = Date.now(); const st = ear.createStream(); st.acceptWaveform({ sampleRate: RATE, samples: p }); const r = await ear.decodeAsync(st); got.push((r?.text ?? ear.getResult(st).text ?? '').trim()); } } finally { readingAt = 0; } cost = cost * 0.6 + (Date.now() - t) * 0.4; if (++reads > 6 && cost > 900 && !toldSlow) { toldSlow = true; tell({ t: 'slow', ms: cost }); }
+  const text = got.filter(Boolean).join(' '); return albanian ? once(text) : text;
 }, () => ''));
 // One sentence that is never finished would keep every later one waiting: then this part is started again.
 setInterval(() => { if (readingAt && Date.now() - readingAt > 25000) { readingAt = 0; tell({ t: 'stuck' }); } }, 3000);
@@ -119,9 +119,9 @@ function onAudio(chunk, out, plain, untouched) {
 // Spoken sentences are made one at a time, in order, and thrown away if he is told to stop.
 // Short phrases he uses often are kept ready, so they play at once.
 let epoch = 0, chain = Promise.resolve(), waiting = 0; const ready = new Map();
-const tag = (t) => `${kind}|${sid()}|${cfg.speed || 1}|${t}`, none = () => ({ samples: new Float32Array(0), rate: 24000 });
+const tag = (t) => `${tongue()}|${kind}|${sid()}|${cfg.speed || 1}|${t}`, none = () => ({ samples: new Float32Array(0), rate: 24000 });
 async function voice(text, id, n = steps()) {
-  const speed = cfg.speed || 1, t0 = performance.now(), a = await mouth.generateAsync({ text, enableExternalBuffer: false, ...kind === 'new' ? { generationConfig: new s.GenerationConfig({ sid: id, speed, numSteps: n, extra: { lang: 'en' } }) } : { sid: id, speed } });
+  const speed = cfg.speed || 1, t0 = performance.now(), a = await mouth.generateAsync({ text: kind === 'sq' ? asSounds(text) : text, enableExternalBuffer: false, ...kind === 'new' ? { generationConfig: new s.GenerationConfig({ sid: id, speed, numSteps: n, extra: { lang: tongue() === 'it' ? 'it' : 'en' } }) } : { sid: id, speed } });
   const secs = a.samples.length / a.sampleRate; if (secs) { const r = (performance.now() - t0) / 1000 / (secs + start()), k = kind === 'new' && n <= FAST ? 'fast' : 'full'; rate[k] = rate[k] * 0.6 + r * 0.4; if (text.length > 24) perChar = perChar * 0.8 + secs * speed / text.length * 0.2; }
   return { samples: trim(new Float32Array(a.samples), a.sampleRate), rate: a.sampleRate };
 }
@@ -133,7 +133,7 @@ function join(l) {
 const pieces = (words) => words.split(/(?<=[.!?]["')\]\u201d]?)\s+(?=[\p{Lu}\d])/u).filter((x) => /[\p{L}\p{N}]/u.test(x));
 async function make(text, n = steps()) {
   const k = tag(text), had = ready.get(k); if (had) return had;
-  const words = aloud(text), id = sid(); if (!words) return none();
+  const words = aloud(text, tongue()), id = sid(); if (!words) return none();
   const r = kind === 'new' ? join(await pieces(words).reduce(async (l, x) => [...await l, await voice(x, id, n)], [])) : await voice(words, id);
   if (text.length <= 48 && n === steps()) { ready.set(k, r); if (ready.size > 160) ready.delete(ready.keys().next().value); } return r;
 }
@@ -148,7 +148,7 @@ const start = () => kind === 'new' ? 3 : 0.5, secsOf = (t) => t.length * perChar
 const BREATH = 0.25, UNKNOWN = 'x'.repeat(30);   // so long he may be quiet between two sentences without it sounding like a stop; and what the brain has not written yet
 let begun = { id: -1, at: 0, told: true };
 function say(id, seq, text, last) {
-  const mine = epoch; waiting++; calm = Date.now() + 6000; const job = { id, words: text ? aloud(text) : '' }; queue.push(job); if (id !== begun.id) begun = { id, at: Date.now(), told: false };
+  const mine = epoch; waiting++; calm = Date.now() + 6000; const job = { id, words: text ? aloud(text, tongue()) : '' }; queue.push(job); if (id !== begun.id) begun = { id, at: Date.now(), told: false };
   chain = chain.then(async () => {
     queue.splice(queue.indexOf(job), 1); if (mine !== epoch) return;
     const post = (r, end, words, wait = 0) => { out = out.then(async () => { if (wait > 0.05) await new Promise((k) => setTimeout(k, wait * 1000)); if (mine === epoch) ui?.postMessage({ t: 'pcm', id, seq, rate: r.rate, samples: r.samples, text: words, last: end }); }); };

@@ -49,6 +49,7 @@ class Morning {
     try {
       const now = this.now(), e = this.early; this.early = null; S.set({ morningDay: day(now) }); const got = await (e?.day === day(now) ? e.got : this.gather()), mail = S.get('morningMail') ? this.unread().catch((x) => { this.log(`morning: mail: ${x.message}`); return null; }) : null;
       await this.free(); const then = this.now(), l = this.lines(got, then); if (l) this.card('Your day', l); if (!await this.say(this.text(got, then))) return;
+      if (this.night && await this.night()) return;   // what he did while you slept comes first
       if (mail) { const n = await mail; await this.free(); if (n !== null && !await this.say(mails(n))) return; }
       if (!S.get('morningAsked') && !S.get('morningMail') && !String(S.get('calendars') || '').trim()) { S.set({ morningAsked: true }); if (await this.offer('I can also tell you your meetings and your unread mails. Shall I show you where to switch that on?', 'Show the settings for the morning')) this.setup(); return; }
       if (this.music() && await this.offer('Shall I play your music?', 'Play your music')) this.play();

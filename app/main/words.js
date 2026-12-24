@@ -1,7 +1,7 @@
 'use strict';
 // Small language helpers: his name, yes and no, clean speech, sentence splitting.
 
-const flat = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N}\s']/gu, ' ').replace(/\s+/g, ' ').trim();
+const { flat } = require('../lang/flat'), lang = require('../lang'), talk = () => lang.now()?.talk;   // talk: how people say yes, no and stop in his language now
 
 function distance(a, b) {
   const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
@@ -34,8 +34,8 @@ function findWake(text, name, taught = []) {
     if (n > 1 && (part.some((t) => isName(t[0], name)) || !(taught.includes(flat(word)) || (n === 2 && i <= 1 && part[1][0].length <= 4 && SOUNDS.test(flat(word).replace(/ /g, '')) && flat(name) === 'jarvis')))) continue;
     if (n === 1 && !isName(word, name, taught)) continue;
     // Counts as calling him at the start ("hey Jarvis, ...") or at the very end ("..., Jarvis").
-    const last = part[n - 1], before = text.slice(0, tokens[i > 0 && flat(name) === 'jarvis' && TI.test(flat(tokens[i - 1][0])) ? i - 1 : i].index), after = text.slice(last.index + last[0].length), lead = flat(before).split(' ').filter(Boolean);
-    if (i <= 4 && lead.every((x) => LEAD.has(x))) { const g = /good (morning|afternoon|evening|night)/.exec(flat(before)); return { said: ((g ? g[0] + ' ' : '') + after.replace(/^['\s,.!?;:]+(s\b)?\s*/, '')).trim() }; }
+    const last = part[n - 1], before = text.slice(0, tokens[i > 0 && flat(name) === 'jarvis' && TI.test(flat(tokens[i - 1][0])) ? i - 1 : i].index), after = text.slice(last.index + last[0].length), lead = flat(before).split(' ').filter(Boolean), L = talk();
+    if (i <= 4 && lead.every((x) => LEAD.has(x) || L?.lead.includes(x))) { const g = /good (morning|afternoon|evening|night)/.exec(flat(before)) || L?.greet.exec(flat(before)); return { said: ((g ? g[0] + ' ' : '') + after.replace(/^['\s,.!?;:]+(s\b)?\s*/, '')).trim() }; }
     if (i + n === tokens.length && i > 0) return { said: before.replace(/[\s,.!?;:]+$/, '').trim() };
   }
   return null;
@@ -64,29 +64,29 @@ function fixWords(text, vocab) {
 }
 
 function yesNo(text) {
-  const t = flat(text);
+  const t = flat(text), L = talk(); if (L) return L.no.test(t) ? false : L.yes.test(t) ? true : null;
   if (/\b(no|nope|nah|don't|dont|do not|stop|cancel|never mind|nevermind|wait|negative|annulla|la)\b/.test(t)) return false;
   if (/\b(yes|yeah|yep|yup|sure|ok|okay|go ahead|do it|please do|confirm|affirmative|correct|absolutely|of course|si|certo|vai|na'am|aiwa|proceed|approved?)\b/.test(t)) return true;
   return null;
 }
 /** "Auto accept" and "stop auto accept": may he answer Claude's questions about coding for you? Null when it is about something else. */
 function autoAccept(text) {
-  const t = flat(text).replace(/\b(please|from now on|now|jarvis|then|just|always do that)\b/g, ' ').replace(/^(?:can|could|will|would) you\s+/, '').replace(/^(?:i want you to|you can|you may|you should)\s+/, '').replace(/\s+/g, ' ').trim();
+  const t = flat(lang.hear(text) ?? text).replace(/\b(please|from now on|now|jarvis|then|just|always do that)\b/g, ' ').replace(/^(?:can|could|will|would) you\s+/, '').replace(/^(?:i want you to|you can|you may|you should)\s+/, '').replace(/\s+/g, ' ').trim();
   const what = "(?: (?:everything|all|it|them|that|this|all of (?:it|them|that)|commands?|questions?|permissions?|requests?|mode|coding|code|powershell|the|his|its|claude'?s?|when|he|asks?|for|from|and|of|things|it's|for me))*";
   if (new RegExp(`^(?:(?:stop|turn off|switch off|disable|no|no more|end|don'?t|do not|never) (?:the )?(?:auto(?:matic(?:ally)?)? ?-?(?:accept(?:ing)?|allow(?:ing)?|approv(?:e|ing)|yes))${what}|auto ?accept${what} off|ask me (?:first )?again(?: before.*)?|ask first again)$`).test(t)) return false;
   return new RegExp(`^(?:(?:yes|yeah|ok|okay|sure) )?(?:and )?(?:(?:turn on|switch on|enable|use|start) (?:the )?)?(?:auto(?:matic(?:ally)?)? ?-?(?:accept|allow|approve|say yes)|always (?:accept|allow|approve|say yes)|(?:accept|allow|approve) (?:everything|all)|(?:say )?yes to (?:everything|all))${what}(?: on)?$`).test(t) ? true : null;
 }
 /** "You have full control", "do everything without asking me", and "ask me again". Null when it is about something else. */
 function fullControl(text) {
-  const t = flat(text).replace(/\b(please|from now on|now|jarvis|then|just|completely|really|okay|ok|and|also)\b/g, ' ').replace(/\s+/g, ' ').trim(), all = "(?:everything|anything|all(?: of it)?|every ?(?:single )?thing|(?:this|my|the) (?:pc|computer|laptop))";
+  const t = flat(lang.hear(text) ?? text).replace(/\b(please|from now on|now|jarvis|then|just|completely|really|okay|ok|and|also)\b/g, ' ').replace(/\s+/g, ' ').trim(), all = "(?:everything|anything|all(?: of it)?|every ?(?:single )?thing|(?:this|my|the) (?:pc|computer|laptop))";
   if (new RegExp(`^(?:(?:stop|end|turn off|switch off|disable|no more|no|take back|cancel) (?:the |my |your )?(?:full|complete|total) (?:control|access)(?: mode)?|(?:full|complete|total) (?:control|access) off|(?:start )?ask(?:ing)? me (?:again|first|before ${all})(?: (?:again|first))?)$`).test(t)) return false;
   return new RegExp(`^(?:(?:(?:you (?:can |may )?(?:have|get)|i (?:give|grant|allow) you|take|turn on|switch on|enable|activate) (?:the )?)?(?:full|complete|total) (?:control|access)(?: mode)?(?: (?:on|over|of|for|to|with) ${all})?(?: on)?|(?:(?:you have|you get|i give you|take) )?free hands? (?:on|over|with|for|in) ${all}|(?:you (?:can|may|should) |i want you to )?do ${all} without asking(?: me)?(?: (?:first|again|for permission|anything|questions))?|(?:you )?(?:never|don'?t|do not) (?:have to |need to )?ask(?: me)? (?:(?:again|anymore|any more|first|for (?:permission|anything|everything|a yes)|about ${all}|before ${all}) ?)+|(?:stop|no more) asking(?: me)?(?: (?:for (?:permission|everything|anything|a yes)|about ${all}|before ${all}|every time|all the time|questions))+|(?:always )?(?:press|click) yes (?:to|on|for) ${all})$`).test(t) ? true : null;
 }
-const isStop = (t) => /^(please )?(stop|stopped|stop it|stop now|cancel|cancel that|halt|abort|enough|shut up|be quiet|quiet|silence|never mind|nevermind|forget it|basta|fermati|zitto)( (please|now|talking|everything|that))*$/.test(flat(t));
+const isStop = (t) => !!talk()?.stop.test(flat(t)) || /^(please )?(stop|stopped|stop it|stop now|cancel|cancel that|halt|abort|enough|shut up|be quiet|quiet|silence|never mind|nevermind|forget it|basta|fermati|zitto)( (please|now|talking|everything|that))*$/.test(flat(t));
 
 /** Ends on a word that cannot end a sentence, like "I want you to". */
 function dangling(text) {
-  const t = flat(text);
+  const t = flat(text), L = talk(); if (L) return !t || L.half.test(t) || L.open.test(t);
   if (/^((can|could|would|will) you )?(please )?(tell me|show me|give me|open|close|search|search for|look for|find|write|play|put|send|make|build|create|remind me|remember|set|turn|what|what's|how|why|when|where|who)( about| if| what| how)?$/.test(t)) return true;
   return !t || /(^|\s)(and|or|but|because|so|the|a|an|to|of|in|on|for|with|my|your|uh|um|like|that|then|if|when|is|are|can you|could you|i want|e|o|ma|perche|di|il|la|con)$/.test(t);
 }
@@ -97,14 +97,15 @@ function unfinished(text) {
 
 /** Makes written text pleasant to say aloud. */
 function speakable(s) {
+  const A = lang.now()?.aloud, D = A ? A.degrees : 'degrees'; if (A) s = s.replace(/\b(PC|GB|MB)\b(?=\W|$)/g, (x) => A.units[x] || 'pi si').replace(/&/g, A.and);
   return s
     .replace(/```[\s\S]*?```/g, ' ')
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/https?:\/\/(?:www\.)?([^\s/]+)\S*/g, '$1')
     .replace(/^\s*(?:[-*\u2022]|\d+[.)])\s+/gm, '').replace(/^#+\s*/gm, '')
     .replace(/[*_`~#>|]+/g, '')
-    .replace(/(-?\d+(?:\.\d+)?)\s*°\s*C\b/g, '$1 degrees').replace(/(-?\d+(?:\.\d+)?)\s*°\s*F\b/g, '$1 degrees Fahrenheit').replace(/°/g, ' degrees')
-    .replace(/(^|\s)-(\d)/g, '$1minus $2').replace(/(\d)\s*%/g, '$1 percent').replace(/\bGB\b/g, 'gigabytes').replace(/\bMB\b/g, 'megabytes').replace(/\bPC\b/g, 'P C')
+    .replace(/(-?\d+(?:\.\d+)?)\s*°\s*C\b/g, `$1 ${D}`).replace(/(-?\d+(?:\.\d+)?)\s*°\s*F\b/g, `$1 ${D} Fahrenheit`).replace(/°/g, ` ${D}`)
+    .replace(/(^|\s)-(\d)/g, `$1${A ? A.minus : 'minus '}$2`).replace(/(\d)\s*%/g, `$1 ${A ? A.percent : 'percent'}`).replace(/\bGB\b/g, 'gigabytes').replace(/\bMB\b/g, 'megabytes').replace(/\bPC\b/g, 'P C')
     .replace(/&/g, ' and ').replace(/\s*[\u2013\u2014]\s*/g, ', ')
     .replace(/[\p{Extended_Pictographic}\u200d\ufe0f]/gu, '').replace(/\s+/g, ' ').trim();
 }
@@ -119,11 +120,11 @@ class Sentences {
       if (m) {
         cut = m.index + m[0].length;
         const head = this.buf.slice(0, cut);
-        if (/\b(mr|mrs|ms|dr|st|vs|e\.g|i\.e|no|approx)\.\s*$/i.test(head) || /(^|\n)\s*\d+\.\s*$/.test(head)) {
+        if (/\b(mr|mrs|ms|dr|st|vs|e\.g|i\.e|no|approx)\.\s*$/i.test(head) && !(talk() && /\bno\.\s*$/i.test(head)) || talk()?.short.test(head) || /(^|\n)\s*\d+\.\s*$/.test(head)) {
           const rest = this.buf.slice(cut), n = /([.!?\u061f])(\s+)|\n+/.exec(rest); if (!n) return; cut += n.index + n[0].length;
         }
       } else if (this.said < 40 && this.buf.length > 24) {   // start speaking at the first natural pause, and do not leave a gap after a short "Yes."
-        const c = /[,;:] /.exec(this.buf.slice(9)), j = this.buf.length > 56 && / (and|but|because|so|which|while|when|where|although|if) /.exec(this.buf.slice(22));
+        const c = /[,;:] /.exec(this.buf.slice(9)), j = this.buf.length > 56 && (talk()?.join || / (and|but|because|so|which|while|when|where|although|if) /).exec(this.buf.slice(22));
         if (c) cut = 9 + c.index + 2; else if (j) cut = 22 + j.index + 1;
       }
       if (cut < 0) return;

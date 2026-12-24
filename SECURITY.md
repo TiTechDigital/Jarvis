@@ -18,10 +18,13 @@ What protects you today:
 - What you had open last time is only remembered after your yes, in one file on your computer, for a week at most. Private windows, password managers, sign-in and bank pages are left out. Switching it off deletes it.
 - Learning together is off until you press “Yes, share” yourself; voice, full control and auto accept cannot answer that question. Lines from others can only name well-known programs, buttons, harmless key combinations and known kinds of errors. They are hints: they cannot carry a command, a link or a text, and every step still goes through the same questions. [How it works](docs/SHARING.md).
 - Claude Code may not write into his own folder, so a coding job cannot change his settings, his memory or a skill.
+- Phones are let in only if you switch it on. A phone has to scan a code at the computer (it works once and for five minutes) and enter your PIN; five wrong PINs remove it. Picture, sound and touches are encrypted between the two devices. While a phone is connected a sign stays on the screen, and one click ends it.
 - Text on screen, in files and on web pages is treated as information, not as orders. No assistant is immune to being tricked this way, so keep "Ask first" on when you work with untrusted content.
 
 What to know:
 
+- A connected phone can do everything you can do at the computer. If you lose it, remove it in Settings, Your phone. After a broken connection it gets back in without the PIN for five minutes.
+- The meeting point cannot read what phone and computer send each other, but it also gives the phone its page. Whoever runs it could change that page and take the PIN and the key. Run your own ([how](meet/README.md)) or use one of somebody you trust.
 - Your words, and any window text or screen pictures he needs, go to the AI you connected.
 - History is saved as plain text notes. Do not tell him secrets.
 - On Arch, the package lets programs you run use a virtual mouse and keyboard (`/dev/uinput`). Wayland control needs it.

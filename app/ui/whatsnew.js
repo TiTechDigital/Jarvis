@@ -7,6 +7,12 @@ const sun = () => { let p = 'M-130 0L-54 0'; const at = (r, a) => `${(Math.cos(a
 /** A coil: the line winds in to the middle, turns there and winds out again, with the small ripple of a voice in it. */
 const rings = () => { const p = [], R = 80, A = Math.PI * 4, B = Math.PI * 4.5, C = -R * A / B, a0 = Math.PI / 2 - A, put = (th, a) => { const r = R * th / B * (1 + 0.028 * Math.sin(a * 9 + th * 0.8) * Math.min(1, th / 5) * Math.min(1, (B - th) / 1.5)); p.push(`L${(Math.cos(a) * r).toFixed(1)} ${(C + Math.sin(a) * r).toFixed(1)}`); }; for (let i = 119; i >= 0; i--) put(A * i / 120, a0 + A * i / 120); for (let i = 1; i <= 135; i++) put(B * i / 135, a0 + Math.PI + B * i / 135); return 'M-130 0L0 0' + p.join('') + `C${R} -30 94 0 130 0`; };
 export const LINES = {
+  tongues: 'M-130 0L0 0A64 64 0 0 1-64-64L64-64L-64-64A64 64 0 0 1 0-128A64 64 0 0 1 64-64A64 64 0 0 1 0 0A28 64 0 0 1 0-128A28 64 0 0 1 0 0L130 0',
+  phone: 'M-130 0L-26 0A12 12 0 0 1-38-12L-38-126A12 12 0 0 1-26-138L26-138A12 12 0 0 1 38-126L38-12A12 12 0 0 1 26 0L-26 0L0 0L0-14L-14-14L14-14L0-14L0 0L130 0',
+  mails: 'M-130 0L-78 0L-78-104L0-44L78-104L-78-104L78-104L78 0L-78 0L130 0',
+  night: 'M-130 0L0 0A64 64 0 1 1 8-127A52 52 0 0 0 60-42A64 64 0 0 1 0 0L130 0',
+  meetings: 'M-130 0L-52 0L-52-44L-6-44L-52-44L-52-74L30-74L-52-74L-52-104L30-104L-52-104L-52-138L52-138L52 0L-52 0L130 0',
+  home: 'M-130 0L-58 0L-58-70L-84-70L0-140L84-70L58-70L58 0L18 0L18-46L-18-46L-18 0L-58 0L130 0',
   voice: rings(), missions: PEAK, morning: sun(),
   wakes: 'M-130 0L-46 0L-32-29A54 54 0 0 1-42-108A20 20 0 1 1-9-127A54 54 0 0 1 0-128L0-74L26-58L0-74L0-128A54 54 0 0 1 9-127A20 20 0 1 1 42-108A54 54 0 0 1 32-29A54 54 0 0 1-32-29A54 54 0 0 0 32-29L46 0L130 0',
   undo: 'M-130 0L34 0C104 0 104-96 34-96L-62-96L-30-126L-62-96L-30-66L-62-96L34-96C104-96 104 0 34 0L130 0',

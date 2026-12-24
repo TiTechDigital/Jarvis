@@ -38,6 +38,10 @@ class Pointer {         // the virtual mouse and keyboard used on Wayland
   stop() { try { this.p?.stdin.end(); } catch {} }
 }
 
+// Chrome and its relatives show their pages to other programs only when they are started with this switch. On Arch the script that starts them reads it from a small file in your settings.
+const SHOWS = '--force-renderer-accessibility', SHY = [[/^google-chrome/i, 'chrome-flags.conf'], [/^chromium/i, 'chromium-flags.conf'], [/^brave/i, 'brave-flags.conf'], [/^microsoft-edge/i, 'microsoft-edge-stable-flags.conf'], [/^vivaldi/i, 'vivaldi-stable.conf']];
+// One line of the window list. The name of a program may have spaces in it, so the name of the computer after it shows where it ends.
+const LINE = new RegExp(`^(\\S+)\\s+(-?\\d+)\\s+(\\d+)\\s+(-?\\d+)\\s+(-?\\d+)\\s+(\\d+)\\s+(\\d+)\\s+(\\S.*?)\\s+(?:${os.hostname().replace(/[^\w-]/g, '\\$&')}|N/A)\\s(.*)$`);
 module.exports = function linux({ clipboard, resources }) {
   const wayland = !!env.WAYLAND_DISPLAY && env.XDG_SESSION_TYPE !== 'x11';
   const desk = env.HYPRLAND_INSTANCE_SIGNATURE ? 'hyprland' : env.SWAYSOCK ? 'sway' : /kde/i.test(env.XDG_CURRENT_DESKTOP || '') ? 'kde' : /gnome/i.test(env.XDG_CURRENT_DESKTOP || '') ? 'gnome' : 'other';
@@ -96,7 +100,7 @@ module.exports = function linux({ clipboard, resources }) {
     }
     if (!wayland || have('wmctrl')) {
       need('wmctrl', 'Listing windows'); const out = await sh('wmctrl', ['-lpGx']).catch(() => ''); let act = ''; try { act = BigInt(await sh('xdotool', ['getactivewindow'])).toString(16); } catch {}
-      return out.split('\n').filter(Boolean).map((l) => { const m = /^(\S+)\s+(-?\d+)\s+(\d+)\s+(-?\d+)\s+(-?\d+)\s+(\d+)\s+(\d+)\s+(\S+)\s+\S+\s?(.*)$/.exec(l); return m && m[2] !== '-1' ? { id: m[1], pid: +m[3], rect: [+m[4], +m[5], +m[6], +m[7]], app: m[8].split('.').pop(), title: m[9], active: act && BigInt(m[1]).toString(16) === act } : null; }).filter(Boolean);
+      return out.split('\n').filter(Boolean).map((l) => { const m = LINE.exec(l) || /^(\S+)\s+(-?\d+)\s+(\d+)\s+(-?\d+)\s+(-?\d+)\s+(\d+)\s+(\d+)\s+(\S+)\s+\S+\s?(.*)$/.exec(l); return m && m[2] !== '-1' ? { id: m[1], pid: +m[3], rect: [+m[4], +m[5], +m[6], +m[7]], app: m[8].split('.').pop(), title: m[9], active: act && BigInt(m[1]).toString(16) === act } : null; }).filter(Boolean);
     }
     throw new Error('This desktop does not let programs list windows.');
   }
@@ -192,11 +196,13 @@ module.exports = function linux({ clipboard, resources }) {
     os: 'linux', name: `Linux (${wayland ? 'Wayland' : 'X11'}, ${desk})`, shell: 'bash', wayland, desk, listApps, launch, start: () => sh('busctl', ['--user', 'set-property', 'org.a11y.Bus', '/org/a11y/bus', 'org.a11y.Status', 'IsEnabled', 'b', 'true']).catch(() => {}), windows, windowDo, showDesktop, mouse, glide, point, press, keys, type, screenshot,
     // Wayland hides who is in front and where, so the desktop is asked for that part.
     async readWindow(window, o = {}) {
-      const how = { limit: o.limit || 140, kinds: o.kinds, all: o.all, rest: o.rest, boxes: o.boxes, aside: o.aside }; let r = await reader.ask('read', { window, ...how }); const w = wayland ? (await windows().catch(() => [])).find((x) => window ? (x.title + ' ' + x.app).toLowerCase().includes(window.toLowerCase()) : x.active) : null;
+      const how = { limit: o.limit || 140, kinds: o.kinds, all: o.all, rest: o.rest, boxes: o.boxes, aside: o.aside, whole: o.whole }; let r = await reader.ask('read', { window, ...how }); const w = wayland ? (await windows().catch(() => [])).find((x) => window ? (x.title + ' ' + x.app).toLowerCase().includes(window.toLowerCase()) : x.active) : null;
       if (!r.items.length && !window && w) for (const n of [w.title, w.app].filter(Boolean)) { r = await reader.ask('read', { window: n, ...how }); if (r.items.length) break; }
       off = w?.rect ? [w.rect[0], w.rect[1]] : [0, 0]; for (const i of r.items) { i.at = [i.at[0] + off[0], i.at[1] + off[1]]; if (i.box) i.box = [i.box[0] + off[0], i.box[1] + off[1], i.box[2], i.box[3]]; } return r;
     },
     async item(id, what) { const r = await reader.ask('act', { id, do: what }); if (r.at) r.at = [r.at[0] + off[0], r.at[1] + off[1]]; return r; }, focused: () => reader.ask('focused', {}, 2500).catch(() => ({ secret: false })),
+    /** The file to change when this browser hides its pages, or null when that is not the reason. */
+    shy(app) { const n = SHY.find(([re]) => re.test(app || ''))?.[1]; if (!n || !fs.existsSync('/etc/arch-release')) return null; const f = path.join(env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), n); let t = ''; try { t = fs.readFileSync(f, 'utf8'); } catch {} return t.includes(SHOWS) ? null : { path: f, text: `${t}${t && !t.endsWith('\n') ? '\n' : ''}${SHOWS}\n` }; },
     /** Do not disturb, and who listens to your microphone besides him. */
     async quiet() {
       const off = desk === 'gnome' ? await sh('gsettings', ['get', 'org.gnome.desktop.notifications', 'show-banners'], { timeout: 1500 }).then((t) => t === 'false').catch(() => false) : await sh('busctl', ['--user', 'get-property', 'org.freedesktop.Notifications', '/org/freedesktop/Notifications', 'org.freedesktop.Notifications', 'Inhibited'], { timeout: 1500 }).then((t) => t === 'b true').catch(() => false);

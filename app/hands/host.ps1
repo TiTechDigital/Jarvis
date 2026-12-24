@@ -276,9 +276,9 @@ function Read-Part([IntPtr]$h, $a, $place, $limit, $table, $first, $out) {
     if ($c.IsPassword) { $k = 'password field' }; if ($a.kinds -and $a.kinds -notcontains $k) { continue }
     $x = [int]($r.X + $r.Width / 2); $y = [int]($r.Y + $r.Height / 2); if ($place -and [Jv.Native]::Covered($x, $y, $h.ToInt64(), $script:mine)) { continue }
     $n = $first + $out.Count + 1; $table[$n] = @{ e = $e; h = $h.ToInt64() }
-    $it = [ordered]@{ id = $n; kind = $k; name = $name.Substring(0, [Math]::Min(120, $name.Length)); at = @($x, $y) }
+    $it = [ordered]@{ id = $n; kind = $k; name = $name.Substring(0, [Math]::Min($(if ($a.whole) { 6000 } else { 120 }), $name.Length)); at = @($x, $y) }
     if ($place) { $it.in = $place }; if ($a.boxes) { $it.box = @([int]$r.X, [int]$r.Y, [int]$r.Width, [int]$r.Height) }
-    if ($k -eq 'field') { $v = $null; if ($e.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$v)) { $t = [string]$v.Current.Value; if ($t) { $it.value = $t.Substring(0, [Math]::Min(200, $t.Length)) } } }
+    if ($k -eq 'field') { $v = $null; if ($e.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$v)) { $t = [string]$v.Current.Value; if ($t) { $it.value = $t.Substring(0, [Math]::Min($(if ($a.whole) { 6000 } else { 200 }), $t.Length)) } } }
     # Is the switch on, is the tab the open one? Without this he would press what is on already.
     if ($states) { $v = $null; if ($e.TryGetCachedPattern($TP::Pattern, [ref]$v)) { $it.on = $v.Cached.ToggleState -eq 'On' } elseif ($e.TryGetCachedPattern($SP::Pattern, [ref]$v)) { if ($v.Cached.IsSelected) { $it.selected = $true } } }
     if ($c.HasKeyboardFocus) { $it.focused = $true }; if (-not $c.IsEnabled) { $it.disabled = $true }

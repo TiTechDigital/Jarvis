@@ -2,7 +2,7 @@
 // His own brain. In order: what you taught him, what he learned by watching, what the
 // network understands. Only when none of these is sure does the big brain get asked.
 const path = require('path');
-const { flat, isStop, yesNo } = require('../main/words');
+const { flat, isStop, yesNo } = require('../main/words'), lang = require('../lang');
 const { Net } = require('./net'), { Memory, key } = require('./memory'), { School, sure, HOLD } = require('./school'), { clean } = require('./notebook'), plans = require('./plan');
 const quick = require('../main/quick'), hand = require('../main/hand'), { findService } = require('../hands/services');
 // What he may keep and repeat by himself. Nothing here sends, deletes, installs, types or clicks.
@@ -85,7 +85,7 @@ class Mind {
   async learn(said, steps, from) { said = said.trim().replace(/^["'\u201c\u2018]+|["'\u201d\u2019.,!?;:]+$/g, '').trim(); if (key(said).length < 3 || said.length > 90 || isStop(said) || yesNo(said) !== null && this.words(said) === 1 || !this.keep(steps, from)) return false; this.memory.add({ said, steps, from }); await this.keepVec(this.memory.learned.at(-1).said); return true; }
   /** "When I say movie night, open Netflix and set the volume to 40." */
   async taught(text) {
-    const m = TEACH.exec(text.trim()); if (!m) return null; const rest = m[1], cuts = []; const quoted = /^["\u201c'\u2018](.+?)["\u201d'\u2019][,.]?\s+(.+)$/.exec(rest); if (quoted) cuts.push([quoted[1], quoted[2]]);
+    const L = lang.now(), m = TEACH.exec(text.trim()); if (L && !m) return this.taughtIn(L, text.trim()); if (!m) return null; const rest = m[1], cuts = []; const quoted = /^["\u201c'\u2018](.+?)["\u201d'\u2019][,.]?\s+(.+)$/.exec(rest); if (quoted) cuts.push([quoted[1], quoted[2]]);
     for (const c of rest.matchAll(/,\s+/g)) cuts.push([rest.slice(0, c.index), rest.slice(c.index + c[0].length)]); for (const c of rest.matchAll(VERBS)) cuts.push([rest.slice(0, c.index), rest.slice(c.index + c[0].length)]);
     for (let [phrase, what] of cuts) {
       phrase = phrase.replace(/[,\s]+$/, ''); if (!phrase) continue; what = what.replace(/^(?:(?:then|please|you should|you must|you have to|you|i want you to|do this)[,:]?\s+)+/i, ''); const mean = /^(?:i mean|it means|that means|it is|it's)\s+(.+)$/i.exec(what);
@@ -93,6 +93,16 @@ class Mind {
       if (!/^(open|start|launch|close|quit|set|turn|put|play|pause|mute|unmute|search|show|lock|bring|go to|switch|minimi[sz]e|maximi[sz]e|dim|resume|do|make|run|raise|lower|skip|stop|look)\b/i.test(what)) continue;
       // This is where the order starts. If he cannot do all of it, the big brain gets the whole sentence.
       const p = await this.understand(what); if (p && await this.learn(phrase, p.steps, 'you')) return { say: `Learned. When you say ${phrase}, I ${this.tell(p.steps)}.`, fresh: true }; return null;
+    }
+    return null;
+  }
+  /** "Quando dico serata film, apri Netflix e metti il volume a 40": each part of the order in English, and then the same. */
+  async taughtIn(L, text) {
+    const m = L.taught[0].exec(text); if (!m) return null;
+    for (const c of m[1].matchAll(L.taught[1])) {
+      const phrase = m[1].slice(0, c.index).replace(/^["'\u201c\u2018]+|["'\u201d\u2019,\s]+$/g, ''), rest = m[1].slice(c.index + c[0].length).replace(/[.!?\s]+$/, ''); if (!phrase || !rest) continue;
+      const one = lang.hear(rest), bits = one ? [one] : rest.split(/\s*,\s*|\s+(?:e|poi|e poi|dhe|pastaj|dhe pastaj)\s+/).map((x) => lang.hear(x)); if (bits.some((x) => !x)) continue;
+      const p = await this.understand(bits.join(' and ')); if (p && await this.learn(phrase, p.steps, 'you')) return { say: `Learned. When you say ${phrase}, I ${this.tell(p.steps)}.`, fresh: true };
     }
     return null;
   }

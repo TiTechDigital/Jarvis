@@ -57,23 +57,26 @@ def read(args):
     return {'window': (win.get_name() or '') if win else '', 'app': (app.get_name() or '') if app else '', 'items': out}
 
 def part(win, args, out, known, first, place, limit, end):
-    kinds = args.get('kinds'); every = args.get('all'); stack = [(win, 0)]
+    kinds = args.get('kinds'); every = args.get('all'); stack = [(win, 0)]; most = 6000 if args.get('whole') else 0   # whole: the text of a mail, not only the beginning of every piece
     while stack and len(out) < limit and time.time() < end:
         node, depth = stack.pop()
         try:
             st = node.get_state_set()
             if depth and not st.contains(Atspi.StateType.SHOWING) and not (every and st.contains(Atspi.StateType.VISIBLE)): continue
             role = ROLES.get(node.get_role_name()); label = (node.get_name() or '').strip()
+            if most and not label and role in (None, 'label', 'cell'):   # running text has no name of its own in a browser
+                t = node.get_text_iface(); label = Atspi.Text.get_text(t, 0, min(most, Atspi.Text.get_character_count(t))).replace('\ufffc', ' ').strip() if t else ''
+                if label: role = role or 'label'
             if role and not label and role not in QUIET: label = (node.get_description() or '').strip()   # an icon without a name often explains itself
             if role and (not kinds or role in kinds):
                 val = ''
                 if role in ('field', 'number field', 'dropdown'):
                     t = node.get_text_iface()
-                    if t: val = Atspi.Text.get_text(t, 0, min(200, Atspi.Text.get_character_count(t)))
+                    if t: val = Atspi.Text.get_text(t, 0, min(most or 200, Atspi.Text.get_character_count(t)))
                 e = node.get_extents(Atspi.CoordType.SCREEN)
                 if (label or val or role == 'field' or role == 'password field') and e.width > 0 and e.height > 0:
                     i = first + len(out) + 1; known[i] = node
-                    it = {'id': i, 'kind': role, 'name': label[:120]}
+                    it = {'id': i, 'kind': role, 'name': label[:most or 120]}
                     if val: it['value'] = val
                     if st.contains(Atspi.StateType.FOCUSED): it['focused'] = True
                     if role in ('checkbox', 'radio', 'switch') or st.contains(Atspi.StateType.CHECKED): it['on'] = bool(st.contains(Atspi.StateType.CHECKED))

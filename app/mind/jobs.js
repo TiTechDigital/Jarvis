@@ -3,7 +3,7 @@
 // He notes the names of what you click and not where it was, so it still works when the window is somewhere else. Every step goes through
 // the same tools as everything he does: what sends, buys or deletes is still asked, and "undo that" still works.
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
-const { flat, alike } = require('../main/words');
+const { flat, alike } = require('../main/words'), lang = require('../lang');
 const sleep = (ms) => new Promise((k) => setTimeout(k, ms));
 const BROWSER = /^(?:chrome|msedge|firefox|brave|opera|vivaldi|chromium|zen|librewolf|google-chrome|microsoft-edge)/i, FILES = /^(?:explorer|dolphin|nautilus|org\.gnome\.nautilus|nemo|thunar|pcmanfm|caja)/i;
 const STARTS = /^(?:startmenuexperiencehost|searchhost|searchapp|searchui|shellexperiencehost|applicationframehost-start|plasmashell|gnome-shell|krunner|rofi|wofi|ulauncher)/i;
@@ -115,10 +115,10 @@ async function newest(dir, name, n = 1) {
 const WATCH = /^(?:(?:please |now |so |hey )?(?:watch me|watch (?:what|how) i (?:do|am doing)(?: it| this)?|(?:learn|remember) (?:this|it) from me|let me show you|i(?: will|'ll|ll)? show you|i want to show you)(?: something| this)?)(?: (?:just )?(?:once|one time|now))?(?: (?:how (?:to|i|you) )?(.+?))?(?: (?:once|one time|now))?$/;
 const END = /^(?:(?:ok|okay|so|and|yes) )?(?:(?:i am|i'm|im|we are|that is|that's|thats|it is|it's) )?(?:done|finished|ready|it|all|the end|over)$|^(?:that was (?:it|all|everything)|stop watching(?: me)?|you can stop(?: watching)?|got it|did you (?:get|see) (?:it|that)|end|enough)$/, THROW = /^(?:cancel(?: it| that)?|forget (?:it|that|this)|never ?mind|throw (?:it|that|this) away|do not (?:keep|save) (?:it|that|this)|don't (?:keep|save) (?:it|that|this)|start (?:over|again))$/, KEEP = /^(?:keep|save|remember) (?:it|this|that|the (?:job|list|steps))$/;
 const DO = /^(?:do|run|start|make|repeat|handle|take care of|go through) (?:my |the |our |a )?(?:job |task )?(.+?)(?: job| task)?(?: again| now| for me| like i showed you)*$/, LIST = /^(?:(?:what|which) jobs (?:do you know|have you learned|did i (?:show|teach) you|can you do)|show (?:me )?(?:my|the|your) jobs|list (?:my|the) jobs|what did i show you)$/, DROP = /^(?:forget|delete|remove) (?:the |my )?(?:job |task )?(.+?)(?: job| task)?$/;
-const name = (t) => flat(t).replace(/^(?:how to |how i |how you |while i |doing |do |the |my |a |our |job |task )+/, '').replace(/ (?:job|task|once|one time)$/, '').trim();
+const name = (t) => flat(t).replace(lang.now()?.article || /^$/, '').replace(/^(?:how to |how i |how you |while i |doing |do |the |my |a |our |job |task )+/, '').replace(/ (?:job|task|once|one time)$/, '').trim();
 
 // "Do the invoice", but "save the photos".
-const VERB = /^(?:save|send|make|open|write|print|export|import|check|clean|update|put|copy|move|upload|download|create|fill|book|pay|file|back up|start|close|prepare|sort|scan|convert|add|set|post|order|log|sign|search|find|get|rename|delete|empty|turn|build|answer|archive) /, order = (n) => VERB.test(name(n)) ? name(n) : `do the ${name(n)}`;
+const VERB = /^(?:save|send|make|open|write|print|export|import|check|clean|update|put|copy|move|upload|download|create|fill|book|pay|file|back up|start|close|prepare|sort|scan|convert|add|set|post|order|log|sign|search|find|get|rename|delete|empty|turn|build|answer|archive) /, order = (n) => lang.now()?.order(String(n).trim().replace(/^./, (c) => c.toLowerCase())) || (VERB.test(name(n)) ? name(n) : `do the ${name(n)}`);
 
 class Jobs {
   /** core, hands, ui, log. file: where they are kept. dirs(): your folders. recent(name, at): a file you opened. page(): the address in the browser. show(): opens the list. front(): his window. aside(): his window makes room. nice(p): a folder in short words. */
@@ -197,7 +197,7 @@ class Jobs {
     if (this.draft) { if (KEEP.test(t) || /^(?:yes )?(?:it is|that is|that's|it's|looks) (?:right|good|fine|correct)$/.test(t)) return this.keep(); if (THROW.test(t)) { this.draft = null; this.tell(); return { say: 'All right, I have forgotten it.' }; } const n = /^(?:call it|name it|the name is) (.+)$/.exec(t); if (n) return this.keep(name(n[1])); }
     const w = WATCH.exec(t); if (w && !/^(?:on|with|through|from|at|in) /.test(w[1] || '')) return this.watch(name(w[1] || ''));
     if (LIST.test(t)) { this.show(); const n = this.list.length; return { say: n ? `I know ${n === 1 ? 'one job' : `${n} jobs`}: ${this.list.slice(0, 5).map((j) => name(j.name)).join(', ')}${n > 5 ? ', and more' : ''}.` : 'None yet. Say watch me, and do it one time.' }; }
-    if (!this.list.length) return null; const d = DO.exec(t), j = (d && this.find(d[1])) || (t.split(' ').length > 1 && this.list.find((x) => name(x.name) === name(t))) || null; if (j && !/^(?:forget|delete|remove|stop|cancel|do not|don't) /.test(t)) return this.start(j);
+    if (!this.list.length) return null; const d = DO.exec(t) || lang.now()?.job.exec(t), j = (d && this.find(d[1])) || (t.split(' ').length > 1 && this.list.find((x) => name(x.name) === name(t))) || null; if (j && !/^(?:forget|delete|remove|stop|cancel|do not|don't) /.test(t)) return this.start(j);
     const x = DROP.exec(t), o = x && this.list.find((y) => name(y.name) === name(x[1])); if (o) { this.drop(o.id); return { say: `I have forgotten how to ${order(o.name)}.` }; } return null;
   }
   /** For the big brain, so that you can ask for a job in any words, or let it happen at a set time. */

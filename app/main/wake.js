@@ -3,7 +3,7 @@
 // Getting the computer out of sleep is the job of hands/waker.js. What is set and what happens then is decided here.
 // A script runs only the way you allowed it: its fingerprint is kept, and a changed script waits for a new yes.
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
-const { flat } = require('./words'), { clock, minutes, number } = require('../mind/plan'), { WRECK, PRIVATE, WILD } = require('../hands/tools').risks, wild = (s) => WRECK.test(s) || WILD.test(s);
+const { flat, isStop, yesNo } = require('./words'), lang = require('../lang'), { clock, minutes, number } = require('../mind/plan'), { WRECK, PRIVATE, WILD } = require('../hands/tools').risks, wild = (s) => WRECK.test(s) || WILD.test(s);
 const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'], ALL = [0, 1, 2, 3, 4, 5, 6], WORK = [1, 2, 3, 4, 5], REST = [0, 6];
 const RUNS = /\.(ps1|bat|cmd|py|js|mjs|cjs|sh)$/i, LATE = 15 * 60000, MIN = 60000;
 const two = (n) => String(n).padStart(2, '0'), hm = (d) => `${two(d.getHours())}:${two(d.getMinutes())}`, ymd = (d) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
@@ -179,7 +179,7 @@ class Wakes {
   /** Rings until you answer, move the mouse, or five minutes are over. */
   async alarm(w) {
     const back = await Promise.resolve(this.louder()).catch(() => null), idle = this.idle(), end = +this.now() + (this.long ?? 5 * MIN), n = String(this.name?.() || '').trim(); let over = '', wait; const done = (x) => { over ||= x; wait?.(); }, nap = (ms) => new Promise((ok) => { const t = setTimeout(ok, ms); wait = () => { clearTimeout(t); ok(); }; });
-    this.ringing = done; this.listen((t) => { const s = flat(t), m = /\b(snooze|(?:(\w+) )?more minutes?|a (?:bit|little) (?:more|longer)|later)\b/.exec(s); if (m) return done(`snooze ${(m[2] && number(m[2])) || 5}`); if (/\b(stop|enough|quiet|silence|off|awake|up|okay|ok|yes|yeah|good morning|morning|thanks|thank you|jarvis)\b/.test(s)) done('up'); });
+    this.ringing = done; this.listen((x) => { const t = lang.hear(x) ?? x, s = flat(t), m = /\b(snooze|(?:(\w+) )?more minutes?|a (?:bit|little) (?:more|longer)|later)\b/.exec(s); if (m) return done(`snooze ${(m[2] && number(m[2])) || 5}`); if (/\b(stop|enough|quiet|silence|off|awake|up|okay|ok|yes|yeah|good morning|morning|thanks|thank you|jarvis)\b/.test(s) || (lang.now() && (isStop(x) || yesNo(x) || lang.now().talk.greet?.test(flat(x))))) done('up'); });
     try { for (let i = 0; !over && +this.now() < end; i++) { this.ring(); await nap(2600); if (over) break; if (i % 3 === 0) { const s = this.say(i ? `${n ? n + ', it' : 'It'} is ${hm(this.now()).replace(/^0/, '')}. Time to get up.` : `${w.say || `Good morning${n ? ', ' + n : ''}. It is ${hm(this.now()).replace(/^0/, '')}.`}`); await Promise.race([s, nap(9000)]); } if (!over) await nap(this.gap ?? 2500); if (this.idle() + 3 < idle || (idle < 5 && i > 1 && this.idle() < 2)) done('up'); } }
     finally { this.ringing = null; this.listen(null); this.hush(); if (back) Promise.resolve(back()).catch(() => {}); }
     const m = /^snooze (\d+)/.exec(over); if (m) { await this.add({ minutes: Math.min(60, +m[1]), ring: true, name: w.name || 'Once more' }, 'you'); return void await this.say(`${m[1]} more minutes.`); }

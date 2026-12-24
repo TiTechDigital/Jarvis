@@ -19,6 +19,7 @@ class Badge {
     this.place(); setInterval(() => this.look().catch(() => {}), 4000).unref?.();
   }
   get windows() { return [this.dot, this.bubble]; }
+  reload() { for (const w of this.windows) if (w && !w.isDestroyed()) w.webContents.reload(); }
   get gone() { const w = this.win; return w.isDestroyed() || !w.isVisible() || w.isMinimized() || !w.isFocused(); }
 
   /** Where it sits: where you put it, or the lower right corner. Never outside the screen. */
