@@ -364,9 +364,11 @@ $ops = @{
   # Which programs listen to your microphone right now: then you are in a call. Windows writes that down for its privacy page. What crashed is left out.
   quiet      = {
     $state = @{ 1 = 'away'; 2 = 'full'; 3 = 'game'; 4 = 'show'; 6 = 'quiet' }[[Jv.Native]::Mood()]; $m = @(); $b = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone'
-    $run = @(Get-Process -ErrorAction SilentlyContinue | ForEach-Object { try { $_.Path } catch { } } | Where-Object { $_ })
+    $run = $null
     foreach ($d in @(Get-ChildItem $b -ErrorAction SilentlyContinue) + @(Get-ChildItem "$b\NonPackaged" -ErrorAction SilentlyContinue)) {
-      try { $p = Get-ItemProperty $d.PSPath; if (-not $p.LastUsedTimeStart -or $p.LastUsedTimeStop -ne 0) { continue }; $n = $d.PSChildName; if ($n.Contains('#')) { $f = $n.Replace('#', '\'); if ($run -contains $f) { $m += $f } } else { $k = '*\WindowsApps\' + $n.Split('_')[0] + '_*'; if ($run -like $k) { $m += $n } } } catch { }
+      try { $p = Get-ItemProperty $d.PSPath; if (-not $p.LastUsedTimeStart -or $p.LastUsedTimeStop -ne 0) { continue }; $n = $d.PSChildName
+        if ($null -eq $run) { $run = @(Get-Process -ErrorAction SilentlyContinue | ForEach-Object { try { $_.Path } catch { } } | Where-Object { $_ }) }   # only when there is something to compare
+        if ($n.Contains('#')) { $f = $n.Replace('#', '\'); if ($run -contains $f) { $m += $f } } else { $k = '*\WindowsApps\' + $n.Split('_')[0] + '_*'; if ($run -like $k) { $m += $n } } } catch { }
     }
     @{ state = [string]$state; mics = $m }
   }

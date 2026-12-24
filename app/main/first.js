@@ -33,7 +33,7 @@ const SHOW = /^what (?:do|can|may|will) you (?:tell me|say)(?: to me)? (?:by you
 
 class First {
   /** store, core, log. calm(): he may speak now. quiet(): why he should not, or ''. meetings(): today's. weather(place): the next hours. place(): where you are. dir(): your downloads. open(what, x). note(title, text): in writing. */
-  constructor(x) { Object.assign(this, { log() {}, note() {}, now: () => Date.now(), idle: () => 0, calm: () => true, quiet: async () => '', meetings: async () => [], place: async () => null, weather: async () => null, open: async () => {}, page() {}, between: 2 * MIN }, x); this.line = []; this.told = new Set(); this.at = { said: 0, rain: 0, look: 0, cal: 0 }; this.day = []; this.down = new Downloads({ dir: this.dir || (() => ''), now: this.now }); }
+  constructor(x) { Object.assign(this, { log() {}, note() {}, now: () => Date.now(), idle: () => 0, calm: () => true, quiet: async () => '', meetings: async () => [], place: async () => null, weather: async () => null, open: async () => {}, page() {}, between: 2 * MIN }, x); this.line = []; this.told = new Set(); this.at = { said: 0, rain: 0, look: 0, cal: 0, why: 0 }; this.day = []; this.down = new Downloads({ dir: this.dir || (() => ''), now: this.now }); }
   get set() { const s = this.store.get('first') || {}; return { on: s.on !== false, lead: [5, 10, 15, 30].includes(s.lead) ? s.lead : 10, ...Object.fromEntries(KINDS.map((k) => [k, s[k] !== false])) }; }
   may(k) { const s = this.set; return s.on && s[k]; }
   view() { return { ...this.set, city: !!String(this.store.get('city') || '').trim(), calendar: !!String(this.store.get('calendars') || '').trim(), waits: this.line.length, why: this.why || '' }; }
@@ -54,8 +54,8 @@ class First {
   battery(level) { return this.add('battery', `b:${Math.floor(this.now() / (30 * MIN))}`, `The battery is down to ${level} percent. I suggest we find a socket.`, { until: 15 * MIN }); }
   /** One thing at a time, with some peace in between. A meeting does not wait for that. */
   async speak() {
-    const now = this.now(); this.line = this.line.filter((x) => x.until > now && this.may(x.k)); if (!this.line.length) return void (this.why = ''); const x = this.line.find((y) => y.k === 'meeting') || this.line[0]; if (x.k !== 'meeting' && now - this.at.said < this.between) return; if (this.idle() > 240 || !this.calm()) return;
-    const why = await this.quiet(); if (why) { if (why !== this.why) this.log(`first: quiet, ${why}`); this.why = why; for (const y of this.line) if (y.k === 'battery' && !y.noted) { y.noted = true; this.note('Battery low', y.text); } return; } this.why = ''; this.line = this.line.filter((y) => y !== x); this.at.said = now; const text = x.now ? x.now() : x.text;
+    const now = this.now(); this.line = this.line.filter((x) => x.until > now && this.may(x.k)); if (!this.line.length) return void (this.why = ''); const x = this.line.find((y) => y.k === 'meeting') || this.line[0]; if (x.k !== 'meeting' && now - this.at.said < this.between) return; if (this.idle() > 240 || !this.calm() || (this.why && now - this.at.why < 30000)) return;   // in the middle of a game he looks twice a minute, no more
+    const why = await this.quiet(); this.at.why = now; if (why) { if (why !== this.why) this.log(`first: quiet, ${why}`); this.why = why; for (const y of this.line) if (y.k === 'battery' && !y.noted) { y.noted = true; this.note('Battery low', y.text); } return; } this.why = ''; this.line = this.line.filter((y) => y !== x); this.at.said = now; const text = x.now ? x.now() : x.text;
     if (!x.act) return void await this.core.tell(text); const yes = await this.core.offer(text, x.what); this.at.said = this.now(); if (yes === true) await Promise.resolve(x.act()).catch((e) => this.core.say(String(e.message || e)));
   }
   turn(p) { this.store.set({ first: { ...(this.store.get('first') || {}), ...p } }); this.changed?.(); }
