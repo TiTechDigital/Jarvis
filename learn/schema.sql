@@ -18,8 +18,7 @@ create table if not exists learn.seen (
 create index if not exists seen_day on learn.seen (day);
 revoke all on all tables in schema learn from public;
 
-begin;
-delete from learn.word;
+-- Only added to: older versions of the program still use the words they know.
 insert into learn.word (kind, word) select k, unnest(string_to_array(w, ' ')) from (values
   ('system', 'windows linux'),
   ('program', 'spotify youtube youtube-music netflix prime-video disney-plus twitch soundcloud apple-music tidal deezer vlc mpv obs plex chrome edge firefox brave opera vivaldi gmail outlook thunderbird google-calendar google-drive google-docs google-sheets google-slides google-maps google-meet google-keep google-photos google word excel powerpoint onenote teams writer calc impress onlyoffice whatsapp telegram discord slack signal messenger zoom skype instagram facebook x reddit linkedin tiktok pinterest chatgpt claude gemini perplexity notion obsidian trello asana todoist evernote miro canva figma dropbox onedrive wikipedia amazon ebay explorer files settings notepad notepad-plus-plus terminal task-manager calculator paint snipping-tool photos store kate okular evince acrobat vscode cursor visual-studio android-studio intellij pycharm webstorm sublime-text github github-desktop gitlab postman docker vercel netlify supabase photoshop illustrator indesign premiere-pro after-effects lightroom gimp inkscape krita blender davinci-resolve audacity capcut autocad steam epic-games'),
@@ -30,8 +29,7 @@ insert into learn.word (kind, word) select k, unnest(string_to_array(w, ' ')) fr
   ('cure', 'install clean-install free-port make-folder init-git init-project build make-venv generate update-packages change-package-file change-config change-test change-code another-command'),
   ('job', 'shop dashboard game portfolio blog website presentation document table extension bot api script app'),
   ('about', 'colours style language texts pictures contact name people parts'),
-  ('how', 'app web')) x (k, w);
-commit;
+  ('how', 'app web')) x (k, w) on conflict do nothing;
 
 -- Is this a lesson? The same question the program asks before anything leaves the computer.
 create or replace function learn.known(t text) returns boolean language sql stable set search_path = '' as $$

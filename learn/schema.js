@@ -1,6 +1,6 @@
 'use strict';
 // Writes schema.sql from the same word lists the program uses, so the database itself refuses everything that is not a lesson.
-// node schema.js > schema.sql
+// node schema.js > schema.sql, and the lists for the server: node schema.js words > words.json
 const T = require('../app/mind/tongue');
 const KEYS = (() => { const l = [...'abcdefghijklmnopqrstuvwxyz0123456789', 'left', 'right', 'up', 'down', 'home', 'end', 'pageup', 'pagedown', 'tab', 'space', 'esc', 'plus', 'minus', 'comma', 'dot', 'slash', 'backslash', 'equals', ...Array.from({ length: 12 }, (_, i) => `f${i + 1}`)], out = []; for (let m = 0; m < 16; m++) for (const k of l) { const t = [...['ctrl', 'alt', 'shift', 'win'].filter((_, i) => m & (1 << i)), k].join('+'); if (T.keysOf(t) === t) out.push(t); } return out; })();
 const WORDS = { system: T.SYSTEMS, program: T.NAMES, want: T.WANTS, keys: KEYS, tool: T.TOOLS, problem: T.PROBLEMS, cure: T.CURES, job: T.JOBS, about: T.ABOUT, how: ['app', 'web'] };
@@ -26,11 +26,9 @@ create table if not exists learn.seen (
 create index if not exists seen_day on learn.seen (day);
 revoke all on all tables in schema learn from public;
 
-begin;
-delete from learn.word;
+-- Only added to: older versions of the program still use the words they know.
 insert into learn.word (kind, word) select k, unnest(string_to_array(w, ' ')) from (values
-${Object.entries(WORDS).map(([k, l]) => rows(k, l)).join(',\n')}) x (k, w);
-commit;
+${Object.entries(WORDS).map(([k, l]) => rows(k, l)).join(',\n')}) x (k, w) on conflict do nothing;
 
 -- Is this a lesson? The same question the program asks before anything leaves the computer.
 create or replace function learn.known(t text) returns boolean language sql stable set search_path = '' as $$
@@ -90,5 +88,6 @@ grant jarvis_door to current_user;
 grant usage on schema learn to jarvis_door;
 grant execute on function learn.give(jsonb), learn.forget(jsonb), learn.sure(integer, integer, integer), learn.numbers(), learn.tidy() to jarvis_door;
 `;
-module.exports = { SQL, KEYS, WORDS };
-if (require.main === module) process.stdout.write(SQL);
+const LISTS = JSON.stringify(Object.fromEntries(Object.entries(WORDS).map(([k, l]) => [k, l.join(' ')])), null, 1) + '\n';
+module.exports = { SQL, KEYS, WORDS, LISTS };
+if (require.main === module) process.stdout.write(process.argv[2] === 'words' ? LISTS : SQL);

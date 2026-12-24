@@ -5,9 +5,13 @@
 //   GET  /lessons  what is sure enough for everybody
 // It checks every line against the same word lists as the program, and the database checks them once more. No names, no accounts, no cookies.
 // The address of a computer is only counted in memory, scrambled with a word that is thrown away every day. It is never written down.
-const crypto = require('crypto'), T = require('../app/mind/tongue');
+const crypto = require('crypto'), WORDS = require('./words.json');
 const MOST = 150, BIG = 24000, MARK = /^[A-Za-z0-9_-]{22}$/, HOUR = 3600e3, count = (n) => Number.isInteger(n) && n >= 0 && n <= 20;
 const HEAD = { 'content-type': 'application/json; charset=utf-8', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'content-security-policy': "default-src 'none'", 'strict-transport-security': 'max-age=31536000' };
+
+const LISTS = Object.fromEntries(Object.entries(WORDS).map(([k, l]) => [k, new Set(l.split(' '))])), SHAPE = { way: ['system', 'program', 'want', 'keys'], open: ['system', 'program', 'how'], fix: ['tool', 'problem', 'cure'], ask: ['job', 'about'] };
+/** The same question the program asks before anything leaves the computer. */
+const valid = (t) => { if (typeof t !== 'string' || t.length > 90) return false; const [k, ...a] = t.split('/'), s = Object.hasOwn(SHAPE, k) && SHAPE[k]; return !!s && a.length === s.length && a.every((w, i) => LISTS[s[i]].has(w)); };
 
 /** Counts in memory. No address is kept, only its scrambled form, and that until midnight. */
 class Pace {
@@ -25,7 +29,7 @@ function makeServer({ db, address = () => '', now = () => Date.now(), log = () =
   const pace = new Pace(now); let list = null, at = 0, tidied = '';
   const say = (status, body, more = {}) => new Response(body === null ? null : JSON.stringify(body), { status, headers: { ...HEAD, 'cache-control': 'no-store', ...more } });
   const lessons = async () => {
-    if (!list || now() - at > HOUR / 6) { const l = (await db.sure()).filter((x) => T.valid(x[0])), body = JSON.stringify(l); list = { l, tag: crypto.createHash('sha256').update(body).digest('base64url').slice(0, 22) }; at = now(); const d = new Date(now()).toISOString().slice(0, 10); if (d !== tidied) { tidied = d; await db.tidy(); } } return list;
+    if (!list || now() - at > HOUR / 6) { const l = (await db.sure()).filter((x) => valid(x[0])), body = JSON.stringify(l); list = { l, tag: crypto.createHash('sha256').update(body).digest('base64url').slice(0, 22) }; at = now(); const d = new Date(now()).toISOString().slice(0, 10); if (d !== tidied) { tidied = d; await db.tidy(); } } return list;
   };
   /** Reads no more than it has to. */
   const read = async (r) => { if (+r.headers.get('content-length') > BIG) return null; let n = 0; const parts = []; if (!r.body) return null; for await (const c of r.body) { n += c.length; if (n > BIG) return null; parts.push(Buffer.from(c)); } try { const x = JSON.parse(Buffer.concat(parts).toString('utf8')); return Array.isArray(x?.lessons) && x.lessons.length && x.lessons.length <= MOST ? x.lessons : null; } catch { return null; } };
@@ -39,7 +43,7 @@ function makeServer({ db, address = () => '', now = () => Date.now(), log = () =
       if (m === 'GET' && p === '/numbers') return pace.may(w, 'get', 60) ? say(200, { ...(await db.numbers()), shared: (await lessons()).l.length }) : say(429, { error: 'later' });
       if (m === 'POST' && (p === '/lessons' || p === '/forget')) {
         const give = p === '/lessons'; if (!pace.may(w, p, give ? 20 : 60)) return say(429, { error: 'later' }); const l = await read(request);
-        if (!l || !l.every((x) => Array.isArray(x) && x.length === (give ? 4 : 2) && T.valid(x[0]) && typeof x[1] === 'string' && MARK.test(x[1]) && (!give || (count(x[2]) && count(x[3]) && x[2] + x[3] > 0)))) return say(400, { error: 'not a lesson' });
+        if (!l || !l.every((x) => Array.isArray(x) && x.length === (give ? 4 : 2) && valid(x[0]) && typeof x[1] === 'string' && MARK.test(x[1]) && (!give || (count(x[2]) && count(x[3]) && x[2] + x[3] > 0)))) return say(400, { error: 'not a lesson' });
         if (!give) return say(200, { forgot: await db.forget(l) }); const now1 = l.filter((x) => pace.first(w, x[0], x[1])), later = l.filter((x) => !now1.includes(x)).map((x) => x[0]); return say(200, { took: now1.length ? await db.give(now1) : 0, later });
       }
       return say(p === '/lessons' || p === '/forget' || p === '/numbers' ? 405 : 404, { error: 'nothing here' });
@@ -57,9 +61,20 @@ function memory({ people = 3, days = 2, score = 70, now = () => Date.now() } = {
   };
 }
 
-/** The real one. Every call gives up all rights first and keeps only those of the door: five functions, and no table. */
-function postgres(pool) {
-  const ask = async (sql, args = []) => { const c = await pool.connect(); let bad; try { await c.query('begin'); await c.query('set local role jarvis_door'); await c.query("set local statement_timeout = '8s'"); const r = await c.query(sql, args); await c.query('commit'); return r.rows; } catch (e) { bad = e; await c.query('rollback').catch((x) => { bad = x; }); throw e; } finally { c.release(bad && !bad.severity ? bad : undefined); } };
-  return { give: async (l) => (await ask('select learn.give($1::jsonb) as n', [JSON.stringify(l)]))[0].n, forget: async (l) => (await ask('select learn.forget($1::jsonb) as n', [JSON.stringify(l)]))[0].n, sure: async () => (await ask('select lesson, worked, percent from learn.sure()')).map((x) => [x.lesson, x.worked, x.percent]), numbers: async () => (await ask('select learn.numbers() as n'))[0].n, tidy: async () => (await ask('select learn.tidy() as n'))[0].n };
-}
-module.exports = { makeServer, memory, postgres, Pace };
+/** The real one. Every call gives up all rights first and keeps only those of the door: five functions, and no table. ask(sql, value) brings the one answer. */
+const DOOR = ['set local role jarvis_door', "set local statement_timeout = '8s'"];
+const calls = (ask) => ({
+  give: (l) => ask('select to_jsonb(learn.give($1::jsonb)) as n', JSON.stringify(l)), forget: (l) => ask('select to_jsonb(learn.forget($1::jsonb)) as n', JSON.stringify(l)), numbers: () => ask('select learn.numbers() as n'), tidy: () => ask('select to_jsonb(learn.tidy()) as n'),
+  sure: () => ask("select coalesce(jsonb_agg(jsonb_build_array(lesson, worked, percent) order by worked desc, percent desc, lesson), '[]') as n from learn.sure()"),
+});
+/** Over a normal connection. */
+const postgres = (pool) => calls(async (sql, ...args) => { const c = await pool.connect(); let bad; try { await c.query('begin'); for (const x of DOOR) await c.query(x); const r = await c.query(sql, args); await c.query('commit'); return r.rows[0].n; } catch (e) { bad = e; await c.query('rollback').catch((x) => { bad = x; }); throw e; } finally { c.release(bad && !bad.severity ? bad : undefined); } });
+/** Over the web, as Neon offers it next to its databases: all lines in one go, and all or nothing. No package needed. */
+const neon = (address, get = fetch) => {
+  const u = new URL(address), at = `https://${u.hostname.replace(/^[^.]+\./, 'api.')}/sql`;
+  return calls(async (sql, ...params) => {
+    const r = await get(at, { method: 'POST', headers: { 'content-type': 'application/json', 'Neon-Connection-String': u.href, 'Neon-Raw-Text-Output': 'true', 'Neon-Array-Mode': 'true' }, body: JSON.stringify({ queries: [...DOOR.map((query) => ({ query, params: [] })), { query: sql, params }] }), signal: AbortSignal.timeout(12000) });
+    if (!r.ok) { const e = new Error('the database said no'); e.code = r.status === 400 ? (await r.json().catch(() => ({}))).code || 400 : r.status; throw e; } return JSON.parse((await r.json()).results.at(-1).rows[0][0]);
+  });
+};
+module.exports = { makeServer, memory, postgres, neon, valid, Pace };
