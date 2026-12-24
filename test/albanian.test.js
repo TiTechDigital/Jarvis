@@ -18,6 +18,10 @@ test('nothing on the list gives something away for good, and he knows every sent
 }));
 test('in English and Italian nothing is touched', () => { for (const c of ['en', 'it']) { lang.use(c); a.equal(lang.heard('Fiktritat'), 'Fiktritat'); } lang.use('en'); });
 test('his name in front stays', () => sq(() => { const c = Object.create(Core.prototype); c.cfg = { get: (k) => ({ wake: 'Jarvis', taught: [] })[k] }; a.equal(c.plainly('Jarvis, fiktritat'), 'Jarvis, fik dritat'); a.equal(c.plainly('Fiktritat'), 'fik dritat'); a.equal(c.plainly('Jarvis, si je?'), 'Jarvis, si je?'); }));
+test('a no may be guessed, a yes never: then he asks for a longer one, once', () => sq(() => {
+  const { yesNo } = require('../app/main/words'); for (const t of ['Tjorë.', 'Tior', 'I gjo', 'Gjohë', 'Jo.', 'Jo, lëre']) a.equal(yesNo(t) ?? lang.tiny(t), false, t); for (const t of ['Po.', 'P.', 'Po, bëje', 'Po beji.']) a.equal(yesNo(t) ?? lang.tiny(t), true, t); for (const t of ['Për', 'Të', 'O.', 'U.', 'Bës']) a.equal(yesNo(t) ?? lang.tiny(t), null, t);
+  const said = [], c = Object.create(Core.prototype); Object.assign(c, { asking: {}, speaking: false, say: (t) => said.push(t) }); c.unsure('Për'); c.unsure('O.'); a.equal(said.length, 1); a.match(lang.tr(said[0]), /po, bëje/); c.asking = {}; c.unsure('Unë mendoj se kjo është mirë'); a.equal(said.length, 1);
+}));
 test('said again and again is said once', () => { for (const [x, y] of [['unë unë unë', 'unë'], ['Sa e shtora, sa e shtora', 'Sa e shtora'], ['Ndalo muzikën.', 'Ndalo muzikën.'], ['dhjetë e dhjetë minuta', 'dhjetë e dhjetë minuta'], ['', '']]) a.equal(once(x), y); });
 test('close sounds are close', () => { a.equal(apart('fik', 'fik'), 0); a.ok(apart(sound('ndiz'), sound('ndis')) < 0.15); a.ok(apart(sound('ndiz dritat'), sound('hap Spotify')) > 0.5); });
 
