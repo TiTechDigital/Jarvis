@@ -91,9 +91,8 @@ no-cli
 no-tls
 no-dtls
 no-multicast-peers
-total-quota=12
-max-bps=1500000
-bps-capacity=3000000
+total-quota=40
+max-bps=1000000
 # nobody gets into the network of the server through the relay
 denied-peer-ip=0.0.0.0-0.255.255.255
 denied-peer-ip=10.0.0.0-10.255.255.255
@@ -114,7 +113,7 @@ TURN=turn:meet.example.com:3478?transport=udp,turn:meet.example.com:3478?transpo
 TURN_SECRET=PUT-A-LONG-RANDOM-TEXT-HERE
 ```
 
-The meeting point gives out passwords for the relay that end after six hours, and only to somebody who can name a computer that is waiting there. To keep it to your own computers, add their numbers (Settings, Your phone, at the bottom) as `COMPUTERS=` in `/etc/meet.env`. `bps-capacity` limits what all of them together can use, here to 24 Mbit/s. A picture of the screen needs up to 6 Mbit/s, about 2.7 GB an hour, and only when the relay is used.
+The meeting point gives out passwords for the relay that end after six hours, and only to somebody who can name a computer that is waiting there. To keep it to your own computers, add their numbers (Settings, Your phone, at the bottom) as `COMPUTERS=` in `/etc/meet.env`. The script also limits the whole server to 24 Mbit/s with `tc`. Do not use `bps-capacity` of coturn for that: it counts what every call might need, and turns people away after a few. A picture of the screen needs up to 6 Mbit/s, about 2.7 GB an hour, and only when the relay is used.
 
 ## Settings
 

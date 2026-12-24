@@ -1,6 +1,7 @@
 #!/bin/bash
 # Turns a fresh Ubuntu server into a meeting point with HTTPS and a relay. Run it again after an update: it keeps the secret.
 #   sudo meet/setup.sh meet.example.com
+#   sudo LIMIT=50 meet/setup.sh meet.example.com      at most 50 Mbit/s for everybody together, otherwise 24
 set -euo pipefail
 NAME=${1:?Which name points to this server? For example: sudo meet/setup.sh meet.example.com}; HERE=$(cd "$(dirname "$0")" && pwd)
 [ "$(id -u)" = 0 ] || { echo 'Run it with sudo.'; exit 1; }
@@ -56,9 +57,8 @@ no-cli
 no-tls
 no-dtls
 no-multicast-peers
-total-quota=12
-max-bps=1500000
-bps-capacity=3000000
+total-quota=40
+max-bps=1000000
 S
   if [ "$OUT" != "$IN" ]; then echo "external-ip=$OUT/$IN"; fi
   # Nobody gets into the network of the server through the relay.
@@ -66,5 +66,27 @@ S
 } > /etc/turnserver.conf; chown root:turnserver /etc/turnserver.conf; chmod 640 /etc/turnserver.conf
 if [ -f /etc/default/coturn ]; then sed -i 's/^#\?TURNSERVER_ENABLED=.*/TURNSERVER_ENABLED=1/' /etc/default/coturn; fi
 
-systemctl daemon-reload; systemctl enable -q meet caddy coturn; systemctl restart meet caddy coturn; sleep 2; systemctl is-active meet caddy coturn
+# Traffic costs money. Whatever happens, the whole server sends no more than this. (The relay's own limit for all together counts
+# what every call might use, not what it uses, and turns people away after two.)
+cat > /opt/meet/limit.sh <<S
+#!/bin/sh
+DEV=\$(ip -4 route show default | awk '{ for (i = 1; i < NF; i++) if (\$i == "dev") { print \$(i + 1); exit } }')
+exec tc qdisc replace dev "\$DEV" root tbf rate ${LIMIT:-24}mbit burst 256kb latency 80ms
+S
+cat > /etc/systemd/system/meet-limit.service <<'S'
+[Unit]
+Description=Upper limit for the traffic of the TiJarvis meeting point
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh /opt/meet/limit.sh
+
+[Install]
+WantedBy=multi-user.target
+S
+
+systemctl daemon-reload; systemctl enable -q meet caddy coturn meet-limit; systemctl restart meet-limit; systemctl restart meet caddy coturn; sleep 2; systemctl is-active meet caddy coturn
 curl -fsS http://127.0.0.1:8790/ok; echo; echo "Ready. In TiJarvis enter https://$NAME"
