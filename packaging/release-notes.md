@@ -11,6 +11,7 @@ The program is now called **TiJarvis**. The one you talk to is still Jarvis: say
 - **Nothing about you can be in it.** The lines are written in a small language that knows well-known programs, buttons, keys and common errors, and no other words. Names, files, addresses and sentences cannot be said in it. There is no account, and nobody can tell which lines come from the same computer.
 - **You see every line, and you can take it back.** Settings, Learning together, shows them as they are sent. Say "stop sharing", and they are deleted on the server too. If you say no, he works the same and still gets what the others found out.
 - **He gets better at coding orders.** What Claude often guessed wrong in the same kind of job, he now asks you first.
+- **His colours follow the sky outside.** Golden in the morning, blue at noon, red at sunset, stars at night, at the real times for your city. When it rains, rain falls through his light. Snow, fog, clouds and storms have their own look, cold days are bluer and hot days golden. The colours change slowly, and his words always stay easy to read. Tell him your city, or switch it off in Settings, You and notes. Ask him "Why these colours?" The weather comes from Open-Meteo.com, asked every ten minutes while his window is open. It gets your city, and nothing else he knows about you.
 
 ## New in 1.8.0
 

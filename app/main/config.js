@@ -17,6 +17,8 @@ const DEFAULTS = {
   mic: '',
   ears: '',                  // his hearing: '' what fits this computer, 'exact' or 'light'
   city: '',
+  sky: true,                 // his colours follow the sun and the weather over your city
+  skyAt: null,               // where your city lies, so it is looked up once
   autostart: false,
   intro: true,               // the short intro when he opens
   badge: true,               // the small round Jarvis on the screen when his window is not in front
