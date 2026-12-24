@@ -1,2 +1,2 @@
-{ "name": "jarvis", "productName": "TiJarvis", "desktopName": "jarvis.desktop", "version": "1.7.0", "description": "Voice assistant for this computer", "main": "main/main.js", "private": true, "license": "MIT",
+{ "name": "jarvis", "productName": "TiJarvis", "desktopName": "jarvis.desktop", "version": "1.8.0", "description": "Voice assistant for this computer", "main": "main/main.js", "private": true, "license": "MIT",
   "dependencies": { "7zip-bin": "5.2.0", "@mediapipe/tasks-vision": "1.5.0", "@muse-code/sdk": "1.5.1", "ical.js": "2.2.1", "onnxruntime-web": "1.31.1", "sherpa-onnx-node": "1.13.8" } }

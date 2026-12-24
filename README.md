@@ -14,9 +14,10 @@
 
 - **No API bill.** He works through the official Claude Code and Codex programs, signed in with your own Claude or ChatGPT plan. Your plan's usual limits apply.
 - **He does things.** He opens apps, clicks, types, moves windows, sorts files and reads what is on screen.
+- **He knows how to use a computer.** He sees every button, menu and word on the screen, also the ones that are only drawn, and reaches them with the mouse: click, double click, hold, drag, scroll. After a click he looks if something happened. He has had a course: 60 pages of the settings, the shortcuts, and how about 40 usual jobs are done on Windows and on Linux. Simple steps he does without Claude.
 - **He listens on your computer.** Hearing and speaking run locally. No recording leaves your machine.
 - **You can interrupt him.** Start talking and he stops, listens and does the new thing.
-- **He asks first.** Sending, deleting, installing and buying wait for your yes. If the questions while coding are too many, say "auto accept": then only deleting, publishing and the like still ask. A red Stop button ends everything at once.
+- **He asks first.** Sending, deleting, installing and buying wait for your yes. If the questions while coding are too many, say "auto accept": then only deleting, publishing and the like still ask. With "you have full control" he asks nothing at all, until you say "ask me again". A red Stop button ends everything at once.
 - **He remembers in plain notes.** History and memory are Markdown files. If you use Obsidian, they go into your vault.
 - **He has a small brain of his own.** A neural network on your computer understands simple requests at once, however you say them, without the internet and without using your plan. [How it is made](training/README.md).
 - **You see that he hears you.** Leave his window and a small round Jarvis stays in the corner. Its ring moves with every sound he hears, and a bubble shows your words and his answer. Click it to open him, drag it anywhere, or switch it off in the settings. It hides during full-screen films and games until you call him. On Wayland programs may not place their own windows; there the icon near the clock turns blue when he listens and grey when he cannot hear you.
@@ -30,7 +31,7 @@
 - **He takes lessons.** He asks Claude or ChatGPT how something is done on a computer or in code, up to five questions, and writes what he learned into the notebook. Ask for one, or let him ask by himself after something did not work, up to three times a day. You can read along in the settings, stop a lesson, or switch it off. It uses the plan of the AI you connected.
 - **He starts the day with you.** The first time you use the computer in the morning he tells you the time, the weather, your meetings and how many mails are unread, and offers to play your music. Meetings come from the private link of your calendar, the number of mails from the Gmail page in your own browser. You choose all of it in Settings, Morning.
 - **He wakes up by himself.** Tell him a time, and he gets the computer out of sleep, rings for you, does something, or runs a script, and lets it sleep again when nobody is there. Claude can write such a script and hand it to him. He shows it to you and asks once; if it is changed later, he asks again. Windows uses its Task Scheduler for this and Linux a systemd timer, both without administrator rights. A computer that is shut down completely cannot be woken.
-- **He keeps himself new.** When there is a new version he asks you. Say yes, and he downloads it, checks it against the fingerprint on the release page, installs it and comes back with everything he knows. He copies his memory every day and before every update, and repairs a broken file from that copy.
+- **He keeps himself new.** When there is a new version he asks you. Say yes, and he downloads it, checks it against the fingerprint on the release page, installs it and comes back with everything he knows. He copies his memory every day and before every update, and repairs a broken file from that copy. The first time you open him after an update he shows you what is new, one thing after the other, and starts it with you when you want to try it.
 - **He trains on your words.** When you are away he practises on what you said, on your computer. He then tests himself on sentences of yours he had not practised, and keeps the result only if he got better without new mistakes.
 
 ## Install
@@ -58,7 +59,8 @@ Open the installer. It is not signed, so Windows shows a warning: choose "More i
 | Open something | "Open Spotify", "Search for lo-fi on YouTube" |
 | Sound and music | "Volume 30", "Next song", "Pause", "Open Spotify on the web player", then "Play Blinding Lights" |
 | Files | "Put my holiday photos in a new folder" |
-| Mouse and typing | "Click send", "Write hello in the search field", "Scroll down" |
+| Mouse and typing | "Click send", "Hover over the File menu", "Drag report.pdf into Documents", "Write hello in the search field", "Scroll down" |
+| Settings and shortcuts | "Open Bluetooth settings", "Turn on dark mode", "Take a screenshot", "Make a new desktop", "What do you know about using the computer?" |
 | Inside a program | "Reply to this email that I will be there on Friday" |
 | Seeing | "What is wrong on my screen?", "Look through the camera" |
 | His eyes | "Open your eyes", "What do you see?", "What am I holding?", "Watch the room", "Close your eyes" |
@@ -77,7 +79,9 @@ Open the installer. It is not signed, so Windows shows a warning: choose "More i
 | Your day | "Good morning, Jarvis", "What does my day look like?" |
 | Waking up | "Wake me up at 7", "Wake up at 3 at night and run the backup script", "Every day at 8 open Gmail", "Which alarms are set?" |
 | Fewer questions | "Auto accept", "Stop auto accept" |
-| New versions | "Is there a new version?", "Update yourself" |
+| No questions at all | "You have full control", "Ask me again" |
+| This computer | "Look at this computer", "How much processor do you use?" |
+| New versions | "Is there a new version?", "Update yourself", "What's new?" |
 | Changing your mind | Just talk over him: "No, open Firefox instead" |
 | More thought, or more speed | "Be smarter", "Be faster" |
 | Stop | "Jarvis, stop", the red button, or <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>Backspace</kbd> |

@@ -13,7 +13,7 @@ class ChatGPT {
     if (this.p) return this.up; const env = { ...process.env }; for (const k of Object.keys(env)) if (/^(ELECTRON_|LD_LIBRARY_PATH$)/.test(k) || (this.ctx.planOnly() && PAID.test(k))) delete env[k]; Object.assign(env, this.ctx.env); fs.mkdirSync(this.ctx.work, { recursive: true });
     const p = this.p = spawn(this.bin, ['app-server'], { cwd: this.ctx.work, env, windowsHide: true }); this.err = '';
     p.stderr.on('data', (d) => { this.err = (this.err + d).slice(-2000); }); p.stdin.on('error', () => {});
-    readline.createInterface({ input: p.stdout }).on('line', (l) => { let m; try { m = JSON.parse(l); } catch { return; } this.on(m); });
+    readline.createInterface({ input: p.stdout }).on('line', (l) => { let m; if (this.p !== p) return; try { m = JSON.parse(l); } catch { return; } this.on(m); });
     const gone = (why) => { if (this.p !== p) return; this.p = null; this.thread = null; for (const w of this.wait.values()) w.no(new Error(why)); this.wait.clear(); const t = this.turn; this.turn = null; t?.no(new Error(say(why))); };
     p.on('error', (e) => gone(e.message)); p.on('close', () => gone(this.err || 'it closed'));
     this.up = this.call('initialize', { clientInfo: { name: 'jarvis_desktop', title: 'Jarvis', version: '1.0.0' }, capabilities: { experimentalApi: false, requestAttestation: false } }).then(() => p.stdin.write(JSON.stringify({ method: 'initialized' }) + '\n')); return this.up;
@@ -30,7 +30,7 @@ class ChatGPT {
       return this.p?.stdin.write(JSON.stringify({ id: m.id, error: { code: -32601, message: 'Not supported' } }) + '\n');
     }
     if (m.method === 'account/login/completed') { this.loginDone?.(x); return; }
-    if (!t || (x.threadId && x.threadId !== this.thread)) return;
+    if (!t || (x.threadId && x.threadId !== this.thread) || (x.turnId && t.id && x.turnId !== t.id)) return; t.onLife?.();
     if (m.method === 'item/agentMessage/delta') { t.text += x.delta; t.onDelta(x.delta); }
     else if (m.method === 'item/completed' && x.item?.type === 'agentMessage') { if (!t.text && x.item.text) { t.text = x.item.text; t.onDelta(x.item.text); } t.text += '\n'; t.onDelta('\n'); }
     else if (m.method === 'item/started' && x.item?.type === 'webSearch') t.onTool('Search the web');
@@ -48,15 +48,17 @@ class ChatGPT {
     })().finally(() => { this.opening = null; }));
   }
   warm() { if (this.bin) this.open().catch(() => {}); }
-  async ask(text, { onDelta, onTool }) {
-    await this.ending; await this.open();
-    return new Promise((ok, no) => { this.turn = { ok, no, onDelta, onTool, text: '' }; this.call('turn/start', { threadId: this.thread, input: [{ type: 'text', text, text_elements: [] }] }).then((r) => { if (this.turn) this.turn.id ||= r.turn?.id; }).catch((e) => { this.turn = null; no(new Error(say(e.message))); }); });
+  async ask(text, { onDelta, onTool, onLife }) {
+    this.stop(); const job = this.job = { off: false }; await this.ending; if (job.off) return ''; await this.open(); if (job.off) return '';
+    return new Promise((ok, no) => { this.turn = { ok, no, onDelta, onTool, onLife, text: '' }; this.call('turn/start', { threadId: this.thread, input: [{ type: 'text', text, text_elements: [] }] }).then((r) => { if (this.turn) this.turn.id ||= r.turn?.id; }).catch((e) => { this.turn = null; no(new Error(say(e.message))); }); });
   }
   stop() {
-    const t = this.turn; if (!t || t.stopped) return; t.stopped = true; const done = t.ok; this.ending = new Promise((k) => { t.ok = (v) => { done(v); k(); }; t.no = () => { done(t.text); k(); }; });
+    if (this.job) this.job.off = true; const t = this.turn; if (!t || t.stopped) return; t.stopped = true; const done = t.ok; this.ending = new Promise((k) => { t.ok = (v) => { done(v); k(); }; t.no = () => { done(t.text); k(); }; });
     if (t.id) this.call('turn/interrupt', { threadId: this.thread, turnId: t.id }).catch(() => {}); setTimeout(() => { if (this.turn === t) { this.turn = null; this.thread = null; t.ok(t.text.trim()); } }, 1500);
   }
   reset() { this.thread = null; }
+  /** The line is dead: away with the whole program, the next question starts a new one. */
+  restart() { const p = this.p; this.p = this.thread = this.turn = this.opening = null; for (const w of this.wait.values()) w.no(new Error('it was closed')); this.wait.clear(); try { p?.kill(); } catch {} }
   quit() { try { this.p?.stdin.end(); this.p?.kill(); } catch {} }
 }
 module.exports = { ChatGPT };

@@ -76,6 +76,12 @@ function autoAccept(text) {
   if (new RegExp(`^(?:(?:stop|turn off|switch off|disable|no|no more|end|don'?t|do not|never) (?:the )?(?:auto(?:matic(?:ally)?)? ?-?(?:accept(?:ing)?|allow(?:ing)?|approv(?:e|ing)|yes))${what}|auto ?accept${what} off|ask me (?:first )?again(?: before.*)?|ask first again)$`).test(t)) return false;
   return new RegExp(`^(?:(?:yes|yeah|ok|okay|sure) )?(?:and )?(?:(?:turn on|switch on|enable|use|start) (?:the )?)?(?:auto(?:matic(?:ally)?)? ?-?(?:accept|allow|approve|say yes)|always (?:accept|allow|approve|say yes)|(?:accept|allow|approve) (?:everything|all)|(?:say )?yes to (?:everything|all))${what}(?: on)?$`).test(t) ? true : null;
 }
+/** "You have full control", "do everything without asking me", and "ask me again". Null when it is about something else. */
+function fullControl(text) {
+  const t = flat(text).replace(/\b(please|from now on|now|jarvis|then|just|completely|really|okay|ok|and|also)\b/g, ' ').replace(/\s+/g, ' ').trim(), all = "(?:everything|anything|all(?: of it)?|every ?(?:single )?thing|(?:this|my|the) (?:pc|computer|laptop))";
+  if (new RegExp(`^(?:(?:stop|end|turn off|switch off|disable|no more|no|take back|cancel) (?:the |my |your )?(?:full|complete|total) (?:control|access)(?: mode)?|(?:full|complete|total) (?:control|access) off|(?:start )?ask(?:ing)? me (?:again|first|before ${all})(?: (?:again|first))?)$`).test(t)) return false;
+  return new RegExp(`^(?:(?:(?:you (?:can |may )?(?:have|get)|i (?:give|grant|allow) you|take|turn on|switch on|enable|activate) (?:the )?)?(?:full|complete|total) (?:control|access)(?: mode)?(?: (?:on|over|of|for|to|with) ${all})?(?: on)?|(?:(?:you have|you get|i give you|take) )?free hands? (?:on|over|with|for|in) ${all}|(?:you (?:can|may|should) |i want you to )?do ${all} without asking(?: me)?(?: (?:first|again|for permission|anything|questions))?|(?:you )?(?:never|don'?t|do not) (?:have to |need to )?ask(?: me)? (?:(?:again|anymore|any more|first|for (?:permission|anything|everything|a yes)|about ${all}|before ${all}) ?)+|(?:stop|no more) asking(?: me)?(?: (?:for (?:permission|everything|anything|a yes)|about ${all}|before ${all}|every time|all the time|questions))+|(?:always )?(?:press|click) yes (?:to|on|for) ${all})$`).test(t) ? true : null;
+}
 const isStop = (t) => /^(please )?(stop|stopped|stop it|stop now|cancel|cancel that|halt|abort|enough|shut up|be quiet|quiet|silence|never mind|nevermind|forget it|basta|fermati|zitto)( (please|now|talking|everything|that))*$/.test(flat(t));
 
 /** Ends on a word that cannot end a sentence, like "I want you to". */
@@ -105,7 +111,7 @@ function speakable(s) {
 
 /** Feeds on streamed text and hands back whole sentences as soon as they are ready. */
 class Sentences {
-  constructor(emit) { this.buf = ''; this.emit = emit; this.first = true; }
+  constructor(emit) { this.buf = ''; this.emit = emit; this.said = 0; }
   push(t) {
     this.buf += t;
     for (;;) {
@@ -116,15 +122,15 @@ class Sentences {
         if (/\b(mr|mrs|ms|dr|st|vs|e\.g|i\.e|no|approx)\.\s*$/i.test(head) || /(^|\n)\s*\d+\.\s*$/.test(head)) {
           const rest = this.buf.slice(cut), n = /([.!?\u061f])(\s+)|\n+/.exec(rest); if (!n) return; cut += n.index + n[0].length;
         }
-      } else if (this.first && this.buf.length > 24) {   // start speaking at the first natural pause
+      } else if (this.said < 40 && this.buf.length > 24) {   // start speaking at the first natural pause, and do not leave a gap after a short "Yes."
         const c = /[,;:] /.exec(this.buf.slice(9)), j = this.buf.length > 56 && / (and|but|because|so|which|while|when|where|although|if) /.exec(this.buf.slice(22));
         if (c) cut = 9 + c.index + 2; else if (j) cut = 22 + j.index + 1;
       }
       if (cut < 0) return;
       const out = this.buf.slice(0, cut).trim(); this.buf = this.buf.slice(cut);
-      if (out) { this.first = false; this.emit(out); }
+      if (out) { this.said += out.length; this.emit(out); }
     }
   }
   end() { const t = this.buf.trim(); this.buf = ''; if (t) this.emit(t); }
 }
-module.exports = { flat, findWake, dropName, couldBeName, fixWords, asWish, alike, yesNo, autoAccept, isStop, unfinished, dangling, speakable, Sentences, distance };
+module.exports = { flat, findWake, dropName, couldBeName, fixWords, asWish, alike, yesNo, autoAccept, fullControl, isStop, unfinished, dangling, speakable, Sentences, distance };

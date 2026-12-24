@@ -6,7 +6,7 @@ const fs = require('fs'), path = require('path'), os = require('os');
 const { flat } = require('../main/words'), bin = require('./bin'), snap = require('./snapshot');
 const DAY = 864e5, SOON = 10 * 60000, MOST = 40, DAYS = 7, BYTES = 400e6;
 const NUM = { one: 1, a: 1, two: 2, couple: 2, three: 3, few: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
-const LOOKING = new Set(['open_app', 'play', 'open_website', 'list_windows', 'window', 'look_at_screen', 'look_through_camera', 'eyes', 'read_window', 'find_files', 'open_file', 'read_file', 'system_status', 'weather', 'recall', 'show', 'wait', 'scroll', 'code_status', 'code_stop', 'project', 'undo', 'mission', 'use_skill', 'ask_owner']);
+const LOOKING = new Set(['open_app', 'play', 'open_website', 'list_windows', 'window', 'look_at_screen', 'read_screen', 'move_mouse', 'look_through_camera', 'eyes', 'read_window', 'find_files', 'open_file', 'read_file', 'system_status', 'weather', 'recall', 'show', 'wait', 'scroll', 'code_status', 'code_stop', 'project', 'undo', 'mission', 'use_skill', 'ask_owner']);
 const TYPING = new Set(['write_in', 'type_text', 'press_keys', 'click', 'click_item', 'click_on', 'drag']);
 const cap = (s) => s.replace(/^./, (c) => c.toUpperCase()), exists = (p) => { try { fs.lstatSync(p); return true; } catch { return false; } }, clock = (t) => new Date(t).toTimeString().slice(0, 5).replace(/^0/, '');
 /** Anything in there that was changed after that moment. */
@@ -69,6 +69,7 @@ class Undo {
       }
       case 'volume': { const v = await this.hands.volume.get(); await this.hands.volume.set(w.level); if (w.muted !== undefined && !!w.muted !== !!v.muted) await this.hands.volume.mute(!!w.muted); this.ui({ t: 'show-number', value: String(Math.round(w.level)), kind: 'volume', level: w.level / 100 }); return { do: 'volume', level: v.level, muted: !!v.muted }; }
       case 'brightness': { const v = await this.hands.brightness(); await this.hands.brightness(w.level); return { do: 'brightness', level: v }; }
+      case 'setting': { const v = await this.hands.setting(w.name, w.on); return { do: 'setting', name: w.name, on: v }; }
       case 'clip': { const v = await this.clip.readText(); await this.clip.writeText(w.text); return { do: 'clip', text: v }; }
       default: { const f = this.ways?.[w.do]; if (!f) throw new Error('I no longer know how'); return await f(w) || null; }
     }
@@ -117,7 +118,7 @@ class Undo {
   async running(j) { if (!await this.offer(`Claude is still working on ${j.label}. Shall I stop it and put everything back?`, `Stop and undo ${j.label}`)) return { say: '', quiet: true }; await this.halt?.(j.key); for (let i = 0; i < 100 && this.jobs.has(j.key); i++) await new Promise((k) => setTimeout(k, 100)); const l = this.list.filter((e) => e.id === j.id && !e.undone); return l.length ? this.take(l) : { say: 'Stopped. Nothing had been changed yet.' }; }
   /** For the big brain: the same, as a tool. */
   tool() {
-    return { name: 'undo', description: 'Take back what you did: files you moved, copied, replaced, created or put in the bin, sound, brightness, timers, wake-ups, remembered facts, and coding done on a project. Only when the owner asks for it. Not for messages, commands or clicks.', schema: { type: 'object', additionalProperties: false, properties: { count: { type: 'number', description: 'How many of the last requests, 1 is normal' }, project: { type: 'string', description: 'Only the last coding on this project' }, list: { type: 'boolean', description: 'true to only see what can be taken back' } } },
+    return { name: 'undo', description: 'Take back what you did: files you moved, copied, replaced, created or put in the bin, sound, brightness, dark mode, Bluetooth and Wi-Fi, timers, wake-ups, remembered facts, and coding done on a project. Only when the owner asks for it. Not for messages, commands or clicks.', schema: { type: 'object', additionalProperties: false, properties: { count: { type: 'number', description: 'How many of the last requests, 1 is normal' }, project: { type: 'string', description: 'Only the last coding on this project' }, list: { type: 'boolean', description: 'true to only see what can be taken back' } } },
       pick: (a) => a.project ? this.groups().filter((g) => g.list.some((e) => e.project?.includes(flat(a.project).replace(/ /g, '-')))).slice(0, 1) : this.groups().slice(0, Math.max(1, Math.min(20, a.count || 1))), risk(a) { return !a.list && (a.count > 1 || a.project || this.pick(a).some((g) => g.list.some((e) => e.project))) ? 1 : 0; }, say(a) { const l = a.list ? [] : this.pick(a); return a.list ? 'See what can be undone' : l.length ? `Undo: ${l.map((g) => g.list.map((e) => e.what).join(', ')).join('; ').slice(0, 200)}` : 'Undo'; },
       run: async (a) => { if (a.list) return this.groups().slice(0, 20).map((g) => ({ when: this.when(g.at), what: this.tell(g) })); const l = this.tool().pick(a); if (!l.length) throw new Error('There is nothing that can be taken back.'); const r = await this.take(l.flatMap((g) => g.list)); if (!r.ok) throw new Error(r.say); return r.say; } };
   }

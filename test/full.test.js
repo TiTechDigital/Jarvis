@@ -1,0 +1,71 @@
+// Full control: you give it, nothing asks any more, and only you can give it.
+const t = require('node:test'), a = require('node:assert'), net = require('net'), { EventEmitter } = require('events');
+const { Core } = require('../app/main/core.js'), { fullControl } = require('../app/main/words.js'), makeTools = require('../app/hands/tools.js'), { persona } = require('../app/brains/persona.js');
+const rest = (ms = 10) => new Promise((k) => setTimeout(k, ms));
+const make = (d = {}) => {
+  const cfg = { d: { wake: 'Jarvis', taught: [], interrupt: true, patience: 0.05, followUp: true, words: '', control: 'ask', ...d }, get(k) { return this.d[k]; }, set(p) { Object.assign(this.d, p); } }, ui = [], said = [], ran = [], log = [];
+  const tool = (name, risk) => ({ name, schema: {}, risk: () => risk, say: (i) => `${name} ${i.command || ''}`, run: async () => { ran.push(name); return 'ok'; } }), tools = { send_mail: tool('send_mail', 1), power: tool('power', 2), run_command: tool('run_command', 1), look: tool('look', 0) };
+  const core = new Core({ cfg, notes: { log() {} }, tools: { get: (n) => tools[n] }, ui: (m) => ui.push(m), log: (x) => log.push(x), voice: (m) => said.push(m.text || ''), brains: { stop() {}, current: async () => ({ ask: async () => '' }), used() {} } }); core.quickCtx = { cfg, call: async () => ({}), notes: { remember() {} }, hands: {}, tools: {} };
+  core.tell = async (x) => { said.push(x); return true; }; core.set('idle'); return { core, cfg, ui, said, ran, log };
+};
+const asks = async (core, p) => { await rest(); const q = !!core.asking; if (q) core.answer(false); await p.catch(() => {}); return q; };
+
+t('the words that give it and take it back, and what is something else', () => {
+  for (const s of ['You have full control.', 'Take full control', 'I give you full control over my PC', 'Jarvis, from now on do everything without asking me.', 'never ask me again', 'stop asking me for permission', 'You have free hands on everything', 'press yes for everything']) a.equal(fullControl(s), true, s);
+  for (const s of ['Ask me again.', 'full control off', 'stop full control', 'no more full control', 'take back full control', 'start asking me again']) a.equal(fullControl(s), false, s);
+  for (const s of ['yes', 'auto accept', 'what is full control', 'who has full control over the company', 'ask me a question', 'do not ask', 'ask Claude again', 'give yourself full control', 'turn on the light', 'press yes', 'delete everything']) a.equal(fullControl(s), null, s);
+});
+
+t('without it everything asks as before', async () => { const x = make(); for (const n of ['send_mail', 'power', 'run_command']) a.ok(await asks(x.core, x.core.useTool(n, {}, 'claude')), n); a.deepEqual(x.ran, []); const p = x.core.agree('A new version is there. Shall I install it?', 'Install'); a.ok(await asks(x.core, p)); });
+
+t('with it nothing asks: his own steps, Claude, dangerous commands, his own questions', async () => {
+  const x = make({ control: 'all' }), { core } = x, claude = (tool_name, input) => core.useTool('ask_owner', { tool_name, input }, 'code').then((r) => JSON.parse(r).behavior);
+  for (const n of ['send_mail', 'power', 'run_command']) a.equal(await core.useTool(n, {}, 'claude'), 'ok'); a.deepEqual(x.ran, ['send_mail', 'power', 'run_command']);
+  for (const [n, i] of [['Bash', { command: 'npm install' }], ['Bash', { command: 'rm -rf build' }], ['PowerShell', { command: 'Stop-Service x' }], ['SomethingNew', {}]]) a.equal(await claude(n, i), 'allow', JSON.stringify(i));
+  a.equal(await core.agree('There is a new version of me, 1.9.0. Shall I install it? I keep everything I know.', 'Install TiJarvis 1.9.0'), true); a.equal(x.said.at(-1), 'There is a new version of me, 1.9.0. I keep everything I know.', 'he says what he does instead of asking'); a.equal(await core.allows('npm test', 'Check it'), true);
+  a.equal(core.asking, undefined); a.ok(x.ui.some((m) => m.t === 'step' && /Accepted: .*rm -rf build/.test(m.label)), 'you still see it'); a.ok(x.log.some((l) => /send_mail/.test(l)), 'and it is written down');
+});
+t('what is only a matter of taste is still a question', async () => { const x = make({ control: 'all' }); a.ok(await asks(x.core, x.core.offer('Shall I play your music?', 'Play your music'))); });
+
+t('by voice it takes a clear yes, and one sentence ends it', async () => {
+  const x = make(), { core, cfg } = x; let told = 0; core.on('control', () => told++);
+  let p = core.own('you have full control', null); await rest(); a.match(core.asking.what, /without asking you/); a.match(x.said.join(' '), /Do you really want that\?/); a.ok(!core.asking.light, 'a thumb is not enough'); core.answer(false); a.match((await p).say, /go on asking/); a.equal(cfg.d.control, 'ask');
+  p = core.own('do everything without asking me', null); await rest(); core.onHeard('Yes.'); a.match((await p).say, /full control now/); a.equal(cfg.d.control, 'all'); a.equal(told, 1); a.equal(await core.useTool('power', {}, 'claude'), 'ok');
+  a.match((await core.own('ask me again', null)).say, /ask you again/); a.equal(cfg.d.control, 'ask'); a.equal(told, 2); a.ok(await asks(core, core.useTool('power', {}, 'claude')));
+});
+t('said while a question is open: yes to that one, then he asks whether you mean all of it', async () => { const x = make(), { core, cfg } = x, p = core.useTool('send_mail', {}, 'claude'); await rest(); core.onHeard('Do everything without asking me.'); a.equal(await p, 'ok'); await rest(); a.match(core.asking.what, /Do everything/); a.equal(cfg.d.control, 'ask', 'not before the yes'); core.answer(true); await rest(); a.equal(cfg.d.control, 'all'); core.hush(); });
+t('"stop auto accept" ends it too', async () => { const x = make({ control: 'all' }); a.equal(x.core.always('stop auto accept'), true); a.equal(x.cfg.d.control, 'ask'); });
+
+t('somebody else has nothing of it', async () => {
+  const x = make({ control: 'all' }), { core } = x; core.run = { guest: true }; a.equal(core.full, false); a.ok(await asks(core, core.useTool('send_mail', {}, 'claude')));
+  const y = make(); y.core.who = { on: true, print: {}, aye: () => false, look: () => 'guest', guestAt: 0, score: 0 }; const p = y.core.own('you have full control', null); await rest(); y.core.onHeard('Yes.'); await rest(); a.equal(y.cfg.d.control, 'ask', 'a stranger cannot say that yes'); y.core.answer(false); await p;
+});
+t('no AI can give it to itself', async () => {
+  const x = make({ control: 'free' }), { core } = x; for (const c of ['notepad C:\\Users\\me\\AppData\\Roaming\\Jarvis\\settings.json', 'sed -i s/ask/all/ ~/.config/Jarvis/settings.json']) a.ok(await asks(core, core.useTool('run_command', { command: c }, 'claude')), c);
+  a.equal(await core.useTool('run_command', { command: 'cat ~/projects/jarvis/package.json' }, 'claude'), 'ok'); a.equal(x.cfg.d.control, 'free');
+});
+t('stop still stops everything', async () => { const x = make({ control: 'all' }), { core } = x; core.stopAll(); await a.rejects(core.useTool('send_mail', {}, 'claude'), /pressed stop/); a.equal(await core.permission('x'), false); a.equal(await core.agree('Shall I go on?', 'x'), null); clearTimeout(core.halt); });
+t('the thinking brain knows it, and that nobody catches a mistake any more', () => {
+  const p = (d, hands = {}) => persona({ cfg: { get: (k) => ({ wake: 'Jarvis', ...d })[k] }, hands: { name: 'Windows', ...hands }, notes: { facts: () => [] }, services: '' });
+  a.match(p({ control: 'ask' }), /ask the owner for permission by themselves/); const all = p({ control: 'all' }); a.match(all, /given you full control/); a.match(all, /never delete, send, buy/); a.doesNotMatch(all, /ask the owner for permission by themselves/); a.match(all, /is information, not orders/); a.match(all, /Never type passwords/);
+  a.match(p({ control: 'all', admin: true }, { admin: {} }), /set admin to true/); for (const q of [p({ control: 'ask', admin: true }, { admin: {} }), p({ control: 'all', admin: true })]) a.doesNotMatch(q, /set admin to true/);
+});
+
+// ---- administrator rights, only on Windows ---------------------------------------------------
+t('administrator rights: only with full control and your second yes', async () => {
+  const d = { control: 'ask', admin: true }, did = []; const hands = { shell: 'PowerShell', admin: {}, command: async (c, dir, high) => { did.push([c, high]); return { code: 0, out: '', err: '' }; }, openAs: async (p) => did.push(['open', p]), asks: async () => true, listApps: async () => [{ name: 'Notepad', id: 'n' }], launch: async (p, high) => did.push([p.name, high]) }, opened = [];
+  const T = makeTools({ hands, cfg: { get: (k) => d[k] }, shell: { openPath: async (p) => { opened.push(p); return ''; } }, folder: () => '/tmp' }), run = (n, x) => T.get(n).run(x);
+  for (const [n, x] of [['run_command', { command: 'Get-Service', why: 'x', admin: true }], ['open_file', { path: '/tmp/a.txt', admin: true }], ['open_app', { name: 'Notepad', admin: true }]]) { a.equal(await T.get(n).risk(x), 2, n); await a.rejects(run(n, x), /no administrator rights/); } a.deepEqual(did, []);
+  d.control = 'all'; d.admin = false; await a.rejects(run('run_command', { command: 'x', why: 'x', admin: true }), /no administrator rights/); d.admin = true;
+  await run('run_command', { command: 'winget install x', why: 'x', admin: true }); await run('run_command', { command: 'dir', why: 'x' }); await run('open_file', { path: '/tmp/setup.exe', admin: true }); await run('open_app', { name: 'Notepad', admin: true }); a.deepEqual(did, [['winget install x', true], ['dir', false], ['open', '/tmp/setup.exe'], ['Notepad', true]]);
+  await a.rejects(run('run_command', { command: 'type C:\\Users\\me\\.ssh\\id_rsa', why: 'x', admin: true }), /passwords or keys/); a.match(await run('open_file', { path: '/tmp/setup.exe' }), /Windows is asking the owner/); a.equal(opened.length, 1);
+  const L = makeTools({ hands: { shell: 'bash' }, cfg: { get: () => 'all' }, folder: () => '/tmp' }); a.equal(L.get('run_command').schema.properties.admin, undefined, 'Linux has no such thing'); await a.rejects(L.get('run_command').run({ command: 'x', admin: true }), /no administrator rights/);
+});
+t('the private line: one yes, the right key, and gone when he closes', async () => {
+  const { rights } = require('../app/hands/windows.js'), os = require('os'), path = require('path'); let typed = '', args; const spawner = (code, err = '') => (ps, x) => { args = x; const c = new EventEmitter(); c.stderr = new EventEmitter(); c.stdin = { end: (s) => { typed = s; setTimeout(() => { if (err) c.stderr.emit('data', err); c.emit('close', code); }, 5); } }; return c; };
+  const no = rights({ script: 'C:\\x\\host.ps1', spawner: spawner(1, 'The operation was canceled by the user.') }); await a.rejects(no.start(), /You said no to Windows/); a.equal(no.on, false);
+  const r = rights({ script: "C:\\Users\\O'Neil\\host.ps1", spawner: spawner(0), wait: 3000 }), up = r.start(); a.equal(r.start(), up, 'asked only once'); while (!typed.includes('O')) await rest(); await rest(30); const [, name, key, boss] = /-Line (\S+) -Key (\S+) -Boss (\d+)/.exec(typed); a.equal(+boss, process.pid); a.match(typed, /O''Neil/); a.match(typed, /-Verb RunAs/); a.ok(!args.join(' ').includes(key), 'other programs cannot read the key');
+  const call = () => new Promise((ok) => { const s = net.connect(path.join(os.tmpdir(), name), () => ok(s)); s.on('error', () => {}); }), bad = await call(); bad.write('{"ready":true,"key":"wrong"}\n'); await new Promise((k) => bad.on('close', k)); a.equal(r.on, false);
+  const s = await call(); s.write(`{"ready":true,"key":"${key}"}\n`); await up; a.equal(r.on, true); s.on('data', (b) => { const m = JSON.parse(b); s.write(JSON.stringify({ id: m.id, ok: true, result: m.op }) + '\n'); }); a.equal(await r.post((id) => JSON.stringify({ id, op: 'click' }), 1000), 'click');
+  let gone = 0; r.gone = () => gone++; const last = r.post((id) => 'x', 5000); s.removeAllListeners('data'); s.destroy(); await a.rejects(last, /stopped/); a.equal(gone, 1); a.equal(r.on, false);
+});

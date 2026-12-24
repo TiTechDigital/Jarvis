@@ -6,7 +6,7 @@ const { flat, isStop, yesNo } = require('../main/words');
 const { Net } = require('./net'), { Memory, key } = require('./memory'), { School, sure, HOLD } = require('./school'), { clean } = require('./notebook'), plans = require('./plan');
 const quick = require('../main/quick'), hand = require('../main/hand'), { findService } = require('../hands/services');
 // What he may keep and repeat by himself. Nothing here sends, deletes, installs, types or clicks.
-const SAFE = new Set(['open_app', 'open_website', 'open_file', 'window', 'sound', 'brightness', 'quick', 'brighter']), KEEP_QUICK = new Set(['play', 'pause', 'next', 'previous', 'mute', 'unmute', 'show desktop', 'lock']);
+const SAFE = new Set(['open_app', 'open_website', 'open_file', 'window', 'sound', 'brightness', 'quick', 'brighter', 'open_settings']), KEEP_QUICK = new Set(['play', 'pause', 'next', 'previous', 'mute', 'unmute', 'show desktop', 'lock']);
 const LOOK = new Set(['find_files', 'list_windows', 'wait', 'recall', 'timer']);   // harmless steps on the way there
 // Sentences that mean something else each time are never learned by watching.
 const FLEETING = /\b(it|this|that|these|those|them|here|there|yesterday|today|tonight|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday|week|month|latest|last|newest|recent|recently|first|second|third|previous|other|same|else|instead|another|random|some|any|current)\b/, ASKS = /^(what|who|whose|when|where|why|how|which|is|are|was|were|do|does|did|should|tell|explain|say|read|describe|summari[sz]e|write|find|look|check)\b/;
@@ -19,11 +19,11 @@ const CHAT = /^(it's|it is|i'm|i am|we're|we are|because|'?cause|since|that's|th
 // "Discord, start it": the name first, then what to do with it.
 const NAME_FIRST = /^(.{2,40}?),\s+(open|start|launch|run|fire|bring|pull|boot|close|shut|quit|kill|minimi[sz]e|maximi[sz]e)\s+(?:it|that|this|her|him)\b(.*)$/i;
 // Steps that only look, and change nothing.
-const GLANCE = new Set(['list_windows', 'wait', 'recall', 'read_window', 'look_at_screen', 'system_status', 'find_files', 'read_file']);
+const GLANCE = new Set(['list_windows', 'wait', 'recall', 'read_window', 'read_screen', 'look_at_screen', 'move_mouse', 'system_status', 'find_files', 'read_file']);
 const SPLIT = /\s*,?\s+(?:and then|then|and also|and)\s+|\s*,\s+/i;
 
 class Mind {
-  constructor({ dir, file, hands, tools, services, log = () => {}, on = () => true, setLearn = () => {} }) { this.setLearn = setLearn; this.services = services; this.net = new Net(dir, log); this.memory = new Memory(file); this.on = on; this.log = log; this.plan = plans.make({ hands, tools, services, memory: this.memory, project: (n) => this.notebook?.project(n) }); this.tools = tools; this.last = null; this.school = new School({ brain: dir, dir: path.dirname(file), net: this.net, log }); }
+  constructor({ dir, file, hands, tools, services, log = () => {}, on = () => true, setLearn = () => {} }) { this.setLearn = setLearn; this.hands = hands; this.services = services; this.net = new Net(dir, log); this.memory = new Memory(file); this.on = on; this.log = log; this.plan = plans.make({ hands, tools, services, memory: this.memory, project: (n) => this.notebook?.project(n) }); this.tools = tools; this.last = null; this.school = new School({ brain: dir, dir: path.dirname(file), net: this.net, log }); }
   async start() { const ok = await this.net.start(); if (ok) for (const x of this.memory.learned) await this.keepVec(x.said); return ok; }
   async keepVec(said) { const r = await this.net.read(said); if (r) this.memory.vecs.set(said, r.vec); }
   stop() { this.memory.write(); this.school.stop(); this.net.stop(); }
@@ -57,7 +57,7 @@ class Mind {
   words(t) { return flat(t).split(' ').length; }
   async recall(text) { const x = this.memory.exact(text) || (this.memory.isWrong(text) ? null : this.memory.near(text, (await this.net.read(text))?.vec)); return x ? { steps: x.do, learned: x } : null; }
   /** Is this whole, and would he know at once what to do? Then there is no need to wait for more. */
-  async peek(text) { if (hand(text, (n) => findService(this.services() || [], n)) && !/^(type|write|dictate|play)\b/i.test(text.trim())) return true; if (!this.net.ready) return false; if (this.memory.exact(text)) return true; return !!await this.understand(text).catch(() => null); }
+  async peek(text) { if (hand(text, (n) => findService(this.services() || [], n), this.hands) && !/^(type|write|dictate|play)\b/i.test(text.trim())) return true; if (!this.net.ready) return false; if (this.memory.exact(text)) return true; return !!await this.understand(text).catch(() => null); }
 
   // ---- doing --------------------------------------------------------------------------
   /** Does the steps. Returns what to say, or null when it did not work and the big brain should try. */

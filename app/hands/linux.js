@@ -116,17 +116,18 @@ module.exports = function linux({ clipboard, resources }) {
   // x and y are 0..1 across the picture he last looked at, plus real pixels for X11.
   async function mouse(kind, a) {
     if (!wayland) {
-      need('xdotool', 'Using the mouse'); const at = a.px ? ['mousemove', '--sync', ...a.px.map((n) => String(Math.round(n)))] : [];
+      need('xdotool', 'Using the mouse'); const at = a.px ? ['mousemove', ...a.px.map((n) => String(Math.round(n))), 'sleep', '0.03'] : [];   // not --sync: that waits for ever when the pointer is there already
       if (kind === 'move') return sh('xdotool', at);
-      if (kind === 'click') return sh('xdotool', [...at, 'click', '--repeat', String(a.count || 1), '--delay', '90', { left: '1', middle: '2', right: '3' }[a.button || 'left']]);
-      if (kind === 'drag') return sh('xdotool', [...at, 'mousedown', '1', 'sleep', '0.1', 'mousemove', '--sync', String(Math.round(a.to[0])), String(Math.round(a.to[1])), 'sleep', '0.1', 'mouseup', '1']);
-      if (kind === 'scroll') return sh('xdotool', [...at, 'click', '--repeat', String(Math.min(40, Math.abs(a.steps))), '--delay', '15', a.steps > 0 ? '5' : '4']);
+      if (kind === 'click') { const h = (a.hold || []).map((k) => XKEY[k] || k); return sh('xdotool', [...at, ...h.flatMap((k) => ['keydown', k]), 'click', '--repeat', String(a.count || 1), '--delay', '90', { left: '1', middle: '2', right: '3' }[a.button || 'left'], ...h.flatMap((k) => ['keyup', k])]); }
+      if (kind === 'drag') { const f = a.px, go = []; for (let i = 1; i <= 16; i++) go.push('mousemove', String(Math.round(f[0] + (a.to[0] - f[0]) * i / 16)), String(Math.round(f[1] + (a.to[1] - f[1]) * i / 16)), 'sleep', '0.014'); return sh('xdotool', [...at, 'mousedown', '1', 'sleep', '0.1', ...go, 'sleep', '0.12', 'mouseup', '1']); }   // programs take hold of a thing only when they see the pointer travel
+      if (kind === 'scroll') return sh('xdotool', [...at, 'click', '--repeat', String(Math.min(40, Math.abs(a.steps))), '--delay', '15', a.side ? (a.steps > 0 ? '7' : '6') : a.steps > 0 ? '5' : '4']);
     }
     const go = (f) => pointer.send(`m ${Math.round(f[0] * 65535)} ${Math.round(f[1] * 65535)}`); if (a.at) await go(a.at);
     const b = { left: 272, right: 273, middle: 274 }[a.button || 'left'];
-    if (kind === 'click') for (let i = 0; i < (a.count || 1); i++) { await pointer.send(`b ${b} 1`); await sleep(30); await pointer.send(`b ${b} 0`); await sleep(60); }
-    if (kind === 'drag') { await pointer.send('b 272 1'); await sleep(80); await go(a.toAt); await sleep(80); await pointer.send('b 272 0'); }
-    if (kind === 'scroll') for (let i = 0; i < Math.min(40, Math.abs(a.steps)); i++) await pointer.send(`w ${a.steps > 0 ? -1 : 1} 0`);
+    const held = (a.hold || []).map((k) => KEY[k]).filter(Boolean);
+    if (kind === 'click') { for (const c of held) await pointer.send(`k ${c} 1`); for (let i = 0; i < (a.count || 1); i++) { await pointer.send(`b ${b} 1`); await sleep(30); await pointer.send(`b ${b} 0`); await sleep(60); } for (const c of held) await pointer.send(`k ${c} 0`); }
+    if (kind === 'drag') { await pointer.send('b 272 1'); await sleep(80); for (let i = 1; i <= 16; i++) { await go([a.at[0] + (a.toAt[0] - a.at[0]) * i / 16, a.at[1] + (a.toAt[1] - a.at[1]) * i / 16]); await sleep(14); } await sleep(100); await pointer.send('b 272 0'); }
+    if (kind === 'scroll') for (let i = 0; i < Math.min(40, Math.abs(a.steps)); i++) await pointer.send(a.side ? `w 0 ${a.steps > 0 ? 1 : -1}` : `w ${a.steps > 0 ? -1 : 1} 0`);
   }
   /** For your hand as the mouse: many small moves, so one helper stays open for all of them. */
   let quickHand = null; const swift = (l) => { need('xdotool', 'Using the mouse'); if (!quickHand) { const p = quickHand = spawn('xdotool', ['-'], { stdio: ['pipe', 'ignore', 'ignore'] }); p.on('error', () => { quickHand = null; }); p.on('close', () => { if (quickHand === p) quickHand = null; }); p.stdin.on('error', () => {}); } quickHand.stdin.write(l + '\n'); };
@@ -170,6 +171,18 @@ module.exports = function linux({ clipboard, resources }) {
   };
   const media = (a) => { need('playerctl', 'Controlling music'); return sh('playerctl', [{ play: 'play', pause: 'pause', toggle: 'play-pause', next: 'next', previous: 'previous', stop: 'stop' }[a]]); };
   async function nowPlaying() { if (!have('playerctl')) return ''; return sh('playerctl', ['metadata', '--format', '{{status}}: {{title}} by {{artist}}']).catch(() => ''); }
+  /** Opens a page of the settings of this desktop. */
+  async function settings(p) {
+    const kde = ['systemsettings', 'systemsettings5'].find(have), l = /kde|plasma/i.test(desk) && kde && p.kde ? [kde, p.kde] : have('gnome-control-center') && p.gnome ? ['gnome-control-center', p.gnome] : /xfce/i.test(desk) && have('xfce4-settings-manager') ? ['xfce4-settings-manager'] : null;
+    if (!l) throw new Error(`This desktop has no settings page for ${p.name} that I can open.`); const c = spawn(l[0], l.slice(1), { env, detached: true, stdio: 'ignore' }); await new Promise((ok, no) => { c.on('error', no); c.on('spawn', ok); }); c.unref();
+  }
+  /** Dark mode, Bluetooth, Wi-Fi. Says how it was. */
+  async function setting(what, on) {
+    if (what === 'wifi') { if (!have('nmcli')) throw new Error('Switching Wi-Fi needs NetworkManager.'); const was = /enabled/.test(await sh('nmcli', ['radio', 'wifi'])); if (on !== undefined && on !== was) await sh('nmcli', ['radio', 'wifi', on ? 'on' : 'off']); return was; }
+    if (what === 'bluetooth') { if (!have('bluetoothctl')) throw new Error('Switching Bluetooth needs bluez-utils.'); const s = await sh('bluetoothctl', ['show']); if (!/Powered/.test(s)) throw new Error('I found no Bluetooth in this computer.'); const was = /Powered: yes/.test(s); if (on !== undefined && on !== was) await sh('bluetoothctl', ['power', on ? 'on' : 'off']); return was; }
+    if (what !== 'dark mode') throw new Error(`I cannot switch ${what} here.`); if (!have('gsettings')) throw new Error('This desktop has no dark mode I can switch.'); const K = ['org.gnome.desktop.interface', 'color-scheme'], was = /prefer-dark/.test(await sh('gsettings', ['get', ...K]).catch(() => '')); if (on === undefined) return was;
+    if (/kde|plasma/i.test(desk) && have('plasma-apply-colorscheme')) await sh('plasma-apply-colorscheme', [on ? 'BreezeDark' : 'BreezeLight']); await sh('gsettings', ['set', ...K, on ? 'prefer-dark' : 'default']); return was;
+  }
   async function brightness(n) { const d = fs.readdirSync('/sys/class/backlight')[0]; if (!d) throw new Error('This screen has no brightness control I can reach.'); const max = +fs.readFileSync(`/sys/class/backlight/${d}/max_brightness`, 'utf8'); if (n === undefined) return Math.round(+fs.readFileSync(`/sys/class/backlight/${d}/brightness`, 'utf8') / max * 100); await sh('busctl', ['call', 'org.freedesktop.login1', '/org/freedesktop/login1/session/auto', 'org.freedesktop.login1.Session', 'SetBrightness', 'ssu', 'backlight', d, String(Math.max(1, Math.round(max * n / 100)))]); return n; }
   const power = (a) => ({ lock: () => sh('loginctl', ['lock-session']), sleep: () => sh('systemctl', ['suspend']), restart: () => sh('systemctl', ['reboot']), shutdown: () => sh('systemctl', ['poweroff']), signout: () => desk === 'hyprland' ? sh('hyprctl', ['dispatch', 'exit']) : desk === 'sway' ? sh('swaymsg', ['exit']) : sh('loginctl', ['terminate-user', os.userInfo().username]) })[a]();
   const battery = async () => { try { const d = fs.readdirSync('/sys/class/power_supply').find((x) => /^BAT/.test(x)); if (!d) return null; const r = (f) => fs.readFileSync(`/sys/class/power_supply/${d}/${f}`, 'utf8').trim(); return { level: +r('capacity'), charging: /charging|full/i.test(r('status')) && !/dis/i.test(r('status')) }; } catch { return null; } };
@@ -179,11 +192,11 @@ module.exports = function linux({ clipboard, resources }) {
     os: 'linux', name: `Linux (${wayland ? 'Wayland' : 'X11'}, ${desk})`, shell: 'bash', wayland, desk, listApps, launch, start: () => sh('busctl', ['--user', 'set-property', 'org.a11y.Bus', '/org/a11y/bus', 'org.a11y.Status', 'IsEnabled', 'b', 'true']).catch(() => {}), windows, windowDo, showDesktop, mouse, glide, point, press, keys, type, screenshot,
     // Wayland hides who is in front and where, so the desktop is asked for that part.
     async readWindow(window, o = {}) {
-      const how = { limit: o.limit || 140, kinds: o.kinds, all: o.all }; let r = await reader.ask('read', { window, ...how }); const w = wayland ? (await windows().catch(() => [])).find((x) => window ? (x.title + ' ' + x.app).toLowerCase().includes(window.toLowerCase()) : x.active) : null;
+      const how = { limit: o.limit || 140, kinds: o.kinds, all: o.all, rest: o.rest, boxes: o.boxes, aside: o.aside }; let r = await reader.ask('read', { window, ...how }); const w = wayland ? (await windows().catch(() => [])).find((x) => window ? (x.title + ' ' + x.app).toLowerCase().includes(window.toLowerCase()) : x.active) : null;
       if (!r.items.length && !window && w) for (const n of [w.title, w.app].filter(Boolean)) { r = await reader.ask('read', { window: n, ...how }); if (r.items.length) break; }
-      off = w?.rect ? [w.rect[0], w.rect[1]] : [0, 0]; for (const i of r.items) i.at = [i.at[0] + off[0], i.at[1] + off[1]]; return r;
+      off = w?.rect ? [w.rect[0], w.rect[1]] : [0, 0]; for (const i of r.items) { i.at = [i.at[0] + off[0], i.at[1] + off[1]]; if (i.box) i.box = [i.box[0] + off[0], i.box[1] + off[1], i.box[2], i.box[3]]; } return r;
     },
     async item(id, what) { const r = await reader.ask('act', { id, do: what }); if (r.at) r.at = [r.at[0] + off[0], r.at[1] + off[1]]; return r; }, focused: () => reader.ask('focused', {}, 2500).catch(() => ({ secret: false })),
-    volume, media, nowPlaying, brightness, power, battery, command, stop() { reader.stop(); pointer.stop(); try { quickHand?.stdin.end(); } catch {} },
+    volume, media, nowPlaying, brightness, settings, setting, power, battery, command, stop() { reader.stop(); pointer.stop(); try { quickHand?.stdin.end(); } catch {} },
   };
 };

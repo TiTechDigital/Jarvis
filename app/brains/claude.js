@@ -45,22 +45,23 @@ class Claude {
     if (!bare) fs.writeFileSync(f, JSON.stringify({ mcpServers: { pc: { type: 'http', url: door.url + '?for=claude', headers: door.headers } } }), { mode: 0o600 });
     const p = this.p = spawn(this.bin, ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--system-prompt', this.ctx.persona(), ...(bare ? ['--strict-mcp-config', ...(bare === 'web' ? ['--tools', 'WebSearch,WebFetch', '--allowedTools', 'WebSearch,WebFetch'] : ['--tools', ''])] : ['--mcp-config', f, '--tools', 'WebSearch,WebFetch', '--allowedTools', 'mcp__pc,WebSearch,WebFetch', '--permission-prompt-tool', 'mcp__pc__ask_owner']), '--setting-sources', '', '--model', this.ctx.model('claude') || (this.ctx.pace() === 'smart' ? 'sonnet' : 'haiku'), '--effort', 'low', '--no-chrome'], { cwd: this.ctx.work, env: cleanEnv({ ...this.ctx.env, ...(this.ctx.pace() === 'smart' ? {} : { CLAUDE_CODE_DISABLE_THINKING: '1' }) }, this.ctx.planOnly()), windowsHide: true });
     this.err = ''; p.stderr.on('data', (d) => { this.err = (this.err + d).slice(-2000); });
-    readline.createInterface({ input: p.stdout }).on('line', (l) => { let m; try { m = JSON.parse(l); } catch { return; } this.on(m); });
+    readline.createInterface({ input: p.stdout }).on('line', (l) => { let m; if (this.p !== p) return; try { m = JSON.parse(l); } catch { return; } this.on(m); });   // an old one that is just being closed may still say something
     p.on('error', (e) => this.fail(e.message)); p.on('close', () => { if (this.p === p) { this.p = null; this.fail(this.err || 'it closed'); } }); p.stdin.on('error', () => {});
   }
   fail(why) { const t = this.turn; this.turn = null; if (t) t.no(new Error(explain(why))); }
   on(m) {
-    const t = this.turn; if (!t || m.parent_tool_use_id) return;
+    const t = this.turn; if (!t) return; if (m.type !== 'system') t.onLife?.(); if (m.parent_tool_use_id) return;
     if (m.type === 'stream_event') { const e = m.event; if (e.type === 'content_block_delta' && e.delta?.type === 'text_delta') { t.text += e.delta.text; t.onDelta(e.delta.text); } else if (e.type === 'content_block_stop' && t.text && !/\s$/.test(t.text)) { t.text += '\n'; t.onDelta('\n'); } else if (e.type === 'content_block_start' && e.content_block?.type === 'tool_use' && !e.content_block.name.startsWith('mcp__pc__')) t.onTool(/web/i.test(e.content_block.name) ? 'Search the web' : short(e.content_block.name)); }
     if (m.type === 'result') { this.turn = null; this.spent = tokens(m.usage); if (t.stopped) return t.ok(t.text.trim()); if (m.is_error || m.subtype !== 'success') { const why = m.result || m.errors?.join(' ') || m.subtype; if (/limit|auth|login|401/i.test(String(why))) this.reset(); return t.no(new Error(explain(why))); } if (!t.text.trim() && m.result) t.onDelta(m.result); t.ok((t.text || m.result || '').trim()); }
   }
   /** Starts the program ahead of time, so the first question does not wait for it. */
   warm() { if (this.bin && !this.p) this.start(); }
-  async ask(text, { onDelta, onTool }) {
-    await this.ending; return new Promise((ok, no) => { this.start(); this.turn = { ok, no, onDelta, onTool, text: '' }; this.p.stdin.write(JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'text', text }] }, parent_tool_use_id: null }) + '\n'); });
+  /** One question at a time. Whoever is stopped while he still waits for his turn is never sent: his answer would come as the answer to the next one. */
+  async ask(text, { onDelta, onTool, onLife }) {
+    this.stop(); const job = this.job = { off: false }; await this.ending; if (job.off) return ''; return new Promise((ok, no) => { this.start(); this.turn = { ok, no, onDelta, onTool, onLife, text: '' }; this.p.stdin.write(JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'text', text }] }, parent_tool_use_id: null }) + '\n'); });
   }
   stop() {
-    if (!this.turn || this.turn.stopped) return; const p = this.p, t = this.turn; t.stopped = true; const done = t.ok; this.ending = new Promise((k) => { t.ok = (v) => { done(v); k(); }; t.no = () => { done(t.text); k(); }; });
+    if (this.job) this.job.off = true; if (!this.turn || this.turn.stopped) return; const p = this.p, t = this.turn; t.stopped = true; const done = t.ok; this.ending = new Promise((k) => { t.ok = (v) => { done(v); k(); }; t.no = () => { done(t.text); k(); }; });
     p?.stdin.write(JSON.stringify({ type: 'control_request', request_id: crypto.randomUUID(), request: { subtype: 'interrupt' } }) + '\n'); setTimeout(() => { if (this.turn === t) { this.turn = null; if (this.p === p) this.reset(); t.ok(t.text.trim()); } }, 1200);
   }
   reset() { const p = this.p; this.p = null; this.turn = null; try { p?.stdin.end(); p && setTimeout(() => p.exitCode === null && p.kill(), 1500); } catch {} }

@@ -11,6 +11,7 @@ The installers also contain the parts below. One of them, espeak-ng, is under GP
 | [espeak-ng](https://github.com/espeak-ng/espeak-ng), inside sherpa-onnx | Pronunciation | GPL 3.0 or later |
 | [ONNX Runtime](https://github.com/microsoft/onnxruntime) | Runs the speech models and his own brain | MIT |
 | [MediaPipe Tasks Vision](https://github.com/google-ai-edge/mediapipe) by Google | The engine behind his eyes | Apache 2.0 |
+| [PP-OCRv6 tiny](https://github.com/PaddlePaddle/PaddleOCR) by the PaddleOCR authors, in `app/assets/reader`, as [prepared for ONNX](https://github.com/PT-Perkasa-Pilar-Utama/ppu-paddle-ocr-models) | Reads the words on your screen that no program tells him | Apache 2.0 |
 | [Silero VAD](https://github.com/snakers4/silero-vad) | Notices when someone speaks | MIT |
 | [Keyword spotter, zipformer 3.3M](https://github.com/k2-fsa/sherpa-onnx/releases/tag/kws-models) by k2-fsa | Notices his name | Apache 2.0 |
 | [all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2), in `app/assets/brain` | The base of his own brain. We trained it further on simple requests, see `training`, so it is a changed version | Apache 2.0 |
