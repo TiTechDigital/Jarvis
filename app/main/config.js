@@ -17,6 +17,8 @@ const DEFAULTS = {
   mic: '',
   ears: '',                  // his hearing: '' what fits this computer, 'exact' or 'light'
   city: '',
+  sky: true,                 // his colours follow the sun and the weather over your city
+  skyAt: null,               // where your city lies, so it is looked up once
   autostart: false,
   intro: true,               // the short intro when he opens
   badge: true,               // the small round Jarvis on the screen when his window is not in front
@@ -47,7 +49,13 @@ const DEFAULTS = {
   updateLater: {},           // you said not now
   updating: null,            // an update is on its way
   seen: '',                  // the version whose new things he has shown you last
+  share: null,               // may he share what works, so every Jarvis learns: null = you have not been asked, true, false
+  shareAt: '',               // when you decided that
+  shareAsked: {},            // how often he asked, and when
+  useShared: true,           // he uses what works for the others
   studyAlone: true,          // asks them by himself when something did not work
+  first: {},                 // what he may say by himself, see first.js. Empty means everything
+  again: null,               // true: he remembers what you have open. Off until you say yes
   place: {},                 // where you opened things last: web player or app, and what plays your music
   services: null,            // filled from hands/services.js on first start
   notes: [],                 // things you asked him to remember

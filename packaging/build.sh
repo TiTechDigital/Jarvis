@@ -34,7 +34,7 @@ fill() { # target folder, system
     rm -rf "$1"/hands/{linux.js,uinput.c,bin,atspi_reader.py}; mkdir -p "$1/node_modules/7zip-bin/win/x64"
     cp "$N/7zip-bin/win/x64/7za.exe" "$1/node_modules/7zip-bin/win/x64/"; cp "$N"/7zip-bin/{package.json,index.js} "$1/node_modules/7zip-bin/"
   else
-    rm -rf "$1"/hands/{windows.js,host.ps1,bin} "$1/assets/icon.ico"; mkdir -p "$1/hands/bin"; gcc -O2 -static -s -Wall -o "$1/hands/bin/jarvis-input" "$1/hands/uinput.c"
+    rm -rf "$1"/hands/{windows.js,host.ps1,watch.cs,bin} "$1/assets/icon.ico"; mkdir -p "$1/hands/bin"; gcc -O2 -static -s -Wall -o "$1/hands/bin/jarvis-input" "$1/hands/uinput.c"
   fi
 }
 slim() { rm -f resources/default_app.asar version; find locales -type f ! -name 'en-US.pak' ! -name 'en-GB.pak' ! -name 'it.pak' ! -name 'ar.pak' -delete; }

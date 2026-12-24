@@ -3,12 +3,16 @@
 const ICAL = require('ical.js');
 const clean = (s) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, 70);
 
-/** Today's entries of one calendar file: { title, start, end, all }. Repeated, moved and cancelled ones are worked out. */
+// The address of an online meeting, wherever the calendar has put it. Only the known services: any other link in an invitation could be anything.
+const ROOM = /https:\/\/(?:[\w-]+\.)?(?:zoom\.us\/(?:j|w|my|s)\/|meet\.google\.com\/[a-z]|teams\.(?:microsoft|live)\.com\/(?:l\/meetup-join|meet)\/|(?:[\w-]+\.)?webex\.com\/(?:meet|join|[\w-]+\/j\.php)|whereby\.com\/|meet\.jit\.si\/|join\.skype\.com\/|gotomeet\.me\/|app\.gather\.town\/)[^\s"'<>\\]*/i;
+const room = (v) => { for (const p of v.getAllProperties()) if (/^(?:x-google-conference|x-microsoft-(?:skypeteamsmeetingurl|onlinemeetingexternallink)|url|location|description|x-alt-desc|conference)$/.test(p.name)) { const m = ROOM.exec(String(p.getFirstValue() ?? '')); if (m) return m[0].replace(/[).,;>]+$/, ''); } return ''; };
+
+/** Today's entries of one calendar file: { title, start, end, all, link }. Repeated, moved and cancelled ones are worked out. */
 function today(text, now = new Date()) {
   if (!/^\uFEFF?\s*BEGIN:VCALENDAR/i.test(text)) throw new Error('That link does not lead to a calendar.');
   const root = new ICAL.Component(ICAL.parse(text.replace(/^\uFEFF/, ''))), from = new Date(now.getFullYear(), now.getMonth(), now.getDate()), to = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1), out = [], stop = Date.now() + 3000;
   const date = (t) => t.isDate ? new Date(t.year, t.month - 1, t.day) : t.toJSDate();
-  const add = (e, a, b) => { const start = date(a), end = b ? date(b) : start; if (start >= to || end < from || (+end === +from && end > start)) return; if (String(e.component.getFirstPropertyValue('status') || '').toUpperCase() === 'CANCELLED') return; out.push({ title: clean(e.summary) || 'something without a name', start, end, all: a.isDate || (end - start >= 864e5) }); };
+  const add = (e, a, b) => { const start = date(a), end = b ? date(b) : start; if (start >= to || end < from || (+end === +from && end > start)) return; if (String(e.component.getFirstPropertyValue('status') || '').toUpperCase() === 'CANCELLED') return; out.push({ title: clean(e.summary) || 'something without a name', start, end, all: a.isDate || (end - start >= 864e5), ...(room(e.component) ? { link: room(e.component) } : {}) }); };
   const all = root.getAllSubcomponents('vevent'), moved = new Map(), main = [];
   for (const v of all) { if (v.hasProperty('recurrence-id')) { const u = v.getFirstPropertyValue('uid'); if (!moved.has(u)) moved.set(u, []); moved.get(u).push(v); } else main.push(v); }
   for (const v of main) try {

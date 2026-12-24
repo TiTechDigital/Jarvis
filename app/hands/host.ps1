@@ -50,6 +50,9 @@ namespace Jv {
     [DllImport("user32.dll", EntryPoint = "GetWindowLong")] static extern int GetWindowLong(IntPtr h, int i);
     [DllImport("user32.dll")] static extern bool SystemParametersInfo(uint a, uint b, ref RECT r, uint c);
     [DllImport("user32.dll")] public static extern bool LockWorkStation();
+    [DllImport("shell32.dll")] static extern int SHQueryUserNotificationState(out int s);
+    // What Windows itself says: may something pop up now, or is a game, a film or a presentation running?
+    public static int Mood() { int s; try { return SHQueryUserNotificationState(out s) == 0 ? s : 5; } catch { return 5; } }
     [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr v);
     [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
     [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
@@ -355,6 +358,20 @@ $ops = @{
   act        = { param($a) Use-Item $a }
   focused    = { Focused }
   setting    = { param($a) Switch-Setting $a }
+  # "Watch me once": its part is made ready only when you ask for it.
+  watch      = { param($a) if ($a.on) { if (-not $haveUia) { throw 'Reading windows is not available on this computer.' }; if (-not ('Jv.Watch' -as [type])) { Add-Type -Path (Join-Path $PSScriptRoot 'watch.cs') -ReferencedAssemblies UIAutomationClient, UIAutomationTypes, WindowsBase }; [Jv.Watch]::Start([int]$a.mine) } else { [Jv.Watch]::Stop() }; $true }
+  watched    = { , @([Jv.Watch]::Take()) }
+  # Which programs listen to your microphone right now: then you are in a call. Windows writes that down for its privacy page. What crashed is left out.
+  quiet      = {
+    $state = @{ 1 = 'away'; 2 = 'full'; 3 = 'game'; 4 = 'show'; 6 = 'quiet' }[[Jv.Native]::Mood()]; $m = @(); $b = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone'
+    $run = $null
+    foreach ($d in @(Get-ChildItem $b -ErrorAction SilentlyContinue) + @(Get-ChildItem "$b\NonPackaged" -ErrorAction SilentlyContinue)) {
+      try { $p = Get-ItemProperty $d.PSPath; if (-not $p.LastUsedTimeStart -or $p.LastUsedTimeStop -ne 0) { continue }; $n = $d.PSChildName
+        if ($null -eq $run) { $run = @(Get-Process -ErrorAction SilentlyContinue | ForEach-Object { try { $_.Path } catch { } } | Where-Object { $_ }) }   # only when there is something to compare
+        if ($n.Contains('#')) { $f = $n.Replace('#', '\'); if ($run -contains $f) { $m += $f } } else { $k = '*\WindowsApps\' + $n.Split('_')[0] + '_*'; if ($run -like $k) { $m += $n } } } catch { }
+    }
+    @{ state = [string]$state; mics = $m }
+  }
   asks       = { [bool](Get-Process -Name consent -ErrorAction SilentlyContinue) }
   start      = { param($a) if ($a.id) { Start-Process -FilePath ('shell:AppsFolder\' + $a.id) -Verb RunAs } else { Start-Process -FilePath $a.path -WorkingDirectory (Split-Path -Parent $a.path) }; $true }
 }

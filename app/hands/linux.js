@@ -43,7 +43,7 @@ module.exports = function linux({ clipboard, resources }) {
   const desk = env.HYPRLAND_INSTANCE_SIGNATURE ? 'hyprland' : env.SWAYSOCK ? 'sway' : /kde/i.test(env.XDG_CURRENT_DESKTOP || '') ? 'kde' : /gnome/i.test(env.XDG_CURRENT_DESKTOP || '') ? 'gnome' : 'other';
   const reader = new LineTool(env.JARVIS_PY || (fs.existsSync('/usr/bin/python3') ? '/usr/bin/python3' : 'python3'), [path.join(resources, 'hands', 'atspi_reader.py')]);
   const pointer = new Pointer(path.join(resources, 'hands', 'bin', 'jarvis-input'));
-  let off = [0, 0];
+  let off = [0, 0], watcher = null, last = [], byFile = new Map();
   const need = (c, why) => { if (!have(c)) throw new Error(`${why} needs the "${c}" package. Install it with: sudo pacman -S ${c}`); };
 
   // ---- apps -----------------------------------------------------------------
@@ -197,6 +197,15 @@ module.exports = function linux({ clipboard, resources }) {
       off = w?.rect ? [w.rect[0], w.rect[1]] : [0, 0]; for (const i of r.items) { i.at = [i.at[0] + off[0], i.at[1] + off[1]]; if (i.box) i.box = [i.box[0] + off[0], i.box[1] + off[1], i.box[2], i.box[3]]; } return r;
     },
     async item(id, what) { const r = await reader.ask('act', { id, do: what }); if (r.at) r.at = [r.at[0] + off[0], r.at[1] + off[1]]; return r; }, focused: () => reader.ask('focused', {}, 2500).catch(() => ({ secret: false })),
-    volume, media, nowPlaying, brightness, settings, setting, power, battery, command, stop() { reader.stop(); pointer.stop(); try { quickHand?.stdin.end(); } catch {} },
+    /** Do not disturb, and who listens to your microphone besides him. */
+    async quiet() {
+      const off = desk === 'gnome' ? await sh('gsettings', ['get', 'org.gnome.desktop.notifications', 'show-banners'], { timeout: 1500 }).then((t) => t === 'false').catch(() => false) : await sh('busctl', ['--user', 'get-property', 'org.freedesktop.Notifications', '/org/freedesktop/Notifications', 'org.freedesktop.Notifications', 'Inhibited'], { timeout: 1500 }).then((t) => t === 'b true').catch(() => false);
+      const own = path.basename(process.execPath), mics = (await sh('pactl', ['list', 'source-outputs'], { timeout: 2500 }).catch(() => '')).split(/^Source Output #/m).slice(1).filter((b) => !/media\.name = "Peak detect"|Corked: yes/i.test(b)).map((b) => /application\.process\.binary = "([^"]+)"/.exec(b)?.[1] || /application\.name = "([^"]+)"/.exec(b)?.[1] || '').filter((n) => n && n !== own && !/^(?:tijarvis|jarvis|cava|pavucontrol|easyeffects)$/i.test(n)); return { state: off ? 'quiet' : '', mics };
+    },
+    // "Watch me once", see the end of atspi_reader.py. Wayland tells no program where you click, so there he says that he cannot.
+    async watch(on) { if (!on) { const w = watcher; watcher = null; if (w) { last = await w.ask('end').catch(() => []); w.stop(); } return true; } if (wayland) throw new Error('This desktop uses Wayland, which does not tell any program where you click. So I cannot watch you here. In a session with X11 I can.'); last = []; watcher?.stop(); watcher = new LineTool(reader.cmd, [...reader.args, 'watch']); await watcher.start(); return true; },
+    // The reader knows programs by their file, the list of windows by another name, and it measures a window without its frame. The steps are kept the way the list says it, because it is asked again later.
+    async watched() { const l = [...last, ...(watcher ? await watcher.ask('seen') : [])]; last = []; if (l.length) for (const w of await windows().catch(() => [])) { const same = l.filter((x) => x.title && x.title === w.title); if (same.length) byFile.set(same[0].app, w.app); if (w.rect) for (const e of same) [e.wx, e.wy, e.ww, e.wh] = w.rect; } return l.map((e) => ({ ...e, app: byFile.get(e.app) || e.app })); },
+    volume, media, nowPlaying, brightness, settings, setting, power, battery, command, stop() { watcher?.stop(); reader.stop(); pointer.stop(); try { quickHand?.stdin.end(); } catch {} },
   };
 };

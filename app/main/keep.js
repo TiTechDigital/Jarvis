@@ -2,7 +2,7 @@
 // Looks after his memory. Every day and before every update the files with what he knows are copied,
 // and a file that cannot be read any more is put back from the newest good copy.
 const fs = require('fs'), path = require('path');
-const FILES = ['settings.json', 'learned.json', 'knowhow.json', 'lessons.json', 'training.json', 'projects.json', 'wakes.json', 'missions.json', 'briefs.json', 'voice.json', 'skills.json'], KEEP = 7;
+const FILES = ['settings.json', 'learned.json', 'knowhow.json', 'lessons.json', 'training.json', 'projects.json', 'wakes.json', 'missions.json', 'briefs.json', 'voice.json', 'skills.json', 'together.json', 'jobs.json'], KEEP = 7;
 const good = (f) => { try { const x = JSON.parse(fs.readFileSync(f, 'utf8')); return !!x && typeof x === 'object'; } catch { return false; } };
 
 class Keep {
