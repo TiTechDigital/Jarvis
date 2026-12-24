@@ -16,6 +16,16 @@ It has no accounts, keeps nothing on disk and cannot read the letters. Their key
 - A name for it, for example `meet.example.com`, that points to the server.
 - HTTPS. Without it no phone gives a page its microphone.
 
+## The quick way
+
+On a fresh Ubuntu server that does nothing else, this installs the meeting point, HTTPS and the relay:
+
+```sh
+sudo meet/setup.sh meet.example.com
+```
+
+Open these ports for it: 80 and 443 (TCP), 3478 (UDP and TCP), and 49160 to 49260 (UDP). Run it again after an update; it keeps its settings. The rest of this page is what it does, step by step.
+
 ## Set it up
 
 Copy the folder `meet` to `/opt/meet` on the server. There is nothing to install.
@@ -81,8 +91,9 @@ no-cli
 no-tls
 no-dtls
 no-multicast-peers
-total-quota=40
+total-quota=12
 max-bps=1500000
+bps-capacity=3000000
 # nobody gets into the network of the server through the relay
 denied-peer-ip=0.0.0.0-0.255.255.255
 denied-peer-ip=10.0.0.0-10.255.255.255
@@ -103,7 +114,7 @@ TURN=turn:meet.example.com:3478?transport=udp,turn:meet.example.com:3478?transpo
 TURN_SECRET=PUT-A-LONG-RANDOM-TEXT-HERE
 ```
 
-The meeting point gives out passwords for the relay that end after six hours. Anybody who knows its address can get one, so keep the limits above. A picture of the screen needs up to 6 Mbit/s, about 2.7 GB an hour, and only when the relay is used.
+The meeting point gives out passwords for the relay that end after six hours, and only to somebody who can name a computer that is waiting there. To keep it to your own computers, add their numbers (Settings, Your phone, at the bottom) as `COMPUTERS=` in `/etc/meet.env`. `bps-capacity` limits what all of them together can use, here to 24 Mbit/s. A picture of the screen needs up to 6 Mbit/s, about 2.7 GB an hour, and only when the relay is used.
 
 ## Settings
 
@@ -113,6 +124,7 @@ The meeting point gives out passwords for the relay that end after six hours. An
 | `PROXIED` | `1` if a proxy such as Caddy is in front. Then it counts visitors by the last address in `X-Forwarded-For` | off |
 | `STUN` | Servers that tell the two how they look from outside, separated by commas. Empty for none | `stun:stun.cloudflare.com:3478` |
 | `TURN`, `TURN_SECRET` | Your relay and its secret | no relay |
+| `COMPUTERS` | The numbers of the computers that may use the relay, separated by commas | every computer that is waiting there |
 
 ## Try it on your own computer
 

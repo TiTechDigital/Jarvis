@@ -21,15 +21,16 @@ class Pace {
   tidy(now = Date.now()) { for (const [k, x] of this.seen) if (now - x.at > 60000) this.seen.delete(k); }
 }
 
-function meeting({ stun = [], turn = [], secret = '', proxied = false, most = 5000, each = 20, pace = 240, beat = BEAT, log = () => {} } = {}) {
+function meeting({ stun = [], turn = [], secret = '', only = [], proxied = false, most = 5000, each = 20, pace = 240, beat = BEAT, log = () => {} } = {}) {
   const boxes = new Map(), open = new Map(), speed = new Pace(pace);
   const files = new Map(fs.readdirSync(PAGE, { recursive: true }).map(String).filter((f) => TYPES[path.extname(f)]).map((f) => ['/' + f.split(path.sep).join('/'), f])); files.set('/', 'index.html');
   const from = (q) => (proxied && String(q.headers['x-forwarded-for'] || '').split(',').at(-1).trim()) || q.socket.remoteAddress || '';
   const end = (r, code, body, type = 'application/json') => { r.writeHead(code, { ...SAFE, 'Cache-Control': 'no-store', ...(body === undefined ? {} : { 'Content-Type': type }) }); r.end(body); };
 
-  /** Where the two learn how they look from outside, and the relay for networks that allow no direct way. Its password ends by itself after six hours. */
-  function ice() {
-    const l = stun.length ? [{ urls: stun }] : []; if (!turn.length || !secret) return l;
+  /** Where the two learn how they look from outside, and the relay for networks that allow no direct way. Its password ends by itself after six hours.
+   *  The relay costs traffic, so it is only for those who can name a computer that is waiting here right now, and if there is a list, one that is on it. */
+  function ice(id) {
+    const l = stun.length ? [{ urls: stun }] : []; if (!turn.length || !secret || !boxes.has(id) || (only.length && !only.includes(id))) return l;
     const username = `${Math.floor(Date.now() / 1000) + 6 * 3600}:jarvis`; return [...l, { urls: turn, username, credential: crypto.createHmac('sha1', secret).update(username).digest('base64') }];
   }
   function listen(q, r, id) {
@@ -50,7 +51,7 @@ function meeting({ stun = [], turn = [], secret = '', proxied = false, most = 50
     if (!speed.ok(from(q))) return end(r, 429, '{"error":"slow down"}');
     if (id) return q.method === 'GET' ? listen(q, r, id) : q.method === 'POST' ? put(q, r, id) : end(r, 405);
     if (q.method !== 'GET' && q.method !== 'HEAD') return end(r, 405);
-    if (url === '/ice') return end(r, 200, JSON.stringify(ice())); if (url === '/ok') return end(r, 200, '{"ok":true}');
+    if (url === '/ice') return end(r, 200, JSON.stringify(ice(/[?&]box=([\w-]{22})(?:&|$)/.exec(q.url)?.[1]))); if (url === '/ok') return end(r, 200, '{"ok":true}');
     const f = files.get(url); if (!f) return end(r, 404, 'There is nothing here.', 'text/plain'); const ext = path.extname(f);
     fs.readFile(path.join(PAGE, f), (e, b) => { if (e) return end(r, 404, 'There is nothing here.', 'text/plain'); r.writeHead(200, { ...SAFE, 'Content-Type': TYPES[ext], 'Content-Length': b.length, 'Cache-Control': ext === '.woff2' ? 'public, max-age=2592000' : 'no-cache' }); r.end(q.method === 'HEAD' ? undefined : b); });
   });
@@ -61,6 +62,6 @@ module.exports = { meeting, boxOf };
 
 if (require.main === module) {
   const e = process.env, list = (s) => String(s || '').split(/[\s,]+/).filter(Boolean), port = Number(e.PORT) || 8790;
-  const srv = meeting({ stun: e.STUN === undefined ? ['stun:stun.cloudflare.com:3478'] : list(e.STUN), turn: list(e.TURN), secret: e.TURN_SECRET || '', proxied: e.PROXIED === '1' });
+  const srv = meeting({ stun: e.STUN === undefined ? ['stun:stun.cloudflare.com:3478'] : list(e.STUN), turn: list(e.TURN), secret: e.TURN_SECRET || '', only: list(e.COMPUTERS), proxied: e.PROXIED === '1' });
   srv.listen(port, e.HOST || '127.0.0.1', () => console.log(`The meeting point is open on ${e.HOST || '127.0.0.1'}:${port}`)); for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => { srv.leave(); process.exit(0); });
 }

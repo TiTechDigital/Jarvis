@@ -31,7 +31,7 @@ export class Link {
   async call(pc, name) {
     this.close(); const stop = this.stop = new AbortController(), late = setTimeout(() => stop.abort(), 20000); let line = null;
     try {
-      const ice = await (await fetch('/ice', { signal: stop.signal })).json(); line = this.pc = new RTCPeerConnection({ iceServers: Array.isArray(ice) ? ice : [], bundlePolicy: 'max-bundle' });
+      const ice = await (await fetch(`/ice?box=${pc.box}`, { signal: stop.signal })).json(); line = this.pc = new RTCPeerConnection({ iceServers: Array.isArray(ice) ? ice : [], bundlePolicy: 'max-bundle' });
       const dc = this.dc = line.createDataChannel('jarvis'); line.addTransceiver('video', { direction: 'recvonly' }); const a = line.addTransceiver('audio', { direction: 'sendrecv' }); this.mouth = a.sender; this.ear = a.receiver;
       line.ontrack = (e) => { if (e.track.kind === 'video') this.on.picture(new MediaStream([e.track])); else this.on.voice(new MediaStream([e.track])); }; dc.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch { return; } if (this.pc === line) this.on.got(m); };
       const over = (why) => { if (this.pc !== line) return; this.close(); this.on.lost(why); }; let away = 0; dc.onclose = () => over();

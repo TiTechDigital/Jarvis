@@ -59,7 +59,7 @@ class Phone {
   get wanted() { return !!(this.d.on && this.server && this.d.pin && (this.d.phones.length || this.pair)); }
   view() {
     if (this.pair && Date.now() > this.pair.until) this.pair = null;
-    return { on: this.d.on, server: this.server, pin: !!this.d.pin, state: this.state, msg: this.msg, now: this.now ? this.now.name : '', code: this.pair ? { rows: this.pair.rows, link: this.pair.link, until: this.pair.until } : null, phones: this.d.phones.map((p) => ({ id: p.id, name: p.name, at: p.at, seen: p.seen || 0, here: this.now?.id === p.id })) };
+    return { on: this.d.on, server: this.server, box: boxOf(this.d.token), pin: !!this.d.pin, state: this.state, msg: this.msg, now: this.now ? this.now.name : '', code: this.pair ? { rows: this.pair.rows, link: this.pair.link, until: this.pair.until } : null, phones: this.d.phones.map((p) => ({ id: p.id, name: p.name, at: p.at, seen: p.seen || 0, here: this.now?.id === p.id })) };
   }
   paint() { this.ui({ t: 'phone', do: 'view', view: this.view() }); }
 
@@ -110,7 +110,7 @@ class Phone {
     const c = { n: ++this.n, id: fresh ? '' : p.id, name: fresh ? String(m.name || 'Phone').replace(/[^\p{L}\p{N} .,'()-]/gu, '').trim().slice(0, 40) || 'Phone' : p.name, key, to: l.to, fresh, stage: 'calling' }; this.calls.set(c.n, c); c.late = setTimeout(() => c.stage !== 'open' && this.drop(c), 120000); c.late.unref?.();
     this.ui({ t: 'phone', do: 'offer', n: c.n, sdp: m.sdp, ice: await this.ice() });
   }
-  async ice() { try { const r = await this.fetch(`${this.server}/ice`, { signal: AbortSignal.timeout(5000), credentials: 'omit' }); const l = await r.json(); return Array.isArray(l) ? l : []; } catch { return []; } }
+  async ice() { try { const r = await this.fetch(`${this.server}/ice?box=${boxOf(this.d.token)}`, { signal: AbortSignal.timeout(5000), credentials: 'omit' }); const l = await r.json(); return Array.isArray(l) ? l : []; } catch { return []; } }
   async answer(c, sdp) { const r = await this.fetch(`${this.server}/box/${c.to}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(seal(c.key, `phone ${c.to}`, { t: 'answer', sdp })), signal: AbortSignal.timeout(10000), credentials: 'omit' }); if (!r.ok) throw new Error(`the answer did not arrive, ${r.status}`); }
 
   // ---- one phone -----------------------------------------------------------------------
