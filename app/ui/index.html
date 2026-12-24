@@ -28,7 +28,7 @@
     <p id="own"></p>
   </section>
   <aside id="side" aria-label="What he is doing">
-    <div id="ask" hidden><p id="ask-by"></p><p id="ask-what"></p><div class="row"><button class="yes" id="yes">Yes, do it</button><button class="no" id="no">No</button></div><p class="hint">Or just say yes or no.</p></div>
+    <div id="ask" hidden><p id="ask-by"></p><p id="ask-what"></p><div class="row"><button class="yes" id="yes">Yes, do it</button><button class="no" id="no">No</button><button class="no" id="always" hidden>Auto accept</button></div><p class="hint" id="ask-hint">Or just say yes or no.</p></div>
     <div class="fetch" hidden><p></p><i></i><button class="no" hidden></button></div>
     <div id="news" hidden><p role="status"></p><i hidden></i><button class="yes">Install</button></div>
     <div id="card" hidden><div class="head"><h2 id="card-title"></h2><button class="quiet" id="card-close">Close</button></div><pre id="card-text"></pre></div>
@@ -61,11 +61,12 @@
 
 <dialog id="settings" aria-label="Settings">
   <div class="top"><h1>Settings</h1><button class="yes" id="close-settings">Done</button></div>
-  <div class="tabs" role="tablist" aria-orientation="vertical"><button role="tab" data-tab="voice">Voice and hearing</button><button role="tab" data-tab="brains">Brains</button><button role="tab" data-tab="learned">What he learned</button><button role="tab" data-tab="study">Lessons</button><button role="tab" data-tab="eyes">His eyes</button><button role="tab" data-tab="morning">Morning</button><button role="tab" data-tab="control">Control</button><button role="tab" data-tab="you">You and notes</button><button role="tab" data-tab="services">Services</button></div>
+  <div class="tabs" role="tablist" aria-orientation="vertical"><button role="tab" data-tab="voice">Voice and hearing</button><button role="tab" data-tab="brains">Brains</button><button role="tab" data-tab="learned">What he learned</button><button role="tab" data-tab="study">Lessons</button><button role="tab" data-tab="eyes">His eyes</button><button role="tab" data-tab="morning">Morning</button><button role="tab" data-tab="wakes">Wake-ups</button><button role="tab" data-tab="control">Control</button><button role="tab" data-tab="you">You and notes</button><button role="tab" data-tab="services">Services</button></div>
   <div class="panes">
   <section role="tabpanel" data-pane="voice"><h2>His voice</h2><div class="voices" data-voices role="radiogroup" aria-label="Voice"></div><div class="fetch" hidden><p></p><i></i><button class="no" hidden></button></div>
     <div class="pair"><label>Speed<input type="range" id="o-speed" min="0.8" max="1.35" step="0.05"></label><div class="row"><button class="no" id="o-try">Hear him at this speed</button></div></div>
     <h2>Microphone</h2><div class="pair"><label>Listen with<select id="o-mic"></select></label><label>When you pause, he waits<select id="o-patience"><option value="0.6">A moment</option><option value="1">Normal</option><option value="1.8">Longer</option></select></label></div><p class="msg" id="o-mic-msg"></p>
+    <label class="half">Hearing<select id="o-ears"><option value="">What fits this computer</option><option value="exact">Exact: 25 languages, about 900 MB of memory</option><option value="light">Light: English only, reads faster, about 250 MB</option></select></label>
     <label class="check"><input type="checkbox" id="o-badge"><span><b>Small Jarvis on the screen when I leave his window</b><span id="o-badge-why"></span></span></label>
     <label class="check"><input type="checkbox" id="o-interrupt"><span><b>Stop talking when I talk over him</b></span></label>
     <label class="check"><input type="checkbox" id="o-follow"><span><b>Keep listening for a few seconds after he answers</b></span></label>
@@ -93,9 +94,16 @@
     <label>Private calendar links<textarea id="o-cal" rows="2" spellcheck="false" placeholder="One per line, each starts with https://"></textarea></label><div class="row teach"><button class="no" id="o-cal-try">Try it</button><span id="o-cal-msg" role="status"></span></div>
     <details class="fold"><summary>Where do I find that link?</summary><ul class="known"><li><span><b>Google</b> Open <a href="https://calendar.google.com/calendar/u/0/r/settings" target="_blank" rel="noreferrer">your calendar settings</a>, click your calendar on the left, then copy “Secret address in iCal format” at the bottom.</span></li><li><span><b>Outlook</b> In Outlook on the web: Settings, Calendar, Shared calendars, Publish a calendar. Copy the ICS link.</span></li><li><span><b>Apple</b> On icloud.com: click the person beside the calendar, switch on Public Calendar, and copy the link.</span></li></ul></details>
     <h2>Your mails</h2><label class="check"><input type="checkbox" id="o-mail"><span><b>Tell me how many mails are unread</b>In the morning he opens Gmail in your browser, where you are signed in, and reads the number in the name of the page. He does not read the mails and never sees your password.</span></label></section>
+  <section role="tabpanel" data-pane="wakes" hidden><h2>He wakes up by himself</h2><p id="o-wakes-about" role="status"></p><div class="row teach" id="o-wakes-fix" hidden><button class="yes">Allow it</button></div>
+    <ul id="o-wakes" class="known"></ul>
+    <div id="o-wait-box" hidden><h2>Scripts waiting for your yes</h2><ul id="o-wait" class="known"></ul></div>
+    <h2>Add one</h2><form id="o-wake-add"><label>Time<input type="time" id="o-wake-at" required></label><label>When<select id="o-wake-days"><option value="">Once</option><option value="daily">Every day</option><option value="weekdays">On weekdays</option><option value="weekends">At the weekend</option></select></label><label>What he does then<input id="o-wake-do" maxlength="300" placeholder="open Gmail and read me the weather"></label><button class="yes">Add</button></form>
+    <label class="check"><input type="checkbox" id="o-wake-ring"><span><b>Ring to wake me</b>He rings until you answer or touch the mouse. Say “five more minutes” if you need them.</span></label><p class="msg" id="o-wake-msg" role="status"></p>
+    <h2>Scripts from Claude</h2><p>Put a script into his folder with the time in its first line. He shows it to you and asks once before he uses it, and again when it was changed.</p><div class="row teach"><button class="no" id="o-wake-folder">Open the folder</button><button class="no" id="o-wake-copy">Copy the instructions for Claude</button><span id="o-wake-copied" role="status"></span></div></section>
   <section role="tabpanel" data-pane="control" hidden><h2>What he may do without asking</h2>
     <label class="check pick"><input type="radio" name="control" value="ask"><span><b>Ask first</b>He checks with you before sending, deleting, installing or running commands.</span></label>
     <label class="check pick"><input type="radio" name="control" value="free"><span><b>Free hand</b>He only checks before buying something, shutting down or commands that could do damage.</span></label>
+    <h2>When Claude codes for you</h2><label class="check"><input type="checkbox" id="o-accept"><span><b>Auto accept</b>Commands, PowerShell, files and scripts that Claude needs for coding go ahead without a question. He still asks before something is deleted, published or shut down. You can also say “auto accept” or “stop auto accept”.</span></label>
     <h2>Starting</h2><label class="check"><input type="checkbox" id="o-auto"><span><b>Start when the computer starts</b></span></label>
     <label class="check"><input type="checkbox" id="o-intro"><span><b>Play the short intro when he opens</b></span></label>
     <h2>New versions</h2><p id="o-up-about" role="status"></p><div class="row teach"><button class="no" id="o-up-look">Look now</button><button class="yes" id="o-up-do" hidden>Install</button></div>

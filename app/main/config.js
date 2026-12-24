@@ -10,7 +10,9 @@ const DEFAULTS = {
   patience: 1.0,             // how long he waits when you pause (0.6 quick, 1.0 normal, 1.8 patient)
   followUp: true,            // keep listening a moment after he answers
   control: 'ask',            // ask = checks before risky steps, free = only before things that cannot be undone
+  autoAccept: false,         // you told him to accept Claude's questions about coding and PowerShell for you
   mic: '',
+  ears: '',                  // his hearing: '' what fits this computer, 'exact' or 'light'
   city: '',
   autostart: false,
   intro: true,               // the short intro when he opens

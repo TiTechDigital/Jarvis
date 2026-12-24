@@ -2,10 +2,18 @@
 // Decides what happens with every sentence: his name, waiting for you to finish,
 // permission, quick commands, the brain, and speaking the answer.
 const { EventEmitter } = require('events');
-const { findWake, dropName, couldBeName, fixWords, asWish, yesNo, isStop, unfinished, dangling, speakable, Sentences, flat } = require('./words');
+const { findWake, dropName, couldBeName, fixWords, asWish, yesNo, autoAccept, isStop, unfinished, dangling, speakable, Sentences, flat } = require('./words');
 const quick = require('./quick'), hand = require('./hand'), { findService } = require('../hands/services'), { aloud } = require('../voice/aloud');
 // A thumb is easily misread. It may only allow what can be undone: putting files in the bin, or one look through the camera.
 const THUMB = new Set(['move_files', 'look_through_camera']);
+// What "auto accept" is about: Claude's questions while coding, commands and PowerShell, your projects and the scripts for them. Never the rest.
+const { WRECK, PRIVATE, WILD } = require('../hands/tools').risks, CODING = new Set(['run_command', 'project', 'wake_up']), home = require('os').homedir();
+const START = /(^|[\\/])(\.(bash|zsh)?(rc|_profile|profile|env|login)|\.git[\\/]hooks|autostart|Startup|[\w.]*profile\.ps1|systemd|\.jarvis|\.claude)([\\/]|$)/i;
+/** Nothing in it can delete, publish, reach your keys, or start by itself later. */
+function harmless(name, i) {
+  if (typeof i.command === 'string') return !WRECK.test(i.command) && !PRIVATE.test(i.command) && !WILD.test(i.command) && !START.test(i.command);
+  const f = i.file_path || i.notebook_path; if (f) { const p = require('path').resolve(String(f)); return p.startsWith(home + require('path').sep) && !PRIVATE.test(p) && !START.test(p); } return /^(WebFetch|WebSearch|Read|Glob|Grep|TodoWrite|BashOutput|KillShell|TaskOutput|TaskStop)$/.test(name);
+}
 
 // Short sounds that mean "go on", not "stop".
 const FILLER = new Set('mm mhm hm hmm uh um ah oh yeah yes yep ok okay right sure cool nice wow haha aha great good'.split(' '));
@@ -49,6 +57,7 @@ class Core extends EventEmitter {
     text = this.yours(text); if (this.teaching) return this.learnName(text);
     if (this.guide && !this.asking) return this.guide(findWake(text, this.cfg.get('wake'), this.cfg.get('taught'))?.said || text);   // he is asking you something of his own, like whether to switch on his eyes
     const name = this.cfg.get('wake'), taught = this.cfg.get('taught'), byEar = Date.now() - this.named < 7000; let called = findWake(text, name, taught); if (!called && byEar) { if (couldBeName(text)) called = { said: dropName(text) }; else if (!this.busy && !this.speaking && !this.pieces.length) { this.awake = 0; this.rest(); return this.ui({ t: 'overheard', text }); } } this.named = 0;
+    if (this.asking && this.always(called ? called.said || text : text)) return;
     if (this.asking) { const a = yesNo(called ? called.said || text : text); if (a !== null && !(this.asking.loose && called?.said && flat(called.said).split(' ').length > 4)) return this.answer(a); if (!this.asking.loose || !called?.said) return; this.answer(null); }   // something he only offered makes room for what you really want
     if (this.speaking) { if (!called && (!this.cfg.get('interrupt') || !this.meantForHim(text))) return this.ui({ t: 'duck', on: false }); if (isStop(called ? called.said : text)) return this.stopAll(); const run = this.run; this.interrupt(); if (!called) { this.pieces = this.sameBreath(run, text) ? [run.text, text] : [text]; return this.wait(); } }
     if (this.busy) {
@@ -112,7 +121,8 @@ class Core extends EventEmitter {
   async own(text, run) {
     const M = this.mind, alive = () => run === this.run, ctx = this.quickCtx, act = (p) => M.act(p, { call: (n, a) => ctx.call(n, a, 'quick'), ctx, alive }), done = (p, r, how) => { M.done(text, p); return { ...r, how }; };
     const e = this.eyes?.command(text); if (e) return { how: 'simple', ...e };
-    if (M?.memory.exact(text)?.from !== 'you') { const x = this.morning?.command(text) || await this.update?.command(text); if (x) return { how: 'simple', ...x }; }
+    if (this.always(text)) return { how: 'simple', say: this.cfg.get('autoAccept') ? 'Good. From now on I accept what Claude needs for coding, PowerShell too. I still ask when something could be deleted or published.' : 'Good. From now on I ask you again.' };
+    if (M?.memory.exact(text)?.from !== 'you') { const x = this.morning?.command(text) || await this.wakes?.command(text) || await this.update?.command(text); if (x) return { how: 'simple', ...x }; }
     if (M) { const c = await M.command(text, act); if (c || !alive()) return c && { how: 'simple', ...c }; }
     // Work on the screen in plain words comes before what he picked up by watching: only a phrase you taught him yourself counts more.
     if (M?.memory.exact(text)?.from !== 'you' && !M?.memory.isWrong(text)) { const p = hand(text, (n) => findService(this.cfg.get('services') || [], n)); if (p && M) { const r = await act(p); if (r || !alive()) return r && done(p, p.quiet && !/leave it/.test(r.say || '') ? { say: '', quiet: true } : r, 'simple'); const x = this.trace.findLast((y) => !y.ok); if (x) this.tried = { what: x.label, err: x.err }; return null; } }
@@ -125,25 +135,32 @@ class Core extends EventEmitter {
 
   /** Every tool call comes through here, whoever asked for it. */
   async useTool(name, args, scope, gone) {
-    if (name === 'ask_owner') { const n = String(args.tool_name || '').replace(/^mcp__/, '').replace(/__/g, ': '), i = args.input || {}, what = scope === 'code' ? (i.description ? `${i.description} (command: ${String(i.command || '').slice(0, 200)})` : i.command ? `Run the command ${String(i.command).slice(0, 200)}` : `Use ${n}`) : `Use ${n}${Object.keys(i).length ? ': ' + JSON.stringify(i).slice(0, 220) : ''}`; const yes = await this.permission(what, scope === 'code' ? 'Claude, while coding' : '', gone); return JSON.stringify(yes ? { behavior: 'allow', updatedInput: i } : { behavior: 'deny', message: 'The owner said no.' }); }
+    if (name === 'ask_owner') { const n = String(args.tool_name || '').replace(/^mcp__/, '').replace(/__/g, ': '), i = args.input || {}, what = scope === 'code' ? (i.description ? `${i.description} (command: ${String(i.command || '').slice(0, 200)})` : i.command ? `Run the command ${String(i.command).slice(0, 200)}` : `Use ${n}`) : `Use ${n}${Object.keys(i).length ? ': ' + JSON.stringify(i).slice(0, 220) : ''}`; const mild = scope === 'code' && harmless(String(args.tool_name || ''), i), yes = (mild && this.accepts(what)) || await this.permission(what, scope === 'code' ? 'Claude, while coding' : '', gone, false, mild); return JSON.stringify(yes ? { behavior: 'allow', updatedInput: i } : { behavior: 'deny', message: 'The owner said no.' }); }
     const tool = this.tools.get(name); if (!tool) throw new Error(`There is no tool called ${name}`);
     for (const k of tool.schema.required || []) if (args[k] === undefined) throw new Error(`Missing "${k}"`);
     if (this.halted && scope !== 'quick') throw new Error('The owner pressed stop. Do nothing more.');
     const label = tool.say(args), risk = await tool.risk(args);
-    if (risk === 2 || (risk === 1 && this.cfg.get('control') !== 'free')) { if (!await this.permission(label, '', gone, risk === 1 && THUMB.has(name))) throw new Error('The owner said no to this. Do not try another way.'); }
+    if (risk === 2 || (risk === 1 && this.cfg.get('control') !== 'free')) { const mild = risk === 1 && CODING.has(name) && (name !== 'run_command' || harmless(name, args)); if (!(mild && this.accepts(label)) && !await this.permission(label, scope === 'code' ? 'Claude, while coding' : '', gone, risk === 1 && THUMB.has(name), mild)) throw new Error('The owner said no to this. Do not try another way.'); }
     this.toolRuns = (this.toolRuns || 0) + 1; const id = ++this.toolN || (this.toolN = 1); this.step(label, 'run', id); if (!this.speaking) this.set('working'); this.emit('hands', true);
     const seen = { name, args, label, ok: false }; if (scope !== 'code' && this.busy) this.trace.push(seen);
-    try { const r = await tool.run(args); seen.ok = true; if (name === 'sound' || name === 'brightness') seen.got = r; if (name === 'open_app' && !args.query) this.mind?.memory.open(args.name); this.step(label, 'done', id); return r; }
+    try { const r = await tool.run(args, scope); seen.ok = true; if (name === 'sound' || name === 'brightness') seen.got = r; if (name === 'open_app' && !args.query) this.mind?.memory.open(args.name); this.step(label, 'done', id); return r; }
     catch (e) { seen.err = String(e.message || e); this.step(label, 'fail', id); this.log(`tool ${name}: ${e.message}`); throw e; }
     finally { this.emit('hands', false); if (this.busy && !this.speaking) this.set('thinking'); }
   }
   /** light: something that can be undone, so a thumb up may allow it. */
-  permission(what, by, gone, light = false) {
+  permission(what, by, gone, light = false, auto = false) {
     const next = () => new Promise((ok) => {
-      const q = { what, by, ok, light }; this.asking = q; this.set('asking', { what, by }); this.say(`${by ? 'A question from ' + by + '. ' : ''}Shall I? ${what.replace(/\(command: .*\)$/, '').slice(0, 180)}.`, true);
+      const q = { what, by, ok, light, auto }; this.asking = q; this.set('asking', { what, by, auto }); this.say(`${by ? 'A question from ' + by + '. ' : ''}Shall I? ${what.replace(/\(command: .*\)$/, '').slice(0, 180)}.`, true);
       q.timer = setTimeout(() => this.asking === q && this.answer(false), 120000); gone?.addEventListener('abort', () => this.asking === q && this.answer(false));
     });
     return (this.line = (this.line || Promise.resolve()).then(next, next));
+  }
+  /** You told him to accept what Claude needs for coding. You still see each one. */
+  accepts(what) { if (this.cfg.get('autoAccept') !== true) return false; this.log(`accepted for you: ${what.slice(0, 300)}`); this.ui({ t: 'step', id: `auto${this.okd = (this.okd || 0) + 1}`, label: `Accepted: ${what.slice(0, 200)}`, state: 'done' }); return true; }
+  /** "Auto accept", said or clicked while a question is open: yes to this one, if it is about coding, and to the next ones. Only you can say it, no AI has a tool for it. */
+  always(text) {
+    const a = autoAccept(text); if (a === null) return false; this.cfg.set({ autoAccept: a }); this.ui({ t: 'auto', on: a }); const q = this.asking; if (!q) return true;
+    if (a && q.auto) { this.answer(true); if (!this.busy) this.say('Accepted, and the next ones too.'); } return true;
   }
   /** Something he offers by himself, like your music or a new version. Yes is true, no is false, and null when you did not answer or wanted something else. */
   offer(text, what, ms = 30000) {
@@ -157,12 +174,13 @@ class Core extends EventEmitter {
   answer(yes) { const q = this.asking; if (!q) return; clearTimeout(q.timer); this.asking = null; this.hush(); this.set(this.busy ? 'thinking' : 'idle'); this.ui({ t: 'answered', yes: !!yes }); q.ok(yes); }
 
   stopAll(quietly) {
+    if (!quietly) this.wakes?.ringing?.('up');
     this.run = null; this.busy = false; clearTimeout(this.filler); this.halted = true; clearTimeout(this.halt); this.halt = setTimeout(() => { this.halted = false; }, quietly ? 50 : 1500); this.pieces = []; clearTimeout(this.settle); this.awake = 0; if (this.asking) this.answer(false); this.hush(); this.brains.stop(); if (!quietly) { this.set('stopped'); setTimeout(() => this.state === 'stopped' && this.rest(), 1100); }
   }
 
   // ---- speaking -------------------------------------------------------------
   begin(u) { this.cur = { u, seq: 0, any: false }; this.lastSaid = ''; }
-  speak(u, text) { const c = this.cur; if (!c || c.u !== u) return; const s = speakable(text); if (!s) return; if (!c.any) this.firstAt = Date.now(); c.any = true; this.lastSaid += ' ' + s; this.saidAt = Infinity; this.speaking = true; this.set(this.asking ? 'asking' : 'speaking', this.asking ? { what: this.asking.what, by: this.asking.by } : {}); this.voice({ t: 'say', id: u, seq: c.seq++, text: s, last: false }); }
+  speak(u, text) { const c = this.cur; if (!c || c.u !== u) return; const s = speakable(text); if (!s) return; if (!c.any) this.firstAt = Date.now(); c.any = true; this.lastSaid += ' ' + s; this.saidAt = Infinity; this.speaking = true; this.set(this.asking ? 'asking' : 'speaking', this.asking ? { what: this.asking.what, by: this.asking.by, auto: !!this.asking.auto } : {}); this.voice({ t: 'say', id: u, seq: c.seq++, text: s, last: false }); }
   finish(u) { const c = this.cur; if (!c || c.u !== u) return; this.voice({ t: 'say', id: u, seq: c.seq++, text: '', last: true }); if (!c.any) this.onSpoken(u); }
   say(text, keep) { const u = ++this.utter; this.begin(u); if (!keep) this.ui({ t: 'reply', id: u, delta: text, whole: true }); const cut = new Sentences((s) => this.speak(u, s)); cut.push(text); cut.end(); this.finish(u); return u; }
   hush() { if (this.speaking) this.saidAt = Date.now(); this.speaking = false; this.cur = null; this.voice({ t: 'hush' }); this.ui({ t: 'hush' }); }

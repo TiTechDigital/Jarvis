@@ -13,6 +13,8 @@ const ALIASES = { jarvis: ['jarvis', 'jervis', 'jarvi', 'jarves', 'jarviz', 'jar
 
 // How "Jarvis" comes out in other accents: Jarviz, Javis, Charvis, Jean Vis, Giarvis, Yarvis, Jovis...
 const SOUNDS = /^(d?j|gi?|ch|zh|dz|y)(e?a|o|e)+[rnhw]*[vbf]+[iey]+(s|z|st|x|ce|sh|se|ss)[eity]*$/;
+// Only the first sound came out wrong: Warvis, Harvis, Barvis, Arvis. No everyday word ends like that.
+const ENDS = /^[a-z]{0,2}arvi[sz]h?$/;
 const NOT_HIM = new Set(['gave', 'gives', 'javascript', 'chaves', 'chavez', 'joe', 'java', 'charles', 'charlie', 'james', 'john', 'george']);
 const LEAD = new Set(['hey', 'hay', 'hei', 'hi', 'he', 'a', 'ah', 'eh', 'e', 'ok', 'okay', 'yo', 'hello', 'oi', 'so', 'and', 'uh', 'um', 'please', 'good', 'morning', 'evening', 'afternoon', 'night', 'ehi', 'ciao', 'bro', 'yes', 'no', 'but', 'listen', 'wait']);
 // The product is called TiJarvis, and people say that too. Written down it becomes "Ty Jarvis", "T. Jarvis" or "Thai Jarvis".
@@ -20,7 +22,7 @@ const TI = /^(ti|ty|tie|tye|tai|thai|tee|tea|t|ti's|dee|di|dy)$/;
 function isName(word, name, taught = []) {
   const want = flat(name), w = flat(word).replace(/'s$/, '').replace(/[ ']/g, ''); if (!w || NOT_HIM.has(w)) return false;
   if ((ALIASES[want] || [want]).includes(w) || taught.some((t) => t.replace(/ /g, '') === w)) return true;
-  if (want === 'jarvis' && (SOUNDS.test(w) || SOUNDS.test(flat(word).replace(/[ ']/g, '')))) return true;
+  if (want === 'jarvis' && (ENDS.test(w) || SOUNDS.test(w) || SOUNDS.test(flat(word).replace(/[ ']/g, '')))) return true;
   return want.length >= 5 && Math.abs(w.length - want.length) <= 1 && w[0] === want[0] && distance(w, want) <= 1;
 }
 /** Finds his name in a sentence. Returns null, or what was said around it. */
@@ -66,6 +68,13 @@ function yesNo(text) {
   if (/\b(no|nope|nah|don't|dont|do not|stop|cancel|never mind|nevermind|wait|negative|annulla|la)\b/.test(t)) return false;
   if (/\b(yes|yeah|yep|yup|sure|ok|okay|go ahead|do it|please do|confirm|affirmative|correct|absolutely|of course|si|certo|vai|na'am|aiwa|proceed|approved?)\b/.test(t)) return true;
   return null;
+}
+/** "Auto accept" and "stop auto accept": may he answer Claude's questions about coding for you? Null when it is about something else. */
+function autoAccept(text) {
+  const t = flat(text).replace(/\b(please|from now on|now|jarvis|then|just|always do that)\b/g, ' ').replace(/^(?:can|could|will|would) you\s+/, '').replace(/^(?:i want you to|you can|you may|you should)\s+/, '').replace(/\s+/g, ' ').trim();
+  const what = "(?: (?:everything|all|it|them|that|this|all of (?:it|them|that)|commands?|questions?|permissions?|requests?|mode|coding|code|powershell|the|his|its|claude'?s?|when|he|asks?|for|from|and|of|things|it's|for me))*";
+  if (new RegExp(`^(?:(?:stop|turn off|switch off|disable|no|no more|end|don'?t|do not|never) (?:the )?(?:auto(?:matic(?:ally)?)? ?-?(?:accept(?:ing)?|allow(?:ing)?|approv(?:e|ing)|yes))${what}|auto ?accept${what} off|ask me (?:first )?again(?: before.*)?|ask first again)$`).test(t)) return false;
+  return new RegExp(`^(?:(?:yes|yeah|ok|okay|sure) )?(?:and )?(?:(?:turn on|switch on|enable|use|start) (?:the )?)?(?:auto(?:matic(?:ally)?)? ?-?(?:accept|allow|approve|say yes)|always (?:accept|allow|approve|say yes)|(?:accept|allow|approve) (?:everything|all)|(?:say )?yes to (?:everything|all))${what}(?: on)?$`).test(t) ? true : null;
 }
 const isStop = (t) => /^(please )?(stop|stopped|stop it|stop now|cancel|cancel that|halt|abort|enough|shut up|be quiet|quiet|silence|never mind|nevermind|forget it|basta|fermati|zitto)( (please|now|talking|everything|that))*$/.test(flat(t));
 
@@ -118,4 +127,4 @@ class Sentences {
   }
   end() { const t = this.buf.trim(); this.buf = ''; if (t) this.emit(t); }
 }
-module.exports = { flat, findWake, dropName, couldBeName, fixWords, asWish, alike, yesNo, isStop, unfinished, dangling, speakable, Sentences, distance };
+module.exports = { flat, findWake, dropName, couldBeName, fixWords, asWish, alike, yesNo, autoAccept, isStop, unfinished, dangling, speakable, Sentences, distance };
