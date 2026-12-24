@@ -123,11 +123,11 @@ class Core extends EventEmitter {
   /** Spoken: who was it? The answer goes along with the words. */
   from(marks) { const who = this.who?.on ? this.who.judge(marks) : 'you'; return { marks, who, by: this.who ? this.who.by() : 'voice' }; }
   /** who: 'you' for everything typed or clicked, and for your voice. Somebody else gets only what is open to visitors. by: how it came in, for the brain. */
-  async take(text, { who = 'you', marks, by = 'typed' } = {}) {
+  async take(text, { who = 'you', marks, by = 'typed', night = '' } = {}) {
     const heard = Date.now(); if (isStop(text)) return this.stopAll(); if (who !== 'you') return this.visit(text, who, marks); if (this.asking?.loose) this.answer(null); if (this.busy) this.stopAll(true);
-    this.usedAt = Date.now(); this.mind?.notebook?.heard(text); const run = this.run = { id: Date.now(), text, marks, by }; this.toolRuns = 0; this.trace = []; this.busy = true; this.awake = 0; this.did = []; this.tried = null; this.ui({ t: 'you', text, by }); this.set('thinking'); let reply = '';
+    this.failed = false; if (!night) { this.usedAt = Date.now(); this.mind?.notebook?.heard(text); } const run = this.run = { id: Date.now(), text, marks, by, ...(night ? { night: true } : {}) }; this.toolRuns = 0; this.trace = []; this.busy = true; this.awake = 0; this.did = []; this.tried = null; this.ui({ t: 'you', text, by }); this.set('thinking'); let reply = '';
     try {
-      const t0 = performance.now(), q = await this.own(text, run);
+      const t0 = performance.now(), q = night ? null : await this.own(text, run);   // a job for the night always goes to the big brain
       if (run !== this.run) return;
       if (q !== null && !q.ask) { const o = q; this.ui({ t: 'mind', ms: Math.max(1, Math.round(performance.now() - t0)), how: o.how || '' }); if (o.card) this.ui({ t: 'card', ...o.card }); if (o.open) this.ui({ t: 'open', page: o.open }); if (o.mission) this.ui({ t: 'mission-open' }); this.aside = [...this.aside, `"${text.slice(0, 160)}" (${this.did.join('; ') || o.say || 'done'})`].slice(-4); if (o.number) this.ui({ t: 'show-number', ...o.number }); reply = o.say; if (o.say) this.say(o.say); }
       else {
@@ -135,15 +135,15 @@ class Core extends EventEmitter {
         if (!brain) { reply = this.tried ? this.tried.err : 'I can do simple things on my own, but for that I need a brain. Open settings and connect Claude.'; this.say(reply); if (!this.tried) this.ui({ t: 'open', page: 'settings' }); }
         else {
           const u = ++this.utter; this.begin(u); clearTimeout(this.filler); this.filler = setTimeout(() => { if (run === this.run && this.cur?.u === u && !this.cur.any && !this.asking && !this.toolRuns) this.speak(u, lang.tr(FILL[0])); }, LONG); const cut = new Sentences((s) => run === this.run && this.speak(u, s));
-          const d = new Date(), aside = [this.aside.length ? `Already done by your quick side since your last answer: ${this.aside.join(', ')}.` : '', this.did.length ? `Already done for this request: ${this.did.join('; ')}.` : '', this.tried ? `Your quick side tried "${this.tried.what}" and it did not work: ${this.tried.err} Find another way, look at the screen if you need to.` : '', q?.note || '', await this.mind?.notebook?.forTask(text).catch(() => ''), computer.forTask(text, this.quickCtx?.hands), this.mind?.together?.forTask(text, this.mind.together.ways ? await this.inFront() : null)].filter(Boolean).join(' '); if (run !== this.run) return; this.aside = []; this.trace = []; let sent = Date.now();   // until his first word: how long the brain took
+          const d = new Date(), aside = [night, this.aside.length ? `Already done by your quick side since your last answer: ${this.aside.join(', ')}.` : '', this.did.length ? `Already done for this request: ${this.did.join('; ')}.` : '', this.tried ? `Your quick side tried "${this.tried.what}" and it did not work: ${this.tried.err} Find another way, look at the screen if you need to.` : '', q?.note || '', await this.mind?.notebook?.forTask(text).catch(() => ''), computer.forTask(text, this.quickCtx?.hands), this.mind?.together?.forTask(text, this.mind.together.ways ? await this.inFront() : null)].filter(Boolean).join(' '); if (run !== this.run) return; this.aside = []; this.trace = []; let sent = Date.now();   // until his first word: how long the brain took
           reply = await this.askBrain(brain, run, `[${d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })} ${d.toTimeString().slice(0, 5)}${this.who ? '; ' + this.who.note(by) : ''}] ${aside ? `[${aside.replace(/[[\]]/g, '')}] ` : ''}${text}`, { onDelta: (d) => { if (run !== this.run) return; if (sent) { this.tune?.waited('brain', Date.now() - sent); sent = 0; } clearTimeout(this.filler); this.ui({ t: 'reply', id: u, delta: d }); cut.push(d); }, onTool: (l) => { sent = 0; if (run === this.run) this.step(l, 'done'); } });
-          if (run !== this.run) return; clearTimeout(this.filler); cut.end(); { const bad = this.trace.findLast((x) => !['wait', 'read_window', 'read_screen', 'list_windows', 'look_at_screen', 'move_mouse'].includes(x.name)); if (bad && !bad.ok && !/said no|pressed stop/i.test(bad.err || '')) this.mind?.study?.missed(text, `"${bad.label}" failed: ${bad.err}`); } this.finish(u); this.brains.used(brain); if (await this.mind?.notebook?.task(text, this.trace, reply, brain.name).catch((e) => { this.log(`notebook: ${e.message}`); })) this.ui({ t: 'noted', title: text }); if (run !== this.run) return; if (this.mind && !q?.note?.length && await this.mind.watch(text, this.trace, reply)) this.ui({ t: 'learned', said: text }); else if (q?.note) this.mind?.settleFix(this.trace.filter((x) => x.ok).map((x) => [x.name, x.args]));
+          if (run !== this.run) return; clearTimeout(this.filler); cut.end(); { const bad = this.trace.findLast((x) => !['wait', 'read_window', 'read_screen', 'list_windows', 'look_at_screen', 'move_mouse'].includes(x.name)); if (bad && !bad.ok && !/said no|pressed stop/i.test(bad.err || '')) this.mind?.study?.missed(text, `"${bad.label}" failed: ${bad.err}`); } this.finish(u); this.brains.used(brain); if (await this.mind?.notebook?.task(text, this.trace, reply, brain.name).catch((e) => { this.log(`notebook: ${e.message}`); })) this.ui({ t: 'noted', title: text }); if (run !== this.run) return; if (this.mind && !night && !q?.note?.length && await this.mind.watch(text, this.trace, reply)) this.ui({ t: 'learned', said: text }); else if (q?.note) this.mind?.settleFix(this.trace.filter((x) => x.ok).map((x) => [x.name, x.args]));
           if (run !== this.run) return;
         }
       }
-    } catch (e) { if (run !== this.run) return; clearTimeout(this.filler); reply = String(e.message || e); this.log(`brain: ${reply}`); this.say(reply); }
+    } catch (e) { if (run !== this.run) return; clearTimeout(this.filler); reply = String(e.message || e); this.failed = true; this.log(`brain: ${reply}`); this.say(reply); }
     if (run !== this.run) return; this.mind?.together?.did(this.trace); this.busy = false; this.log(`request: ${this.toolRuns} step(s), first word after ${this.firstAt > heard ? ((this.firstAt - heard) / 1000).toFixed(1) + ' s' : '-'}, done after ${((Date.now() - heard) / 1000).toFixed(1)} s`); this.notes.log(text, reply, this.did); this.recent.push(`Owner: ${text.slice(0, 240)}\nYou: ${(reply || this.did.join('; ')).slice(0, 320)}`); this.recent = this.recent.slice(-3);
-    this.ui({ t: 'idle-steps' }); if (!this.speaking) { if (this.cfg.get('followUp')) this.awake = this.open(); this.rest(); this.goOn(); }
+    this.ui({ t: 'idle-steps' }); if (!this.speaking) { if (this.cfg.get('followUp') && !night) this.awake = this.open(); this.rest(); this.goOn(); } return reply;
   }
   /** What you said while he was busy comes next. */
   goOn() { const n = this.after; if (!n || this.busy || this.speaking || this.asking || this.guide || this.pieces.length) return; this.after = null; if (Date.now() - n.at < 180000) this.take(fixWords(asWish(n.text), this.vocab()), this.from(n.marks)); }
@@ -172,7 +172,7 @@ class Core extends EventEmitter {
     const f = fullControl(text); if (f !== null && !(f === false && !this.full && autoAccept(text) === false)) return { how: 'simple', ...await this.whole(f) };
     if (this.full && autoAccept(text)) return { how: 'simple', say: 'You have given me full control, so I accept everything already.' };
     if (this.always(text)) return { how: 'simple', say: this.cfg.get('autoAccept') ? 'Good. From now on I accept what Claude needs for coding, PowerShell too. I still ask when something could be deleted or published.' : 'Good. From now on I ask you again.' };
-    if (M?.memory.exact(said)?.from !== 'you') { for (const k of ['who', 'jobs', 'undo', 'missions', 'morning', 'wakes', 'skills', 'news', 'tune', 'sharing', 'sky', 'first', 'again']) { const x = await (k === 'who' ? this.who?.command(text, run?.by) : this[k]?.command(text)); if (x) return { how: 'simple', ...x }; } const x = computer.command(text, ctx.hands) || await this.update?.command(text); if (x) return { how: 'simple', ...x }; }
+    if (M?.memory.exact(said)?.from !== 'you') { for (const k of ['who', 'jobs', 'undo', 'night', 'missions', 'mails', 'morning', 'wakes', 'skills', 'news', 'tune', 'sharing', 'sky', 'first', 'again']) { const x = await (k === 'who' ? this.who?.command(text, run?.by) : this[k]?.command(text)); if (x) return { how: 'simple', ...x }; } const x = computer.command(text, ctx.hands) || await this.update?.command(text); if (x) return { how: 'simple', ...x }; }
     if (M) { const c = await M.command(text, act); if (c || !alive()) return c && { how: 'simple', ...c }; }
     // Work on the screen in plain words comes before what he picked up by watching: only a phrase you taught him yourself counts more.
     if (M?.memory.exact(said)?.from !== 'you' && !M?.memory.isWrong(said)) { const p = hand(text, (n) => findService(this.cfg.get('services') || [], n), ctx.hands); if (p && M) { const r = await act(p); if (r || !alive()) return r && done(p, p.quiet && !/leave it/.test(r.say || '') ? { say: '', quiet: true } : r, 'simple'); const x = this.trace.findLast((y) => !y.ok); if (x) this.tried = { what: x.label, err: x.err }; return null; } }
@@ -192,7 +192,7 @@ class Core extends EventEmitter {
     for (const k of tool.schema.required || []) if (args[k] === undefined) throw new Error(`Missing "${k}"`);
     if (this.halted && scope !== 'quick') throw new Error('The owner pressed stop. Do nothing more.');
     const label = tool.say(args), risk = MINE.test(JSON.stringify(args).replace(/\\\\/g, '/')) && name in HANDY ? 2 : await tool.risk(args);
-    if (risk && this.full) this.log(`without asking: ${label.slice(0, 300)}`); else if (risk === 2 || (risk === 1 && this.cfg.get('control') !== 'free')) { const mild = risk === 1 && CODING.has(name) && (name !== 'run_command' || harmless(name, args)); if (!(mild && this.accepts(label)) && !await this.permission(label, scope === 'code' ? 'Claude, while coding' : '', gone, risk === 1 && THUMB.has(name), mild)) throw new Error('The owner said no to this. Do not try another way.'); }
+    if (risk && this.full) this.log(`without asking: ${label.slice(0, 300)}`); else if (risk === 2 || (risk === 1 && this.cfg.get('control') !== 'free')) { const mild = risk === 1 && CODING.has(name) && (name !== 'run_command' || harmless(name, args)); const how = {}; if (!(mild && this.accepts(label)) && !await this.permission(label, scope === 'code' ? 'Claude, while coding' : '', gone, risk === 1 && THUMB.has(name), mild, how)) throw new Error(how.night ? 'The owner is asleep, so this waits for their yes in the morning. Do not try another way. Go on with everything that works without it.' : 'The owner said no to this. Do not try another way.'); }
     this.toolRuns = (this.toolRuns || 0) + 1; this.using++; const id = ++this.toolN || (this.toolN = 1); this.step(label, 'run', id); if (!this.speaking) this.set('working'); this.emit('hands', true);
     const seen = { name, args, label, ok: false }, both = scope !== 'code' && this.mind?.together; if (scope !== 'code' && this.busy) this.trace.push(seen); const where = both && both.cares(name, args, this.trace.at(-2)) ? this.inFront() : null;
     try { const r = await tool.run(args, scope); seen.ok = true; seen.in = await where; if (name === 'open_app') seen.out = String(r).slice(0, 200); if (scope !== 'code') this.undo?.did(name, label, args); if (name === 'sound' || name === 'brightness') seen.got = r; if (name === 'open_app' && !args.query) this.mind?.memory.open(args.name); this.step(label, 'done', id); return r; }
@@ -201,8 +201,8 @@ class Core extends EventEmitter {
   }
   /** The window you work in, quickly or not at all. */
   async inFront() { let t; try { return await Promise.race([Promise.resolve(this.quickCtx?.hands?.windows?.()).then((l) => (l || []).find((w) => w.active) || null), new Promise((ok) => { t = setTimeout(ok, 400, null); })]); } catch { return null; } finally { clearTimeout(t); } }
-  /** You gave him full control: nothing asks any more. A guest never has it. */
-  get full() { return this.cfg.get('control') === 'all' && !this.run?.guest; }
+  /** You gave him full control: nothing asks any more. A guest never has it, and it rests while he works with words of strangers, like your mails: nobody may steer him through those. */
+  get full() { return this.cfg.get('control') === 'all' && !this.run?.guest && !(this.busy && this.run?.strange); }
   /** Switches it on or off by voice or by text. On needs a clear yes of its own, every time. */
   async whole(on) {
     if (!on) { if (this.cfg.get('control') === 'ask') return { say: 'I already ask you before anything risky.' }; this.give(false); return { say: 'Good. From now on I ask you again.' }; }
@@ -210,13 +210,16 @@ class Core extends EventEmitter {
     if (!await this.permission('Do everything without asking you: also send, delete, buy, install and shut down, and accept whatever Claude needs', '', null, false, false, { say: 'Then I do everything without asking you. I also send, delete, buy, install and shut down. Do you really want that?' })) return { say: 'Good. I go on asking you.' };
     this.give(true); return { say: `I have full control now. Say, ask me again, and it is over.${this.who && !this.who.print ? ' You should teach me your voice, so that nobody else can use it.' : ''}` };
   }
-  give(on) { this.cfg.set({ control: on ? 'all' : 'ask', ...(on ? {} : { autoAccept: false }) }); this.log(`full control ${on ? 'on' : 'off'}`); this.emit('control'); if (on && this.asking && !this.asking.loose) this.answer(true); }
+  give(on) { this.cfg.set({ control: on ? 'all' : 'ask', ...(on ? {} : { autoAccept: false }) }); this.log(`full control ${on ? 'on' : 'off'}`); this.emit('control'); if (on && this.asking && !this.asking.loose && !this.asking.sure) this.answer(true); }
+  /** Something that leaves the house, like a mail: this one always asks, also with full control, because he may have heard you wrongly. */
+  sure(say, what) { return this.permission(what, '', null, false, false, { say, sure: true }); }
   /** light: something that can be undone, so a thumb up may allow it. */
   permission(what, by, gone, light = false, auto = false, how = {}) {
-    if (this.full) { this.accepted(what); return Promise.resolve(!this.halted); }
+    if (this.full && !how.sure) { this.accepted(what); return Promise.resolve(!this.halted); }
+    if (this.night?.alone()) { how.late = how.night = true; return Promise.resolve(this.night.need(what)); }
     const next = () => new Promise((ok) => {
-      const q = { what, by, ok, light, auto }; this.asking = q; this.set('asking', { what, by, auto }); this.say(how.say || `${by ? 'A question from ' + by + '. ' : ''}Shall I? ${what.replace(/\(command: .*\)$/, '').slice(0, 180)}.`, true);
-      q.timer = setTimeout(() => { if (this.asking === q) { how.late = true; this.answer(false); } }, 120000); gone?.addEventListener('abort', () => this.asking === q && this.answer(false));
+      const q = { what, by, ok, light, auto, sure: !!how.sure }; this.asking = q; this.set('asking', { what, by, auto }); this.say(how.say || `${by ? 'A question from ' + by + '. ' : ''}Shall I? ${what.replace(/\(command: .*\)$/, '').slice(0, 180)}.`, true);
+      q.timer = setTimeout(() => { if (this.asking === q) { how.late = true; if (this.night?.silent()) { how.night = true; this.night.need(what); } this.answer(false); } }, 120000); gone?.addEventListener('abort', () => this.asking === q && this.answer(false));
     });
     return (this.line = (this.line || Promise.resolve()).then(next, next));
   }
@@ -227,12 +230,13 @@ class Core extends EventEmitter {
   accepted(what) { this.log(`accepted for you: ${what.slice(0, 300)}`); this.ui({ t: 'step', id: `auto${this.okd = (this.okd || 0) + 1}`, label: `Accepted: ${what.slice(0, 200)}`, state: 'done' }); return true; }
   /** "Auto accept", said or clicked while a question is open: yes to this one, if it is about coding, and to the next ones. Only you can say it, no AI has a tool for it. */
   always(text) {
-    if (this.asking && !this.asking.loose && fullControl(text)) { this.answer(true); this.whole(true).then((r) => this.say(r.say)); return true; }   // yes to this one, and then the question whether you mean all of it
+    if (this.asking && !this.asking.loose && fullControl(text)) { if (!this.asking.sure) this.answer(true); this.whole(true).then((r) => this.say(r.say)); return true; }   // yes to this one, and then the question whether you mean all of it
     const a = autoAccept(text); if (a === null) return false; if (!a && this.cfg.get('control') === 'all') this.give(false); this.cfg.set({ autoAccept: a }); this.ui({ t: 'auto', on: a }); const q = this.asking; if (!q) return true;
     if (a && q.auto) { this.answer(true); if (!this.busy) this.say('Accepted, and the next ones too.'); } return true;
   }
   /** Something he offers by himself, like your music or a new version. Yes is true, no is false, and null when you did not answer or wanted something else. */
   offer(text, what, ms = 30000) {
+    if (this.night?.alone()) return Promise.resolve(this.night.offered(text, what));
     const next = () => new Promise((ok) => { const q = { what, by: '', ok, light: true, loose: true }; this.asking = q; this.set('asking', { what, by: '' }); this.say(text, true); q.timer = setTimeout(() => this.asking === q && this.answer(null), ms + text.length * 60); });
     return (this.line = (this.line || Promise.resolve()).then(next, next));
   }
@@ -240,6 +244,7 @@ class Core extends EventEmitter {
   async agree(text, what, ms) { if (!this.full) return this.offer(text, what, ms); this.accepted(what); const s = text.replace(/\s*(?:Shall I|Do you want)[^?]*\?/g, '').trim(); if (s) await this.tell(s); return this.full && !this.halted ? true : null; }
   /** A question you answer in your own words, spoken or typed. Null when you do not, or leave it to him. */
   async query(text, ms = 45000) {
+    if (this.night?.alone()) return null;
     await this.free(); const got = []; return new Promise((ok) => {
       let t, over = false; const end = (v) => { if (over) return; over = true; clearTimeout(t); clearInterval(w); if (this.guide === f) this.guide = null; this.queried = null; if (this.speaking) this.hush(); this.rest(); ok(v); }, f = (s) => { s = String(s || '').trim(); if (!s) return; if (isStop(s)) return end(null); this.ui({ t: 'heard', text: [...got, s].join(' ') }); got.push(s); clearTimeout(t); t = setTimeout(done, 1500); };
       const done = () => { if (this.talking) { t = setTimeout(done, 700); return; } const s = got.join(' ').trim(); end(!s || /^(?:(?:i )?(?:don't|do not|dont) (?:know|care|mind)|(?:you )?(?:choose|decide|pick)(?: (?:it|one|for me|yourself))?|whatever(?: you (?:like|want|think))?|up to you|it's up to you|anything|no idea|skip(?: it)?|as you like|surprise me|non (?:lo )?so|scegli tu|fai tu|decidi tu|quello che vuoi|come vuoi|salta|nuk e di|zgjidh ti|si te duash|vendos ti|kaloje)$/.test(flat(s)) ? null : s); }, w = setInterval(() => { if (this.guide !== f) end(null); }, 300);
@@ -259,9 +264,9 @@ class Core extends EventEmitter {
 
   // ---- speaking -------------------------------------------------------------
   begin(u) { this.cur = { u, seq: 0, any: false }; this.lastSaid = ''; }
-  speak(u, text) { const c = this.cur; if (!c || c.u !== u) return; const s = speakable(text); if (!s) return; if (!c.any) this.firstAt = Date.now(); c.any = true; this.lastSaid += ' ' + s; this.saidAt = Infinity; this.speaking = true; this.set(this.asking ? 'asking' : 'speaking', this.asking ? { what: this.asking.what, by: this.asking.by, auto: !!this.asking.auto } : {}); this.voice({ t: 'say', id: u, seq: c.seq++, text: s, last: false }); }
-  finish(u) { const c = this.cur; if (!c || c.u !== u) return; this.voice({ t: 'say', id: u, seq: c.seq++, text: '', last: true }); if (!c.any) this.onSpoken(u); }
-  say(text, keep) { text = lang.tr(text); const u = ++this.utter; this.begin(u); if (!keep) this.ui({ t: 'reply', id: u, delta: text, whole: true }); const cut = new Sentences((s) => this.speak(u, s)); cut.push(text); cut.end(); this.finish(u); return u; }
+  speak(u, text) { const c = this.cur; if (!c || c.u !== u) return; const s = speakable(text); if (!s) return; if (this.night?.silent()) { c.any = c.mute = true; return; } if (!c.any) this.firstAt = Date.now(); c.any = true; this.lastSaid += ' ' + s; this.saidAt = Infinity; this.speaking = true; this.set(this.asking ? 'asking' : 'speaking', this.asking ? { what: this.asking.what, by: this.asking.by, auto: !!this.asking.auto } : {}); this.voice({ t: 'say', id: u, seq: c.seq++, text: s, last: false }); }
+  finish(u) { const c = this.cur; if (!c || c.u !== u) return; if (c.mute && !this.speaking || this.night?.silent()) return this.emit('spoken', u); this.voice({ t: 'say', id: u, seq: c.seq++, text: '', last: true }); if (!c.any) this.onSpoken(u); }
+  say(text, keep) { if (this.night?.silent()) { const n = ++this.utter; this.night.heard(text); this.cur = { u: n, seq: 0, any: true, mute: true }; setImmediate(() => this.emit('spoken', n)); return n; } text = lang.tr(text); const u = ++this.utter; this.begin(u); if (!keep) this.ui({ t: 'reply', id: u, delta: text, whole: true }); const cut = new Sentences((s) => this.speak(u, s)); cut.push(text); cut.end(); this.finish(u); return u; }
   hush() { if (this.speaking) this.saidAt = Date.now(); this.speaking = false; this.cur = null; this.voice({ t: 'hush' }); this.ui({ t: 'hush' }); }
   onSpoken(u) { if (this.cur && this.cur.u !== u) return; this.speaking = false; this.saidAt = Date.now(); this.emit('spoken', u); if (this.asking) return; if (!this.busy && this.cfg.get('followUp') && this.did !== null) this.awake = this.open() + (/\?\s*$/.test(this.lastSaid || '') ? 6000 : 0); this.rest(); this.goOn(); }
 }

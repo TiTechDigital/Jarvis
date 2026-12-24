@@ -4,7 +4,7 @@
 // costs tokens. What is wrong goes back to Claude. He only comes to you for what really is your decision.
 // A plan that worked is kept as a recipe, so the next job like it needs no planning.
 const fs = require('fs'), path = require('path');
-const { flat } = require('./words'), { line } = require('../mind/notebook');
+const { flat } = require('./words'), lang = require('../lang'), { line } = require('../mind/notebook');
 const TRIES = 2, OPEN = ['planning', 'ready', 'run', 'paused'];
 const SITE = 'website|web ?site|site|home ?page|landing ?page|web ?page|online ?(?:shop|store)|web ?shop|web ?store|portfolio|blog', THING = `${SITE}|web ?app|mobile app|app|application|game|dashboard|tool|program|browser extension|extension|plugin|bot|chat ?bot|crm|booking system|presentation|calculator|platform|software`;
 const FEATURES = /\b(book(?:ing|ings)?|reserv\w*|pay(?:ment|ments)?|checkout|cart|log ?in|accounts?|sign ?up|gallery|blog|news(?:letter)?|menu|contact|forms?|maps?|chat\w*|search|admin|dashboard|languages?|multilingual|translat\w*|levels?|score|multiplayer|online|database|calendar|reviews?|video|3d|animation\w*|dark mode|products?|orders?|invoices?|upload|download|api|notifications?|statistics|charts?)\b/gi;
@@ -41,7 +41,7 @@ function readPlan(t) {
 class Missions {
   /** think: a talk without hands. code: one coding job, answers when it is over. look: opens a page unseen. The rest comes from the main program. */
   constructor(x) {
-    Object.assign(this, { now: () => Date.now(), log() {}, ui() {}, offer: async () => null, query: async () => null, say: async () => {}, stay() {}, done() {}, limit: () => 0, may: async () => false, accept: async () => false, projects: () => [], can: () => true, fresh: (n) => n, online: () => true, front() {}, note() {}, open: async () => {} }, x);
+    Object.assign(this, { now: () => Date.now(), log() {}, ui() {}, offer: async () => null, query: async () => null, say: async () => {}, stay() {}, done() {}, limit: () => 0, may: async () => false, accept: async () => false, projects: () => [], can: () => true, fresh: (n) => n, online: () => true, front() {}, note() {}, planned: () => '', open: async () => {} }, x);
     this.file = path.join(this.dir, 'missions.json'); this.list = []; try { this.list = (JSON.parse(fs.readFileSync(this.file, 'utf8')).list || []).filter((m) => m?.id && Array.isArray(m.steps)); } catch {}
     for (const m of this.list) { if (m.state === 'planning') m.state = 'stopped'; if (m.state === 'run') Object.assign(m, { state: 'paused', why: 'I was closed in the middle of it.', closed: true }); for (const s of m.steps) if (!['done', 'skip'].includes(s.state)) s.state = 'todo'; } this.shot = null;
   }
@@ -56,10 +56,10 @@ class Missions {
 
   // ---- the plan ------------------------------------------------------------------------------
   /** Starts on a wish. Answers at once; the plan comes a moment later. */
-  start(wish, { fresh = false } = {}) {
+  start(wish, { fresh = false, night = false } = {}) {
     wish = String(wish || '').trim().slice(0, 4000); if (!this.can()) return { say: 'For a mission I need Claude. Connect it in settings, then say it again.', open: 'settings' }; if (wish.length < 4) return { say: 'What shall I build? Tell me in one or two sentences.' }; const on = this.on;
     if (on && on.state !== 'ready') return { say: `I am still on ${on.title}. Say stop the mission first, or say add to the mission, and what.`, mission: true }; if (on) on.state = 'stopped';
-    const m = { id: this.now().toString(36) + Math.random().toString(36).slice(2, 5), wish, title: 'Making the plan', state: 'planning', at: this.now(), tokens: 0, spent: 0, steps: [], brief: {} }; this.list.push(m); this.shot = null; this.show(true); this.work = this.prepare(m, fresh).catch((e) => { this.log(`mission: ${e.message}`); if (m.state !== 'planning') return; m.state = 'stopped'; m.why = e.message; this.show(); return this.say(`I could not make a plan. ${e.message}`); }); return { say: 'I am making the plan.', mission: true };
+    const m = { id: this.now().toString(36) + Math.random().toString(36).slice(2, 5), wish, title: 'Making the plan', state: 'planning', at: this.now(), tokens: 0, spent: 0, steps: [], brief: {}, ...(night ? { night } : {}) }; this.list.push(m); this.shot = null; this.show(true); this.work = this.prepare(m, fresh).catch((e) => { this.log(`mission: ${e.message}`); if (m.state !== 'planning') return; m.state = 'stopped'; m.why = e.message; this.show(); return this.say(`I could not make a plan. ${e.message}`); }); return { say: 'I am making the plan.', mission: true };
   }
   async prepare(m, fresh) {
     const near = fresh ? null : await this.recipe(m.wish), gone = () => m.state !== 'planning'; let p;
@@ -71,7 +71,8 @@ class Missions {
     m.title = p.title.replace(/^./, (c) => c.toUpperCase()); m.brief = p.brief; m.asks = { question: p.question, assume: p.assume }; m.steps = p.steps.map((s) => ({ ...s, state: 'todo' })); const known = this.projects().find((x) => flat(x.replace(/-/g, ' ')) === flat(p.project.replace(/-/g, ' '))); m.dir = this.folder(known || p.project, !!known); m.old = !!known; this.show();
     // The one thing to ask: what went wrong before when it was guessed comes first.
     const gap = this.briefs.gap(m.wish, m.brief), q = gap?.ask || p.question; if (q) { m.question = q; this.show(); const a = await this.query(q); if (gone()) return; m.question = ''; if (a) { m.brief.answer = `${q} ${a}`; if (gap) this.briefs.answer(gap.kind, a); } else if (!gap && p.assume) m.brief.answer = `Nobody answered "${q}", so take this: ${p.assume}`; }
-    m.state = 'ready'; m.order = this.order(m, m.steps.find((s) => s.do === 'code') || m.steps[0]); this.show(); const n = m.steps.length, yes = await this.offer(`${near?.use ? `I have done something like this before, so I use the plan of ${near.n.title}. ` : ''}${n === 1 ? 'That is one step' : `That makes ${n} steps`}: ${and(m.steps.map((s) => s.title.replace(/^./, (c) => c.toLowerCase())))}. Shall I start?`, `Start the mission: ${m.title}`); if (m.state !== 'ready') return;
+    m.state = 'ready'; m.order = this.order(m, m.steps.find((s) => s.do === 'code') || m.steps[0]); this.show(); const n = m.steps.length; let yes = await this.offer(`${near?.use ? `I have done something like this before, so I use the plan of ${near.n.title}. ` : ''}${n === 1 ? 'That is one step' : `That makes ${n} steps`}: ${and(m.steps.map((s) => s.title.replace(/^./, (c) => c.toLowerCase())))}. ${m.night ? 'Shall I do that tonight?' : 'Shall I start?'}`, `Start the mission: ${m.title}`); if (m.state !== 'ready') return;
+    if (m.night) { yes = yes !== false; if (yes && m.accept === undefined && m.steps.some((s) => s.do === 'code')) m.accept = await this.accept(); if (gone() && m.state !== 'ready') return; if (!yes) m.state = 'stopped'; this.show(); return void this.tell(this.planned(m, yes)); }
     if (yes) return void this.go(m); if (yes === false) { m.state = 'stopped'; this.show(); await this.say('Very well, I leave it.'); }
   }
   /** "a website for Bella Napoli" gives its name, if it has one. */
@@ -175,8 +176,8 @@ class Missions {
   }
   /** "Build me a website for my pizza shop": a whole thing to be made, not a change to something that is there. */
   isWish(said) {
-    if (!this.can()) return false; const t = flat(said), re = new RegExp(`^(?:build|create|make|develop|code|program|design|write)(?: me| us)? (?:a|an|my|our|some|the|another)(?: (?!${THING}|folder|file|directory|shortcut|list|note|reminder|playlist|document|called|named)[\\p{L}\\p{N}'-]+){0,5}? (?:${THING})s?(?: |$)`, 'u'); if (/^(?:research|find out everything about) .{12,}/.test(t) || /^write (?:me )?(?:a|an) (?:[\p{L}-]+ ){0,3}(?:report|comparison) (?:about|on|of|for) .{4,}/u.test(t)) return true; if (!re.test(t)) return false;
-    const what = new RegExp(`(?:${THING})s?(.*)$`).exec(t)?.[1] || ''; if (/^\s*(?:bigger|smaller|darker|lighter|brighter|faster|better|more|less|look|open|work|blue|red|green|black|white|full|quiet|loud)/.test(what) || /^(?:make|write) (?:the|my) /.test(t) && !/\bfor\b/.test(t)) return false; const words = t.split(' ').length; if (words < 4) return false;
+    if (!this.can()) return false; const t = flat(said), big = lang.big(said), re = new RegExp(`^(?:build|create|make|develop|code|program|design|write)(?: me| us)? (?:a|an|my|our|some|the|another)(?: (?!${THING}|folder|file|directory|shortcut|list|note|reminder|playlist|document|called|named)[\\p{L}\\p{N}'-]+){0,5}? (?:${THING})s?(?: |$)`, 'u'); if (/^(?:research|find out everything about) .{12,}/.test(t) || /^write (?:me )?(?:a|an) (?:[\p{L}-]+ ){0,3}(?:report|comparison) (?:about|on|of|for) .{4,}/u.test(t)) return true; if (!big && !re.test(t)) return false;
+    const what = new RegExp(`(?:${THING})s?(.*)$`).exec(t)?.[1] || ''; if (/^\s*(?:bigger|smaller|darker|lighter|brighter|faster|better|more|less|look|open|work|blue|red|green|black|white|full|quiet|loud)/.test(what) || /^(?:make|write) (?:the|my) /.test(t) && !/\bfor\b/.test(t)) return false; if (t.split(' ').length < 4) return false;
     return !this.projects().some((p) => { const w = flat(p.replace(/-/g, ' ')).split(' ').filter((x) => x.length > 2 && !new RegExp(`^(?:${THING})s?$|^(?:the|and|for)$`).test(x)); return w.length > 0 && w.every((x) => t.split(' ').includes(x)); });
   }
 }
