@@ -2,7 +2,7 @@
 // What you say while you work on the screen: "open Spotify on the web player and play a song", "click Search", "write
 // hello and press enter", "scroll down", "new tab". It is read here with plain rules and done at once, without any AI.
 // Anything he is not sure about returns null and goes on to his own brain, and then to the big one.
-const { flat } = require('./words');
+const { flat } = require('./words'), { rule } = require('../mind/computer');
 
 const BROWSER = '(?:google )?chrome|(?:microsoft )?edge|firefox|brave|opera|safari', WEB = `web ?(?:player|layer|played|page|app|site|version|browser)|website|web|browser|internet|${BROWSER}`;
 const OPEN = '(?:open|launch|start|go to|bring up|show me|run|load|apri)(?: up)?', THE = "(?:(?:the|my|a|its|it's|your) )?", BY = '(?:on|in|with|using|via|from|through|as|inside)';
@@ -57,11 +57,12 @@ function write(s) {
   return null;
 }
 
-function one(raw, service, part) {
+function one(raw, service, part, on) {
   const s = tidy(raw), t = flat(s); let m; if (!t) return null;
   // Opening something in the browser instead of its program.
   if ((m = re(`^${OPEN} (.+?)(?: ${BY} ${THE}(?:${WEB})| web ?(?:player|layer|app|site|page|version)| website| web| online)$`).exec(s)) || (m = re(`^${OPEN} ${THE}web ?(?:version|player|app|site|page) (?:of|for) (.+)$`).exec(s))) { const x = service(m[1].replace(/^(?:the|my) /i, '')); if (x) return { steps: [['open_app', { name: x.name, web: true }]], opens: x.name }; }
   if ((m = re(`^${OPEN} (?:the |my )?(.+?) ${BY} (?:the |its |my )?app$|^${OPEN} the (.+?) app$`).exec(s))) { const x = service(m[1] || m[2]); if (x?.app) return { steps: [['open_app', { name: x.name, web: false }]], opens: x.name }; }
+  const c = on && rule(s, on); if (c) return c;
   if (part && (m = re(`^${OPEN} ${THE}(.+)$`).exec(s))) { const x = service(m[1]); return x ? { steps: [['open_app', { name: x.name }]], opens: x.name } : null; }
   const p = play(s, service); if (p) return p;
   for (const [k, keysOf, what] of KEYS) if (k.test(t)) return { steps: [['press_keys', { keys: keysOf, what }]], quiet: true };
@@ -73,17 +74,17 @@ function one(raw, service, part) {
 }
 
 const SPLIT = /\s*,?\s+(?:and then|then|and also|and)\s+|\s*,\s+/i;
-/** service: finds a site or subscription by its name. Returns { steps, ... } or null. */
-module.exports = function hand(text, service) {
+/** service: finds a site or subscription by its name. on: the hands, so that he takes the shortcuts of this computer. Returns { steps, ... } or null. */
+module.exports = function hand(text, service, on) {
   const s = tidy(text); if (!s || s.length > 400) return null; if (/^(?:type|dictate|write)\b/i.test(s)) return write(s);
   const parts = s.split(SPLIT).filter(Boolean); if (parts.length > 1 && parts.length <= 5) {
-    const l = []; for (let i = 0; i < parts.length; i++) { const said = /^(?:type|dictate|write)\b/i.test(parts[i]) ? parts.slice(i).join(' and ') : parts[i], x = one(said, service, true); if (!x) { l.length = 0; break; } l.push(x); if (said !== parts[i]) break; }   // what you dictate may contain "and"
+    const l = []; for (let i = 0; i < parts.length; i++) { const said = /^(?:type|dictate|write)\b/i.test(parts[i]) ? parts.slice(i).join(' and ') : parts[i], x = one(said, service, true, on); if (!x) { l.length = 0; break; } l.push(x); if (said !== parts[i]) break; }   // what you dictate may contain "and"
     if (l.length) {
       // "Open Spotify on the web player and play a song" is one thing: playing it there.
       const steps = l.flatMap((x) => x.steps); for (let i = 0; i + 1 < steps.length; i++) { const [a, x] = steps[i], [b, y] = steps[i + 1]; if (a === 'open_app' && b === 'play' && (!y.where || y.where === x.name)) steps.splice(i, 2, ['play', { ...y, where: x.name, ...(y.web ?? x.web) !== undefined ? { web: y.web ?? x.web } : {} }]); }
       return { steps, several: steps.length > 1, quiet: l.every((x) => x.quiet) };
     }
   }
-  return one(s, service);
+  return one(s, service, false, on);
 };
 Object.assign(module.exports, { keys });

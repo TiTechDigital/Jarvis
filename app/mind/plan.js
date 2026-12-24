@@ -70,6 +70,7 @@ function plausible(t, r) {
   if (NEEDS[r.intent] && !NEEDS[r.intent].test(t)) return false; if (NOTHOME.test(t) && !['search', 'open', 'weather', 'timer_set'].includes(r.intent)) return false;
   if (!FACTS.has(r.intent) && (HOWTO.test(t) || NEVER.test(t))) return false; if (r.intent === 'weather' && LATER.test(t)) return false; if (['time', 'date'].includes(r.intent) && (/\bin (?!the\b|here\b|total\b)[a-z]{3,}/.test(t) || LATER.test(t.replace(/\b(to)?days?\b( of the (week|month))?/g, '')) || /\b(until|till|ago|between|left|christmas|birthday|when)\b/.test(t))) return false;
   if (r.intent === 'timer_cancel' && !r.slots.label && (/\d|\b(am|pm|first|second|early|latest|except)\b/.test(t) || t.split(' ').some((w) => w in W))) return false;   // which one? He would stop them all
+  if (r.intent === 'status' && /\b(why|taking|eating|clean|fix|slow|slower|laggy)\b|\bfree up\b|\b(is|are|s|almost|nearly) full\b/.test(t) && !/^how full\b/.test(t)) return false;   // a problem to solve, not a number to read out
   if (r.intent === 'timer_set' && LATER.test(t.replace(/\btomorrow\b/, ''))) return false; return true;
 }
 

@@ -23,10 +23,10 @@ node --test test/*.test.js
 
 | Folder | What is in it |
 | --- | --- |
-| `app/main` | Start-up, conversation logic, quick commands, notes, downloads. `mission.js` runs missions, `look.js` opens a result unseen and looks for mistakes, `who.js` knows your voice |
+| `app/main` | Start-up, conversation logic, quick commands, notes, downloads. `mission.js` runs missions, `look.js` opens a result unseen and looks for mistakes, `who.js` knows your voice, `tune.js` sets him up for the computer he is on, `news.js` shows what is new after an update. A new feature gets its line there, and its drawing in `app/ui/whatsnew.js` |
 | `app/brains` | Claude, ChatGPT, Muse, the coder, and his character |
-| `app/mind` | His own brain. `net.js` runs the network, `plan.js` turns meaning into actions, `memory.js` keeps what he learned, `mind.js` decides, `briefs.js` writes the orders for Claude, `skills.js` checks and keeps skills from others |
-| `app/hands` | Everything he can do on the computer, per system. `undo.js` takes it back |
+| `app/mind` | His own brain. `net.js` runs the network, `plan.js` turns meaning into actions, `memory.js` keeps what he learned, `mind.js` decides, `briefs.js` writes the orders for Claude, `skills.js` checks and keeps skills from others, `computer.js` is his course in using a computer: settings pages, shortcuts and how the usual jobs are done |
+| `app/hands` | Everything he can do on the computer, per system. `glance.js` puts together what is on the screen and looks if a click did something, `reader.js` reads words out of a picture, `reach.js` finds what you named, `undo.js` takes it back |
 | `app/voice` | Hearing and speaking, in their own process. `aloud.js` writes numbers and prices out in words before he says them |
 | `app/ui` | The screen. `threads.js` draws his threads of light, `wake.js` draws him waking up, `awaken.js` plays it with music and voice, `intro.js` is the simple version for slow computers, `voices` holds the lines he says before his voice is downloaded |
 | `training` | How his own brain is trained and examined |
@@ -35,6 +35,6 @@ node --test test/*.test.js
 
 ## Adding an ability
 
-Add it to `app/hands/tools.js`. Give it a plain description, a strict list of inputs, and an honest risk level: 0 does it, 1 asks first, 2 always asks. Anything that sends, spends, deletes or cannot be undone is never 0.
+Add it to `app/hands/tools.js`. Give it a plain description, a strict list of inputs, and an honest risk level: 0 does it, 1 asks first, 2 always asks. Anything that sends, spends, deletes or cannot be undone is never 0. The levels count even with full control, where the owner has chosen that nothing asks: they decide what is written into the log. A question that only waits for a yes goes through `core.agree`, a question of taste through `core.offer`.
 
 By contributing you agree that your work is released under the MIT licence.

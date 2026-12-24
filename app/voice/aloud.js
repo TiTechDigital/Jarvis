@@ -53,4 +53,10 @@ function aloud(text) {
     .replace(/(?<![\p{L}\d.])(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?![\p{L}\d])/gu, (n) => number(n));
   return /[\p{L}\p{N}]/u.test(s) ? s.replace(/\s+/g, ' ').trim() : '';
 }
-module.exports = { aloud };
+/** A long sentence in two, at its first natural pause, so that the beginning can be heard while the rest is still being made. Null when there is none. */
+function clause(t) {
+  const c = /[,;:]\s+/g; for (let m; (m = c.exec(t));) { const a = t.slice(0, m.index + 1), b = t.slice(m.index + m[0].length); if (b.length < 12) break; if (a.length >= 12 && !/^\d/.test(b)) return [a, b]; }
+  const w = / (?=(?:and|but|because|so|which|while|when|where|although|if|until) )/g; for (let m; (m = w.exec(t));) { if (m.index < 24) continue; const b = t.slice(m.index + 1); return b.length < 20 ? null : [t.slice(0, m.index) + ',', b]; }
+  return null;
+}
+module.exports = { clause, aloud };

@@ -2,26 +2,20 @@
 // Ears and voice, in their own process so the screen never stutters.
 // Everything here runs on this computer; no sound leaves it.
 const path = require('path'), fs = require('fs'), os = require('os');
-const s = require('sherpa-onnx-node'), { aloud } = require('./aloud'), { Self, Volume } = require('./self');
+const s = require('sherpa-onnx-node'), { aloud, clause } = require('./aloud'), { Self, Volume } = require('./self'), build = require('./build'), { inner } = build;
 const port0 = process.parentPort, RATE = 16000;
 // Listening and speaking come before everything else on the computer. Linux allows that only to administrators.
 try { os.setPriority(os.constants.priority.PRIORITY_ABOVE_NORMAL); } catch {}
-const threads = Math.max(2, Math.min(4, Math.floor((os.cpus().length || 4) / 2)));
+// More threads are not faster: from two on they mostly wait for each other, and on a small or busy computer everything takes twice as long.
+// How many are best on this one he finds out by trying (tune.js). Until then it is two.
+const threads = (what) => cfg.threads?.[what] || ((os.cpus().length || 4) >= 4 ? 2 : 1);
 
 let ui = null, vad = null, ear = null, mouth = null, spot = null, spotS = null, cfg = {}, hearing = true;
 const tell = (m) => port0.postMessage(m);
-const pick = (dir, re) => path.join(dir, fs.readdirSync(dir).find((f) => re.test(f)));
-const inner = (dir) => { const d = fs.readdirSync(dir).filter((f) => !f.startsWith('.')); const one = path.join(dir, d[0]); return d.length === 1 && fs.statSync(one).isDirectory() ? one : dir; };
 
 async function loadEar(dir) {
   const d = inner(dir);
-  ear = await s.OfflineRecognizer.createAsync({
-    featConfig: { sampleRate: RATE, featureDim: 80 },
-    modelConfig: {
-      transducer: { encoder: pick(d, /^encoder.*onnx$/), decoder: pick(d, /^decoder.*onnx$/), joiner: pick(d, /^joiner.*onnx$/) },
-      tokens: path.join(d, 'tokens.txt'), numThreads: threads, provider: 'cpu', debug: 0, modelType: 'nemo_transducer',
-    },
-  });
+  ear = await s.OfflineRecognizer.createAsync(build.ear(d, threads('ears')));
   await hear(new Float32Array(RATE));  // warm up so the first command is quick
 }
 function loadVad() {
@@ -36,7 +30,7 @@ function loadSpot() {
 }
 // Two engines can speak. Voices from 100 up belong to the newer one, Supertonic, the others to Kokoro.
 // While the engine of the chosen voice is not on this computer yet, the other one stands in with its best voice.
-let kind = '', spoken = '', mouthDir = ''; const STEPS = 10;   // more steps: steadier words, but slower
+let kind = '', spoken = '', mouthDir = ''; const FAST = 5, steps = () => Math.max(FAST, cfg.steps || 6);   // more steps: a little cleaner sound, but slower. With five he is understood just as well
 const newer = () => (cfg.voice ?? 107) >= 100, old = () => newer() ? 16 : cfg.voice, sid = () => kind === 'new' ? (newer() ? (cfg.voice ?? 107) - 100 : 7) : old();
 /** Our own voices, blended from others. They take the place of two Kokoro voices that are not on offer: 1 is Edward, 5 is Arthur. */
 const BLENDS = { 1: { 24: 0.45, 16: 0.35, 26: 0.2 }, 5: { 27: 0.6, 17: 0.4 } };
@@ -53,10 +47,7 @@ function blended(d) {
 const accent = () => (old() >= 20 && old() <= 27) || BLENDS[old()] ? 'gb' : 'us';
 async function loadMouth(dir, k) {
   const d = inner(dir), a = accent();
-  const made = await s.OfflineTts.createAsync({
-    model: { ...k === 'new' ? { supertonic: { durationPredictor: pick(d, /^duration.*onnx$/), textEncoder: pick(d, /^text_enc.*onnx$/), vectorEstimator: pick(d, /^vector.*onnx$/), vocoder: pick(d, /^vocoder.*onnx$/), ttsJson: path.join(d, 'tts.json'), unicodeIndexer: path.join(d, 'unicode_indexer.bin'), voiceStyle: path.join(d, 'voice.bin') } } : { kokoro: { model: pick(d, /^model.*onnx$/), voices: blended(d), tokens: path.join(d, 'tokens.txt'), dataDir: path.join(d, 'espeak-ng-data'), lexicon: path.join(d, `lexicon-${a}-en.txt`) } }, numThreads: threads, provider: 'cpu', debug: false },
-    maxNumSentences: 1,
-  });
+  const made = await s.OfflineTts.createAsync(build.mouth(d, k, threads('voice'), k === 'new' ? null : { voices: blended(d), accent: a }));
   mouth = made; kind = k; spoken = a; mouthDir = dir;
 }
 // Who is speaking: a sentence becomes 192 numbers that are alike whenever the same person talks. Only loaded when he knows your voice.
@@ -64,11 +55,13 @@ let knows = null;
 /** Without the quiet at both ends and in between, which would only say something about the room. */
 function onlyTalk(x) { const E = []; let top = 0; for (let i = 0; i + 160 <= x.length; i += 160) { const e = size(x.subarray(i, i + 160)); E.push(e); top = Math.max(top, e); } const on = E.map((e) => e > top * 0.06), keep = on.map((_, i) => on.slice(Math.max(0, i - 6), i + 7).some(Boolean)), n = keep.filter(Boolean).length, o = new Float32Array(n * 160); let at = 0; keep.forEach((k, i) => { if (k) { o.set(x.subarray(i * 160, i * 160 + 160), at); at += 160; } }); return { x: o, secs: on.filter(Boolean).length / 100 }; }
 function whose(x) { if (!knows) return {}; try { const p = onlyTalk(x); if (p.x.length < RATE * 0.2) return {}; const st = knows.createStream(); st.acceptWaveform({ sampleRate: RATE, samples: p.x }); st.inputFinished(); return { vec: Array.from(knows.compute(st, false)), talk: p.secs }; } catch (e) { tell({ t: 'fault', what: 'who', msg: String(e.message || e) }); return {}; } }
-let earLine = Promise.resolve(), cost = 250, reads = 0, toldSlow = false;
+let earLine = Promise.resolve(), readingAt = 0, cost = 250, reads = 0, toldSlow = false;
 const hear = (samples) => (earLine = earLine.then(async () => {
-  const t = Date.now(), st = ear.createStream(); st.acceptWaveform({ sampleRate: RATE, samples }); const r = await ear.decodeAsync(st); cost = cost * 0.6 + (Date.now() - t) * 0.4; if (++reads > 6 && cost > 900 && !toldSlow) { toldSlow = true; tell({ t: 'slow', ms: cost }); }
+  const t = readingAt = Date.now(), st = ear.createStream(); st.acceptWaveform({ sampleRate: RATE, samples }); let r; try { r = await ear.decodeAsync(st); } finally { readingAt = 0; } cost = cost * 0.6 + (Date.now() - t) * 0.4; if (++reads > 6 && cost > 900 && !toldSlow) { toldSlow = true; tell({ t: 'slow', ms: cost }); }
   return (r?.text ?? ear.getResult(st).text ?? '').trim();
 }, () => ''));
+// One sentence that is never finished would keep every later one waiting: then this part is started again.
+setInterval(() => { if (readingAt && Date.now() - readingAt > 25000) { readingAt = 0; tell({ t: 'stuck' }); } }, 3000);
 
 // The last 40 seconds stay in memory, so the soft first sound of a sentence is never lost.
 const RING = RATE * 40, ring = new Float32Array(RING), whole = new Float32Array(RING); let total = 0, vadBase = 0, pending = new Float32Array(0), pendingWhole = new Float32Array(0);
@@ -78,7 +71,7 @@ function keep(x, y) { for (let i = 0; i < x.length; i++) { const p = (total + i)
 let seam = { from: 0, to: 0 }; const FADE = RATE * 0.08;
 function cut(a, b) { a = Math.max(0, total - RING, a); b = Math.min(total, b); const o = new Float32Array(Math.max(0, b - a)); for (let i = 0; i < o.length; i++) { const t = a + i, p = t % RING; if (t < seam.from || t >= seam.to) o[i] = ring[p]; else { const k = Math.min(1, (seam.to - t) / FADE); o[i] = whole[p] * k + ring[p] * (1 - k); } } return o; }
 const LEAD = RATE * 0.3, TAIL = RATE * 0.12;
-let speechOn = false, from = 0, peeked = 0, peeking = false, turn = 0, calm = 0;
+let speechOn = false, heardAny = false, from = 0, peeked = 0, peeking = false, turn = 0, calm = 0;
 // A short pause is enough to start reading. If you go on talking, that reading is thrown away.
 let top = 0, lastLoud = 0, early = null, earlyAt = 0;
 // While he talks himself: is it him or you, and where in the sound do your words begin?
@@ -90,7 +83,8 @@ function yours() { yoursAt = from = Math.max(0, total - Math.round(RATE * (self.
 
 function onAudio(chunk, out, plain, untouched) {
   if (!vad || !ear) return; self.push(chunk, out, plain); volume.fit(chunk); const both = untouched ? volume.on(untouched) : null; chunk = volume.on(chunk); if (both && self.mine && self.clear && size(chunk) < size(both) * 0.35) chunk = both;   // you, swallowed together with his echo
-  if (!hearing) { if (speechOn || pending.length) { vad.reset(); pending = pendingWhole = new Float32Array(0); speechOn = false; } vadBase = total; return; }
+  if (!hearing) { if (heardAny) { vad.reset(); heardAny = false; pending = pendingWhole = new Float32Array(0); if (speechOn) { speechOn = false; if (!own) tell({ t: 'speech', on: false }); } vadBase = total; } return; }   // the count of the detector and ours must begin at the same place, or he cuts out the wrong piece from then on
+  heardAny = true;
   const all = new Float32Array(pending.length + chunk.length); all.set(pending); all.set(chunk, pending.length);
   const allWhole = new Float32Array(all.length); allWhole.set(pendingWhole); allWhole.set(both || chunk, pendingWhole.length);
   let i = 0; for (; i + 512 <= all.length; i += 512) { const w = all.slice(i, i + 512); keep(w, allWhole.subarray(i, i + 512)); vad.acceptWaveform(w); } pending = all.slice(i); pendingWhole = allWhole.slice(i);
@@ -104,8 +98,8 @@ function onAudio(chunk, out, plain, untouched) {
     else if (!early && total - lastLoud > RATE * 0.17 && total - from > RATE * 1.35 && Date.now() - earlyAt > 300) { earlyAt = Date.now(); peeked = total; early = { p: hear(cut(from, total)), to: total }; }
   }
   // Not once you have gone quiet: then the whole sentence is read, and it must not have to wait for this.
-  // While you talk he already reads along, for live captions and so you can interrupt him.
-  if (on && !own && cfg.peek && !peeking && !early && total === lastLoud && total - peeked > Math.max(0.4, cost * 3 / 1000) * RATE && total - from > RATE * 0.55 && total - from < RATE * 9) {
+  // While you talk he already reads along, for live captions and so you can interrupt him. Every time costs processor, so on a small computer he does it less often.
+  if (on && !own && cfg.peek && !peeking && !early && total === lastLoud && total - peeked > Math.max(0.4, cost * (self.talking ? 3 : cfg.along || 5) / 1000) * RATE && total - from > RATE * 0.55 && total - from < RATE * 9) {
     peeking = true; peeked = total; const mine = turn; hear(cut(from, total)).then((text) => { peeking = false; if (mine === turn && speechOn && text) tell({ t: 'partial', text }); });
   }
   while (!vad.isEmpty()) {
@@ -118,15 +112,17 @@ function onAudio(chunk, out, plain, untouched) {
     (got ? got.then((text) => text || hear(x)) : hear(x)).then((text) => tell({ t: 'heard', text, ms: Date.now() - t0, secs: n / RATE, loud, his, over: during, ...(his || !text ? {} : whose(x)) })).catch((err) => tell({ t: 'fault', what: 'hearing', msg: String(err.message || err) }));
   }
   if (!on) own = false;
+  // Its count of samples has an end, after 37 hours. In a quiet moment every half hour it starts from the beginning.
+  if (!on && !speechOn && !pending.length && vad.isEmpty() && total - lastLoud > RATE * 2 && total - vadBase > RATE * (cfg.renew || 1800)) { vad.reset(); vadBase = total; }
 }
 
 // Spoken sentences are made one at a time, in order, and thrown away if he is told to stop.
 // Short phrases he uses often are kept ready, so they play at once.
 let epoch = 0, chain = Promise.resolve(), waiting = 0; const ready = new Map();
 const tag = (t) => `${kind}|${sid()}|${cfg.speed || 1}|${t}`, none = () => ({ samples: new Float32Array(0), rate: 24000 });
-async function voice(text, id, steps = STEPS) {
-  const speed = cfg.speed || 1, t0 = performance.now(), a = await mouth.generateAsync({ text, enableExternalBuffer: false, ...kind === 'new' ? { generationConfig: new s.GenerationConfig({ sid: id, speed, numSteps: steps, extra: { lang: 'en' } }) } : { sid: id, speed } });
-  const secs = a.samples.length / a.sampleRate; if (text.length > 24 && secs) { const r = (performance.now() - t0) / 1000 / secs, k = steps < STEPS ? 'fast' : 'full'; rate[k] = rate[k] * 0.6 + r * 0.4; perChar = perChar * 0.8 + secs * speed / text.length * 0.2; }
+async function voice(text, id, n = steps()) {
+  const speed = cfg.speed || 1, t0 = performance.now(), a = await mouth.generateAsync({ text, enableExternalBuffer: false, ...kind === 'new' ? { generationConfig: new s.GenerationConfig({ sid: id, speed, numSteps: n, extra: { lang: 'en' } }) } : { sid: id, speed } });
+  const secs = a.samples.length / a.sampleRate; if (secs) { const r = (performance.now() - t0) / 1000 / (secs + start()), k = kind === 'new' && n <= FAST ? 'fast' : 'full'; rate[k] = rate[k] * 0.6 + r * 0.4; if (text.length > 24) perChar = perChar * 0.8 + secs * speed / text.length * 0.2; }
   return { samples: trim(new Float32Array(a.samples), a.sampleRate), rate: a.sampleRate };
 }
 /** The newer engine runs sentences into each other, so each is made on its own and they are joined with a breath between them. */
@@ -135,30 +131,36 @@ function join(l) {
   for (const x of l) { o.set(x.samples, at); at += x.samples.length + gap; } return { samples: o, rate };
 }
 const pieces = (words) => words.split(/(?<=[.!?]["')\]\u201d]?)\s+(?=[\p{Lu}\d])/u).filter((x) => /[\p{L}\p{N}]/u.test(x));
-async function make(text, steps = STEPS) {
+async function make(text, n = steps()) {
   const k = tag(text), had = ready.get(k); if (had) return had;
   const words = aloud(text), id = sid(); if (!words) return none();
-  const r = kind === 'new' ? join(await pieces(words).reduce(async (l, x) => [...await l, await voice(x, id, steps)], [])) : await voice(words, id);
-  if (text.length <= 48 && steps === STEPS) { ready.set(k, r); if (ready.size > 160) ready.delete(ready.keys().next().value); } return r;
+  const r = kind === 'new' ? join(await pieces(words).reduce(async (l, x) => [...await l, await voice(x, id, n)], [])) : await voice(words, id);
+  if (text.length <= 48 && n === steps()) { ready.set(k, r); if (ready.size > 160) ready.delete(ready.keys().next().value); } return r;
 }
 /** Removes the silence the voice adds at both ends, which otherwise sounds like hesitation. */
 function trim(x, rate) { let a = 0, b = x.length; while (a < b && Math.abs(x[a]) < 0.006) a++; while (b > a && Math.abs(x[b - 1]) < 0.006) b--; return x.slice(Math.max(0, a - rate * 0.015), Math.min(x.length, b + rate * 0.09)); }
 // He must never run dry in the middle of an answer. So he knows until when the sound already made will last and how
-// long the next sentence takes to make. If time is short he makes it with fewer steps, and if even that is too slow,
-// he starts a moment later instead of stopping halfway, and makes the next sentence in that moment.
-const FAST = 5, rate = { full: 0.5, fast: 0.25 }; let perChar = 0.062, until = 0, queue = [], out = Promise.resolve();
-const secsOf = (t) => t.length * perChar / (cfg.speed || 1), pace = () => kind === 'new' ? rate.fast : rate.full;
+// long the next sentence takes to make. If time is short he makes it with fewer steps, and says a long one in two parts, so
+// that you hear the beginning while he makes the rest. Only if even that is too slow, he starts a moment later.
+const rate = { full: 0.2, fast: 0.13 }; let perChar = 0.062, until = 0, queue = [], out = Promise.resolve();
+/** Every sentence costs a fixed part, however short it is, and then so much for each second of sound. */
+const start = () => kind === 'new' ? 3 : 0.5, secsOf = (t) => t.length * perChar / (cfg.speed || 1), takes = (t, k = 'fast') => rate[kind === 'new' ? k : 'full'] * (secsOf(t) + start());
+const BREATH = 0.25, UNKNOWN = 'x'.repeat(30);   // so long he may be quiet between two sentences without it sounding like a stop; and what the brain has not written yet
+let begun = { id: -1, at: 0, told: true };
 function say(id, seq, text, last) {
-  const mine = epoch; waiting++; calm = Date.now() + 6000; const job = { id, words: text ? aloud(text) : '' }; queue.push(job);
+  const mine = epoch; waiting++; calm = Date.now() + 6000; const job = { id, words: text ? aloud(text) : '' }; queue.push(job); if (id !== begun.id) begun = { id, at: Date.now(), told: false };
   chain = chain.then(async () => {
     queue.splice(queue.indexOf(job), 1); if (mine !== epoch) return;
     const post = (r, end, words, wait = 0) => { out = out.then(async () => { if (wait > 0.05) await new Promise((k) => setTimeout(k, wait * 1000)); if (mine === epoch) ui?.postMessage({ t: 'pcm', id, seq, rate: r.rate, samples: r.samples, text: words, last: end }); }); };
     if (!job.words || !mouth) return post(none(), last, text);
     const parts = text.length <= 48 || kind === 'old' ? [job.words] : pieces(job.words);
     for (let i = 0; i < parts.length; i++) {
-      const steps = kind === 'new' && secsOf(parts[i]) * rate.full * 1.25 > until - Date.now() / 1000 ? FAST : STEPS, r = parts.length === 1 ? await make(text, steps) : await voice(parts[i], sid(), steps); if (mine !== epoch) return;
+      const had = parts.length === 1 && ready.get(tag(text)), room = Math.max(0, until - Date.now() / 1000), k = kind === 'new' && takes(parts[i], 'full') * 1.2 > room ? 'fast' : 'full', two = !had && takes(parts[i], k) > room + 0.1 && clause(parts[i]);
+      if (two && takes(parts[i], k) - takes(two[0], k) > 0.12) parts.splice(i, 1, ...two);
+      const r = had || (parts.length === 1 ? await make(text, k === 'fast' ? FAST : steps()) : await voice(parts[i], sid(), k === 'fast' ? FAST : steps())); if (mine !== epoch) return;
       const end = i === parts.length - 1, secs = r.samples.length / r.rate, now = Date.now() / 1000; let wait = 0;
-      if (secs && until < now && !(end && last)) { const next = end ? queue.find((q) => q.id === id)?.words : parts[i + 1], need = next === undefined ? 0.45 + 60 * perChar * pace() : secsOf(next) * pace() * 1.2; wait = Math.max(0, Math.min(end ? 0.8 : 0.45, need - secs)); }   // no next sentence yet: the brain is still writing it
+      if (secs && until < now && !(end && last)) { const next = end ? queue.find((q) => q.id === id)?.words : parts[i + 1], need = next === undefined ? 0.15 + takes(UNKNOWN) : next && takes(clause(next)?.[0] || next); wait = Math.max(0, Math.min(0.4, need - secs - BREATH)); }   // no next sentence yet: the brain is still writing it
+      if (secs && !begun.told && begun.id === id) { begun.told = true; tell({ t: 'sound', id, ms: Math.round(Date.now() - begun.at + wait * 1000) }); }
       if (secs) until = Math.max(now + wait, until) + secs; post(r, end && last, i ? '' : text, wait);
     }
   }).catch((e) => { tell({ t: 'fault', what: 'voice', msg: String(e.message || e) }); out = out.then(() => { if (mine === epoch) ui?.postMessage({ t: 'pcm', id, seq, rate: 24000, samples: new Float32Array(0), text, last }); }); }).finally(() => { waiting--; });

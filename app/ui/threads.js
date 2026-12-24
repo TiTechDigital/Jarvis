@@ -54,13 +54,13 @@ void main(){ vec3 c=mix(sb,sa,smoothstep(-1.,1.,p.y)); float d=length(vec2(p.x*.
   c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/200.; o=vec4(c,1.); }`;
 
 /** Without a graphics card the processor has to draw every picture. Then a few threads must do, a few times a second. */
-const slow = (gl) => { const x = gl.getExtension('WEBGL_debug_renderer_info'); return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER))); };
+const cardOf = (gl) => { const x = gl.getExtension('WEBGL_debug_renderer_info'); return String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); }, slow = (card) => /swiftshader|llvmpipe|softpipe|software|basic render/i.test(card);
 
 export class Threads {
   constructor(canvas, { count = 96, points = 520, wide = 5, size = 1 } = {}) {
     Object.assign(this, { cv: canvas, N: count, M: points, wide, t: 0, level: 0, spec: new Float32Array(33), mode: 'idle', birth: 1, open: 1, mark: -1, relief: 0, tint: 0, tone: [1, 1, 1], look: [0, 0], lookWant: [0, 0], cy: 0, scale: size, tweens: new Map(), word: '', until: 0 });
     this.w = MODES.map((_, i) => i ? 0 : 1); this.spot = [0, size]; this.still = matchMedia('(prefers-reduced-motion: reduce)').matches; this.dye();
-    const gl = this.gl = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'low-power' }); if (gl) { if (slow(gl)) Object.assign(this, { soft: true, fine: .5, N: Math.min(count, 44), M: Math.min(points, 120) }); this.setup(gl); } else this.flat = canvas.getContext('2d');
+    const gl = this.gl = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'low-power' }); if (gl) { this.card = cardOf(gl); if (slow(this.card)) Object.assign(this, { soft: true, fine: .5, N: Math.min(count, 44), M: Math.min(points, 120) }); this.setup(gl); } else this.flat = canvas.getContext('2d');
     canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.dead = true; }); canvas.addEventListener('webglcontextrestored', () => { this.setup(gl); this.dead = false; if (this.word) this.spell(); });
     new ResizeObserver(() => this.size()).observe(canvas); this.size();
   }
@@ -114,7 +114,7 @@ export class Threads {
     if (this.relief > .02) { const s = Math.min(H * .2, W * .9 / Math.max(3, this.word.length)); c.font = `640 ${s}px "Mona Sans", sans-serif`; c.textAlign = 'center'; c.fillStyle = hex(hue, this.relief); c.fillText(this.word, W / 2, mid + s * .35); }
   }
   /** At rest he moves so slowly that fewer pictures look the same. */
-  run() { this.going = true; let last = performance.now(); const tick = (n) => { requestAnimationFrame(tick); if (document.hidden || this.rest || this.unseen) { last = n; return; } const calm = ['idle', 'asking', 'stopped'].includes(this.mode) && !this.word && !this.tweens.size && Math.abs(this.cy - this.spot[0]) < .004, gap = Math.max(calm ? 1000 / (this.soft ? 8 : document.hasFocus() ? 24 : 12) : 1000 / (this.soft ? 15 : 60), (calm ? 2 : 1) * (this.pause || 0)); if (n - last < gap - 2) return; const dt = Math.min(.1, (n - last) / 1000); last = n; this.before?.(); this.step(dt); if (n - (this.asked || 0) < (this.asked ? 2500 : 700) || !this.gl) return this.draw(); this.asked = n; const t = performance.now(); this.draw(); this.gl.readPixels(0, 0, 1, 1, this.gl.RGBA, this.gl.UNSIGNED_BYTE, new Uint8Array(4)); this.easy(performance.now() - t); }; requestAnimationFrame(tick); }
+  run() { this.going = true; let last = performance.now(); const tick = (n) => { requestAnimationFrame(tick); if (document.hidden || this.rest || this.nap || this.unseen) { last = n; return; } const calm = ['idle', 'asking', 'stopped'].includes(this.mode) && !this.word && !this.tweens.size && Math.abs(this.cy - this.spot[0]) < .004, gap = Math.max(1000 / Math.min(this.most || 60, calm ? this.soft ? 5 : document.hasFocus() ? 24 : 12 : this.soft ? 12 : 60), (calm ? 2 : 1) * (this.pause || 0)); if (n - last < gap - 2) return; const dt = Math.min(.1, (n - last) / 1000); last = n; this.before?.(); this.step(dt); if (n - (this.asked || 0) < (this.asked ? 2500 : 700) || !this.gl) return this.draw(); this.asked = n; const t = performance.now(); this.draw(); this.gl.readPixels(0, 0, 1, 1, this.gl.RGBA, this.gl.UNSIGNED_BYTE, new Uint8Array(4)); this.easy(performance.now() - t); }; requestAnimationFrame(tick); }
   /** Now and then he measures how long one picture takes. On a computer without a good graphics card the processor draws it, and then his voice
       would stutter while he speaks. So there the picture gets a little coarser and comes less often. The voice matters more. */
   easy(ms) { this.ms = this.ms ? this.ms * .5 + ms * .5 : ms; this.pause = this.ms > 6 ? Math.min(90, this.ms * 4) : 0; if (this.ms > 14 && (this.fine || 1) > .5) { this.fine = Math.max(.5, (this.fine || 1) * .75); this.size(); } }

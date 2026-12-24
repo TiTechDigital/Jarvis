@@ -25,7 +25,7 @@ export class Sound {
   /** Plays one of his recorded lines. Resolves when it is over. The microphone waits, so he does not hear himself. */
   async clip(name) {
     this.quiet(); const mine = this.clipN = (this.clipN || 0) + 1, ac = this.out(); let b; try { b = await ac.decodeAudioData(await (await fetch(`voices/${name}.ogg`)).arrayBuffer()); } catch (e) { console.warn('clip', name, e.message); return; } if (mine !== this.clipN) return;
-    const n = ac.createBufferSource(); n.buffer = b; n.connect(this.bus); this.clipping = n; this.muted = true; n.start(); this.onClip?.(); return new Promise((ok) => { n.onended = () => { if (this.clipping === n) { this.clipping = null; this.muted = false; this.onClip?.(); } ok(); }; });
+    const n = ac.createBufferSource(); n.buffer = b; n.connect(this.bus); this.clipping = n; this.muted = true; this.mutedTill = performance.now() + b.duration * 1000 + 3000; n.start(); this.onClip?.(); return new Promise((ok) => { n.onended = () => { if (this.clipping === n) { this.clipping = null; this.muted = false; this.onClip?.(); } ok(); }; });
   }
   async file(name) { return this.out().decodeAudioData(await (await fetch(name)).arrayBuffer()); }
   /** All his lines for the awakening are in one file per voice. This cuts it into single lines. */
@@ -34,7 +34,7 @@ export class Sound {
   }
   /** Says one ready-made line over the music. */
   line(b) { const n = this.out().createBufferSource(); n.buffer = b; const g = this.ac.createGain(); let e = 0, m = 0, k = 0; for (const v of b.getChannelData(0)) { const a = Math.abs(v); if (a > .02) { e += a * a; k++; } if (a > m) m = a; } g.gain.value = Math.min(.9 / (m || 1), .15 / Math.sqrt(e / (k || 1) || 1));   // every line equally loud
-    n.connect(g).connect(this.bus); this.clipping = n; this.muted = true; n.onended = () => { if (this.clipping === n) { this.clipping = null; this.muted = false; } }; n.start(); }
+    n.connect(g).connect(this.bus); this.clipping = n; this.muted = true; this.mutedTill = performance.now() + b.duration * 1000 + 3000; n.onended = () => { if (this.clipping === n) { this.clipping = null; this.muted = false; } }; n.start(); }
   /** The music of the intro. time() is its clock, back() makes room for a line. */
   async score(name) {
     const ac = this.out(), g = ac.createGain(), n = ac.createBufferSource(); let b = null; try { b = await this.file(`music/${name}.ogg`); } catch (e) { console.warn('music', e.message); } g.connect(ac.destination); if (b) { n.buffer = b; n.connect(g); }
@@ -59,20 +59,32 @@ export class Sound {
     return { stop, under: (yes) => on && g.gain.setTargetAtTime(yes ? .5 : 1, ac.currentTime, yes ? .08 : .4) };
   }
   voiceLevels() { if (!this.an) return this.spec.fill(0); this.an.getByteFrequencyData(this.bins); const hz = this.ac.sampleRate / this.an.fftSize; for (let i = 0; i < 32; i++) { const a = 90 * Math.pow(58, i / 32), b = 90 * Math.pow(58, (i + 1) / 32); let m = 0; for (let k = Math.floor(a / hz); k <= Math.ceil(b / hz) && k < this.bins.length; k++) m = Math.max(m, this.bins[k]); const v = Math.pow(m / 255, 2.6) * (1 + i / 30); this.spec[i] += (v - this.spec[i]) * (v > this.spec[i] ? .7 : .22); } return this.spec; }
-  async mic(id) {
-    for (const s of [this.stream, this.plainMic]) s?.getTracks().forEach((t) => t.stop()); this.plainMic = null; this.mc?.close().catch(() => {}); this.mc = null;
+  /** The microphone is wanted all the time. It can be lost in many ways: unplugged, another headset, sleep, a program that takes it. So
+   *  he looks every two seconds whether sound still arrives, and opens it again until it does. */
+  mic(id) { this.wantMic = id || ''; if (!this.guard) { this.guard = setInterval(() => this.look(), 2000); navigator.mediaDevices?.addEventListener?.('devicechange', () => { clearTimeout(this.changed); this.changed = setTimeout(() => this.other(), 1200); }); } this.wait = 0; return this.openMic(this.wantMic); }
+  /** Another microphone is the usual one now. Some headsets change the list just because he opens them, so only a real change counts. */
+  async other() { const k = await this.usual(); if (this.stream?.active && (this.wantMic || k === this.was)) return; this.was = k; this.openMic(this.wantMic); }
+  async usual() { const d = (await navigator.mediaDevices.enumerateDevices().catch(() => [])).find((x) => x.kind === 'audioinput' && x.deviceId === 'default'); return d ? d.groupId + d.label : ''; }
+  look() {
+    const now = performance.now(); if (this.opening || this.wantMic === undefined) return; if (this.mc?.state === 'suspended' || this.mc?.state === 'interrupted') this.mc.resume().catch(() => {});
+    if (this.muted && now > (this.mutedTill || 0)) { this.muted = false; this.clipping = null; }   // a line of his that never reported its end
+    if (now - (this.frameAt || 0) < 5000 || now < (this.nextTry || 0)) return; this.wait = Math.min(30000, (this.wait || 1000) * 2); this.nextTry = now + this.wait; console.warn('microphone silent, opening it again'); this.openMic(this.wantMic);
+  }
+  async openMic(id) { const mine = this.micN = (this.micN || 0) + 1; this.opening = true; try { await this.startMic(id, mine); } catch (e) { console.warn('microphone', e.message); } finally { if (mine === this.micN) { this.opening = false; this.frameAt = Math.max(this.frameAt || 0, performance.now() - 2000); } } }
+  async startMic(id, mine) {
+    const old = () => mine !== this.micN; for (const s of [this.stream, this.plainMic]) s?.getTracks().forEach((t) => t.stop()); this.plainMic = null; this.mc?.close().catch(() => {}); this.mc = null;
     const want = { channelCount: 1, echoCancellation: true, noiseSuppression: false, autoGainControl: false };
-    try { this.stream = await navigator.mediaDevices.getUserMedia({ audio: { ...want, ...(id ? { deviceId: { exact: id } } : {}) } }); }
-    catch (e) { if (id && e.name === 'OverconstrainedError') return this.mic(''); this.onMic({ ok: false, why: e.name === 'NotFoundError' ? 'No microphone found. Plug one in, then choose it in settings.' : e.name === 'NotAllowedError' ? 'The microphone is blocked. Allow desktop apps to use it in the privacy settings of your system.' : 'The microphone would not start. Another program may be holding it.' }); return; }
+    try { const s = await navigator.mediaDevices.getUserMedia({ audio: { ...want, ...(id ? { deviceId: { exact: id } } : {}) } }); if (old()) return s.getTracks().forEach((t) => t.stop()); this.stream = s; }
+    catch (e) { if (old()) return; if (id && e.name === 'OverconstrainedError') return this.startMic('', mine); this.onMic({ ok: false, why: e.name === 'NotFoundError' ? 'No microphone found. Plug one in, then choose it in settings.' : e.name === 'NotAllowedError' ? 'The microphone is blocked. Allow desktop apps to use it in the privacy settings of your system.' : 'The microphone would not start. Another program may be holding it.' }); return; }
     // A second, untouched copy of the same microphone, used only to tell who is talking. In the first one his own voice is
     // removed, but bits of it slip through and are made as loud as you. In the untouched one he always sounds the same.
-    const same = this.stream.getAudioTracks()[0]?.getSettings().deviceId, mine = this.stream;
-    try { const p = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false, ...(same ? { deviceId: { exact: same } } : {}) } }); if (this.stream !== mine) return p.getTracks().forEach((t) => t.stop()); this.plainMic = p; } catch { this.plainMic = null; }
+    const same = this.stream.getAudioTracks()[0]?.getSettings().deviceId, mineS = this.stream;
+    try { const p = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false, ...(same ? { deviceId: { exact: same } } : {}) } }); if (old() || this.stream !== mineS) return p.getTracks().forEach((t) => t.stop()); this.plainMic = p; } catch { this.plainMic = null; }
     const ac = this.mc = new AudioContext({ sampleRate: 16000 }), src = ac.createMediaStreamSource(this.stream);
     const code = `${Bands};const none=()=>[0,1,2,3].map(()=>[0,0,0,0]);registerProcessor('m',class extends AudioWorkletProcessor{constructor(){super();this.b=new Float32Array(1280);this.u=new Float32Array(1280);this.p=none();this.f=new Bands(16000);this.n=0;this.two=false}process(i){const c=i[0][0],q=i[1][0];if(q)this.two=true;if(c)for(let k=0;k<c.length;k++){if(q){this.f.add(q[k],this.p[this.n/320|0]);this.u[this.n]=q[k]}this.b[this.n++]=c[k];if(this.n===1280){this.port.postMessage({s:this.b,u:this.two?this.u.slice():null,plain:this.two?this.p.map((v)=>v.map((x)=>Math.sqrt(x/320))):null});this.b=new Float32Array(1280);this.p=none();this.n=0}}return true}})`;
-    const u = URL.createObjectURL(new Blob([code], { type: 'text/javascript' })); await ac.audioWorklet.addModule(u); URL.revokeObjectURL(u); const w = new AudioWorkletNode(ac, 'm', { numberOfInputs: 2, numberOfOutputs: 0 }); src.connect(w); if (this.plainMic) ac.createMediaStreamSource(this.plainMic).connect(w, 0, 1); let lv = 0;
-    w.port.onmessage = (e) => { const { s, u, plain } = e.data, out = this.outLevels(4); let r = 0; for (let k = 0; k < s.length; k++) r += s[k] * s[k]; const x = Math.min(1, Math.sqrt(r / s.length) * 9 * (this.by || 2.5)); lv += (x - lv) * (x > lv ? .8 : .3); this.onLevel(lv); if (!this.muted) this.port?.postMessage({ t: 'mic', samples: s, out, plain, whole: out && u }); };
-    this.stream.getAudioTracks()[0].onended = () => { this.onMic({ ok: false, why: 'The microphone was unplugged.' }); setTimeout(() => this.mic(''), 1500); }; this.onMic({ ok: true, name: this.stream.getAudioTracks()[0].label });
+    const u = URL.createObjectURL(new Blob([code], { type: 'text/javascript' })); await ac.audioWorklet.addModule(u); URL.revokeObjectURL(u); if (old()) return void ac.close().catch(() => {}); const w = new AudioWorkletNode(ac, 'm', { numberOfInputs: 2, numberOfOutputs: 0 }); src.connect(w); if (this.plainMic) ac.createMediaStreamSource(this.plainMic).connect(w, 0, 1); let lv = 0;
+    w.port.onmessage = (e) => { this.frameAt = performance.now(); this.wait = 0; const { s, u, plain } = e.data, out = this.outLevels(4); let r = 0; for (let k = 0; k < s.length; k++) r += s[k] * s[k]; const x = Math.min(1, Math.sqrt(r / s.length) * 9 * (this.by || 2.5)); lv += (x - lv) * (x > lv ? .8 : .3); this.onLevel(lv); if (!this.muted) this.port?.postMessage({ t: 'mic', samples: s, out, plain, whole: out && u }); };
+    this.stream.getAudioTracks()[0].onended = () => { this.onMic({ ok: false, why: 'The microphone was unplugged.' }); setTimeout(() => !old() && this.openMic(''), 1500); }; this.onMic({ ok: true, name: this.stream.getAudioTracks()[0].label }); this.usual().then((k) => { this.was = k; });
   }
   chime(kind) { const ac = this.out(), t = ac.currentTime; const n = { wake: [[660, 0], [990, .07]], timer: [[784, 0], [988, .16], [1175, .32], [784, .7], [988, .86], [1175, 1.02]], ask: [[523, 0], [784, .11]] }[kind] || []; for (const [f, d] of n) { const o = ac.createOscillator(), g = ac.createGain(); o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0, t + d); g.gain.linearRampToValueAtTime(kind === 'timer' ? .16 : .07, t + d + .008); g.gain.exponentialRampToValueAtTime(.0008, t + d + (kind === 'timer' ? .5 : .24)); o.connect(g).connect(ac.destination); o.start(t + d); o.stop(t + d + .6); } }
 }

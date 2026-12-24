@@ -11,6 +11,11 @@ const SURE = 0.46, GAP = 0.12, LONG = 1.2, SHORT = 0.05, AYE = 0.46;
 /** What he does for everybody: nothing here can open, change, send, read or delete anything of yours. */
 const OPEN = new Set(['weather', 'play', 'sound', 'brightness', 'timer', 'show', 'wait']), STEPS = new Set(['quick', 'say', 'brighter', 'timers']);
 
+/** Questions about who is talking. */
+const ASKED = [/^who am i$/, /^(?:who is|who's|who was) (?:this|that|speaking|talking|it)$/, /^who (?:said that|spoke|is (?:speaking|talking) to you)$/, /^whose voice (?:is|was) (?:this|that|it)$/, /^(?:is|was) (?:it|this|that) (?:me|my voice)$/,
+  /^(?:do|did|can|could|will) you (?:really |even |still )?(?:know|recogni[sz]e|identify|verify|check|confirm|hear|tell|see|understand)(?: that| if| whether)? (?:me|my voice|(?:it|this|that)(?:'s| is| was) (?:me|my voice)|(?:who|whose voice) (?:i am|it is|it was|this is|that was|(?:is|was) (?:speaking|talking)))(?: by (?:my |the )?voice| from my voice)?$/,
+  /^(?:verify|check|identify|confirm) (?:me|my voice|who (?:i am|is (?:speaking|talking)))$/, /^(?!what is voice \w+$)(?:what|did|do|does|is|are|was|how|show|tell|give|can|run)\b(?: \S+){0,8} voice (?:check|verification|recognition|id)\b(?: \S+){0,4}$/];
+
 const dot = (a, b) => { let t = 0; for (let i = 0; i < a.length; i++) t += a[i] * b[i]; return t; };
 const unit = (v) => { const l = Math.sqrt(dot(v, v)) || 1; return Array.from(v, (x) => x / l); };
 const mean = (l, w = l.map(() => 1)) => { const m = new Array(l[0].length).fill(0); l.forEach((v, k) => { for (let i = 0; i < m.length; i++) m[i] += v[i] * w[k]; }); return unit(m); };
@@ -37,7 +42,7 @@ class Who {
   load(file) { this.loaded = false; clearTimeout(this.wait); this.gotIt?.(false); if (!this.send({ t: 'who', file }) || !file) return Promise.resolve(false); return new Promise((ok) => { this.gotIt = ok; this.wait = setTimeout(() => ok(false), 20000); }); }
   /** The ears answer. */
   ready(on) { this.loaded = !!on; clearTimeout(this.wait); const f = this.gotIt; this.gotIt = null; f?.(!!on); if (!this.stage) this.tell(); }
-  view() { return { known: !!this.print, on: this.on, wanted: this.cfg.get('knowVoice') !== false, here: this.here, size: this.part.size, stage: this.stage, at: this.at, line: this.stage === 'read' ? LINES[this.at] : this.stage === 'yes' ? YES[this.at] : '', lines: LINES.length, hint: this.hint, strands: this.stage ? this.got : this.print?.gen || [], ayes: this.stage ? this.ayes : [], good: this.print?.tight || 0, since: this.print?.on || 0, heard: this.print?.heard || 0 }; }
+  view() { return { known: !!this.print, on: this.on, wanted: this.cfg.get('knowVoice') !== false, here: this.here, size: this.part.size, stage: this.stage, at: this.at, line: this.stage === 'read' ? LINES[this.at] : this.stage === 'yes' ? YES[this.at] : '', lines: LINES.length, hint: this.hint, strands: this.stage ? this.got : this.print?.gen || [], ayes: this.stage ? this.ayes : [], good: this.print?.tight || 0, since: this.print?.on || 0, heard: this.print?.heard || 0, last: this.on && this.last ? { is: this.last.is, sure: this.last.sure } : null }; }
   tell(x = {}) { this.ui({ t: 'who', view: this.view(), ...x }); }
 
   // ---- telling you from others ---------------------------------------------------------------
@@ -51,11 +56,20 @@ class Who {
     return { is: lately ? 'you' : 'unsure', v, secs };                                                       // you were talking to him a moment ago
   }
   /** The same for a whole request. He remembers when it was you, and gets used to how you sound. */
-  judge(l) {
-    const w = this.weigh(l), now = Date.now(); if (w.is === 'guest') return 'guest';
+  judge(l) { const w = this.weigh(l), is = this.decide(w); this.last = { is, sure: is === 'you' && !!w.sure, at: Date.now() }; return is; }
+  decide(w) {
+    const now = Date.now(); if (w.is === 'guest') return 'guest';
     // Said twice and unsure both times: together the two are a longer sentence.
     if (w.is === 'unsure') { const b = this.maybe; this.maybe = w.v ? { v: w.v, secs: w.secs, at: now } : null; if (!b || !w.v || now - b.at > 30000 || b.secs + w.secs < LONG || this.near(mean([b.v, w.v], [b.secs, w.secs])) < this.print.sure) return 'unsure'; w.sure = true; }
     if (w.sure) { this.heardAt = now; this.maybe = null; if (w.secs > 1.6 && w.s >= this.print.sure + 0.12 && !w.over) this.grow(w.v); } return 'you';
+  }
+  /** How a request came in: 'sure' or 'likely' you by your voice, or 'voice' when nobody checked it. */
+  by() { return !this.on ? 'voice' : this.last?.sure ? 'sure' : 'likely'; }
+  /** The brain only ever gets words, so it cannot hear who is talking. This goes along with them. The numbers of your voice never leave this computer. */
+  note(by) {
+    if (by === 'sure') return 'spoken, voice check: this is the owner'; if (by === 'likely') return 'spoken, voice check: probably the owner, this sentence was too short or too noisy to be sure, but it was surely the owner less than a minute ago';
+    if (by === 'voice') return `spoken, voice check: ${this.stage && this.stage !== 'done' ? 'busy learning' : !this.print ? 'not set up, the owner has not taught you their voice yet' : this.cfg.get('knowVoice') === false ? 'switched off by the owner' : 'not running at the moment'}, so it could be anybody`;
+    return by === 'clock' ? 'started by the clock, at a time the owner chose, nobody is speaking' : 'typed or clicked at the computer, so there was no voice to check';
   }
   near(v) { return Math.max(dot(this.print.mean, v), this.print.now ? dot(this.print.now, v) : 0); }
   /** A yes to something serious. It is short, so he compares it with the yes you taught him, and "a moment ago" does not count. */
@@ -123,16 +137,25 @@ class Who {
   /** You closed it. What he knew before stays. */
   leave() { this.run++; this.stopGet?.(); const was = this.stage; this.stage = ''; this.free(); if (was && was !== 'done') { this.core.hush(); this.core.rest(); this.start(); } this.tell({ open: false }); }
   turn(on) { this.cfg.set({ knowVoice: !!on }); this.start(); this.tell(); this.changed?.(); }
-  forget() { this.leave(); this.print = null; fs.rmSync(this.file, { force: true }); this.gone?.(); this.start(); this.tell(); this.changed?.(); }
+  forget() { this.leave(); this.print = this.last = null; fs.rmSync(this.file, { force: true }); this.gone?.(); this.start(); this.tell(); this.changed?.(); }
 
-  /** What you can say. Visitors never come here. */
-  command(text) {
+  /** What you can say. Visitors never come here. by: how this sentence came in. */
+  command(text, by = this.by()) {
+    const q = flat(text).replace(/^(?:please|so|and|but|ok|okay|hey) /, '').replace(/ (?:please|now|right now|just now)$/, '');
+    if (ASKED.some((r) => r.test(q)) && !/\b(?:off|on|stop|start|learn|teach)\b/.test(q)) return { say: this.whose(by) };
     const t = flat(text).replace(/^(?:please |can you |could you |will you |i want you to )+/, '').replace(/ (?:please|now)$/, '');
     if (/^(?:learn|remember|recogni[sz]e|get to know|train on|save) (?:my voice|how i (?:sound|talk|speak))(?: again| new| once more)?$|^(?:let me )?teach you my voice$|^(?:(?:only|just) (?:listen to|obey|answer to)|(?:listen|answer) (?:only|just) to|obey (?:only|just)) (?:me|my voice)$/.test(t)) { if (/\b(only|just)\b/.test(t) && this.print && this.here) { this.turn(true); return { say: 'Good. Only you can tell me what to do. Others get music, the weather and a timer.' }; } setTimeout(() => this.teach(), 50); return { say: '', quiet: true }; }
     if (/^(?:listen to|obey) (?:everybody|everyone|anybody|anyone|all of us)(?: again)?$|^(?:stop|don't|do not) (?:checking|check) (?:my|the|our) voices?$/.test(t)) { if (!this.on) return { say: 'I already listen to everybody.' }; this.turn(false); return { say: 'Good. From now on I listen to everybody again.' }; }
     if (/^(?:forget|delete) (?:my voice|how i (?:sound|talk))$/.test(t)) { if (!this.print) return { say: 'I do not know your voice.' }; this.forget(); return { say: 'Your voice is forgotten. I listen to everybody again.' }; }
-    if (/^(?:do you (?:know|recogni[sz]e) (?:my voice|me)|who am i|who is (?:this|speaking|talking)|who's (?:this|speaking|talking)|is it me)$/.test(t)) { const n = this.cfg.get('userName'); return { say: this.on ? `You are ${n || 'the one I belong to'}. I know your voice.` : this.print ? 'I know your voice, but I am told to listen to everybody.' : `${n ? `I think you are ${n}, but` : ''} I do not know your voice yet. Say: learn my voice.`.trim().replace(/^i/, 'I') }; }
     return null;
+  }
+  /** Who is talking? The honest answer: what the check said about this very sentence. */
+  whose(by) {
+    const n = this.cfg.get('userName'), you = n ? `, ${n}` : '';
+    if (!this.print) return `${n ? `I think you are ${n}, but` : ''} I do not know your voice yet. Say: learn my voice.`.trim().replace(/^i/, 'I');
+    if (this.cfg.get('knowVoice') === false) return 'I know your voice, but I am told to listen to everybody.'; if (!this.on) return 'I know your voice, but I cannot check it at the moment. Until I can, I listen to everybody.';
+    if (by === 'sure') return `That was you${you}. I checked your voice just now, and I am sure.`; if (by === 'likely') return `I think that was you${you}. It was too short to be sure, but a moment ago I was.`;
+    return `You typed that${you}, so there was no voice to check. When you speak, I check every sentence.`;
   }
 }
 module.exports = { Who, visitor, LINES, YES, OPEN, dot, unit, mean, share };

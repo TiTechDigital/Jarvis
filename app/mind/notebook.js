@@ -55,7 +55,7 @@ class Notebook {
   }
   /** The talking brain did something that took more than one step. */
   async task(text, trace, reply, by) {
-    if (!this.on() || clean(text) !== text) return null; const did = trace.filter((x) => !['wait', 'recall', 'remember', 'forget', 'show', 'code_status', 'code_project', 'ask_owner'].includes(x.name)), works = did.filter((x) => x.ok && !['list_windows', 'read_window', 'look_at_screen', 'system_status', 'weather', 'clipboard'].includes(x.name)); if (works.length < 2 || works.length > 60) return null; this.sync();
+    if (!this.on() || clean(text) !== text) return null; const did = trace.filter((x) => !['wait', 'recall', 'remember', 'forget', 'show', 'code_status', 'code_project', 'ask_owner'].includes(x.name)), works = did.filter((x) => x.ok && !['list_windows', 'read_window', 'read_screen', 'look_at_screen', 'system_status', 'weather', 'clipboard'].includes(x.name)); if (works.length < 2 || works.length > 60) return null; this.sync();
     // Only what he did, never what was typed, copied or read.
     const tell = (x, n = 160) => line(x.name === 'type_text' ? x.args.what : x.name === 'clipboard' ? 'use the clipboard' : x.label || x.name.replace(/_/g, ' '), n), kin = (x) => KIN.findIndex((k) => k.includes(x.name)), how = []; for (const x of did) { const t = tell(x), l = cap(t) + (x.ok ? '' : ` (did not work: ${complaint(x.err)})`); if (how.at(-1) !== l) how.push(l); }
     const fixes = []; did.forEach((x, i) => { if (x.ok) return; const next = did.slice(i + 1).find((y) => y.ok && (y.name === x.name || (kin(x) >= 0 && kin(x) === kin(y)))); if (next) fixes.push(`${cap(tell(x, 100))} did not work (${complaint(x.err)}). This did: ${tell(next, 100)}.`); });
