@@ -12,6 +12,8 @@ function find(root) {
 // With "Use my plans only" switched on, pay-per-use access keys are left out so nothing is billed there.
 const PAID = /^(ANTHROPIC_|OPENAI_API_KEY$|CODEX_API_KEY$|META_API_KEY$)/;
 const cleanEnv = (extra = {}, planOnly = false) => { const e = { ...process.env }; for (const k of Object.keys(e)) if (/^(CLAUDECODE|CLAUDE_CODE_|ELECTRON_|CHROME_DESKTOP|LD_LIBRARY_PATH$)/.test(k) || (planOnly && PAID.test(k))) delete e[k]; return { ...e, MCP_TOOL_TIMEOUT: '900000', DISABLE_AUTOUPDATER: '1', ...extra }; };
+/** What a job used, without what was only read again from before: that part costs almost nothing. */
+const tokens = (u) => u ? (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.output_tokens || 0) : 0;
 const short = (n) => n.replace(/^mcp__pc__/, '');
 
 function explain(t) {
@@ -40,8 +42,8 @@ class Claude {
     if (this.p) return;
     const f = path.join(this.ctx.dir, 'door.json'), { door, bare } = this.ctx; fs.mkdirSync(this.ctx.work, { recursive: true });
     // Bare: only to talk with, for his lessons. No hands and no tools.
-    if (!bare)     fs.writeFileSync(f, JSON.stringify({ mcpServers: { pc: { type: 'http', url: door.url + '?for=claude', headers: door.headers } } }), { mode: 0o600 });
-    const p = this.p = spawn(this.bin, ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--system-prompt', this.ctx.persona(), ...(bare ? ['--strict-mcp-config', '--tools', ''] : ['--mcp-config', f, '--tools', 'WebSearch,WebFetch', '--allowedTools', 'mcp__pc,WebSearch,WebFetch', '--permission-prompt-tool', 'mcp__pc__ask_owner']), '--setting-sources', '', '--model', this.ctx.model('claude') || (this.ctx.pace() === 'smart' ? 'sonnet' : 'haiku'), '--effort', 'low', '--no-chrome'], { cwd: this.ctx.work, env: cleanEnv({ ...this.ctx.env, ...(this.ctx.pace() === 'smart' ? {} : { CLAUDE_CODE_DISABLE_THINKING: '1' }) }, this.ctx.planOnly()), windowsHide: true });
+    if (!bare) fs.writeFileSync(f, JSON.stringify({ mcpServers: { pc: { type: 'http', url: door.url + '?for=claude', headers: door.headers } } }), { mode: 0o600 });
+    const p = this.p = spawn(this.bin, ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--system-prompt', this.ctx.persona(), ...(bare ? ['--strict-mcp-config', ...(bare === 'web' ? ['--tools', 'WebSearch,WebFetch', '--allowedTools', 'WebSearch,WebFetch'] : ['--tools', ''])] : ['--mcp-config', f, '--tools', 'WebSearch,WebFetch', '--allowedTools', 'mcp__pc,WebSearch,WebFetch', '--permission-prompt-tool', 'mcp__pc__ask_owner']), '--setting-sources', '', '--model', this.ctx.model('claude') || (this.ctx.pace() === 'smart' ? 'sonnet' : 'haiku'), '--effort', 'low', '--no-chrome'], { cwd: this.ctx.work, env: cleanEnv({ ...this.ctx.env, ...(this.ctx.pace() === 'smart' ? {} : { CLAUDE_CODE_DISABLE_THINKING: '1' }) }, this.ctx.planOnly()), windowsHide: true });
     this.err = ''; p.stderr.on('data', (d) => { this.err = (this.err + d).slice(-2000); });
     readline.createInterface({ input: p.stdout }).on('line', (l) => { let m; try { m = JSON.parse(l); } catch { return; } this.on(m); });
     p.on('error', (e) => this.fail(e.message)); p.on('close', () => { if (this.p === p) { this.p = null; this.fail(this.err || 'it closed'); } }); p.stdin.on('error', () => {});
@@ -50,7 +52,7 @@ class Claude {
   on(m) {
     const t = this.turn; if (!t || m.parent_tool_use_id) return;
     if (m.type === 'stream_event') { const e = m.event; if (e.type === 'content_block_delta' && e.delta?.type === 'text_delta') { t.text += e.delta.text; t.onDelta(e.delta.text); } else if (e.type === 'content_block_stop' && t.text && !/\s$/.test(t.text)) { t.text += '\n'; t.onDelta('\n'); } else if (e.type === 'content_block_start' && e.content_block?.type === 'tool_use' && !e.content_block.name.startsWith('mcp__pc__')) t.onTool(/web/i.test(e.content_block.name) ? 'Search the web' : short(e.content_block.name)); }
-    if (m.type === 'result') { this.turn = null; if (t.stopped) return t.ok(t.text.trim()); if (m.is_error || m.subtype !== 'success') { const why = m.result || m.errors?.join(' ') || m.subtype; if (/limit|auth|login|401/i.test(String(why))) this.reset(); return t.no(new Error(explain(why))); } if (!t.text.trim() && m.result) t.onDelta(m.result); t.ok((t.text || m.result || '').trim()); }
+    if (m.type === 'result') { this.turn = null; this.spent = tokens(m.usage); if (t.stopped) return t.ok(t.text.trim()); if (m.is_error || m.subtype !== 'success') { const why = m.result || m.errors?.join(' ') || m.subtype; if (/limit|auth|login|401/i.test(String(why))) this.reset(); return t.no(new Error(explain(why))); } if (!t.text.trim() && m.result) t.onDelta(m.result); t.ok((t.text || m.result || '').trim()); }
   }
   /** Starts the program ahead of time, so the first question does not wait for it. */
   warm() { if (this.bin && !this.p) this.start(); }
@@ -63,4 +65,4 @@ class Claude {
   }
   reset() { const p = this.p; this.p = null; this.turn = null; try { p?.stdin.end(); p && setTimeout(() => p.exitCode === null && p.kill(), 1500); } catch {} }
 }
-module.exports = { Claude, find, cleanEnv, explain, PAID };
+module.exports = { Claude, find, cleanEnv, explain, tokens, PAID };

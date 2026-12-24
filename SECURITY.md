@@ -12,6 +12,9 @@ What protects you today:
 - Downloads are checked against fixed fingerprints before they are used.
 - His eyes are off until you switch them on, ability by ability. The picture of the camera is worked on inside his window and is never saved or sent. The AI you connected only gets words, like "one person, a cup". (Separate from this: when you say "look through the camera", one picture does go to that AI, as before.) A small light on the round Jarvis shows when the camera is on, and it is off while the screen is locked.
 - A thumb up is easily misread, so it only counts as a yes for two things that can be undone: putting files in the bin, and one look through the camera. Sending, buying, installing and everything else need your voice or a click.
+- If you teach him your voice, only you can give orders and say yes; others get answers, music and the timer. It is a help against guests and the television, not a lock: a good recording or an imitation could pass.
+- Skills from others are looked through before you see them: programs, links to other places, hidden text, orders to keep something from you, and commands that load, delete or spy. Only your click in the settings accepts one, and it is off again as soon as one of its files changes. The check cannot find everything, so read what you accept. A skill gives no new rights: whatever it asks for goes through the usual questions.
+- Claude Code may not write into his own folder, so a coding job cannot change his settings, his memory or a skill.
 - Text on screen, in files and on web pages is treated as information, not as orders. No assistant is immune to being tricked this way, so keep "Ask first" on when you work with untrusted content.
 
 What to know:

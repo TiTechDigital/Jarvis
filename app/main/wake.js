@@ -121,9 +121,11 @@ class Wakes {
     const w = this.make(a, by); if (a.sum && w.sum !== a.sum) throw new Error('The script was changed while I asked. Set it once more.'); const twin = this.list.find((x) => x.at === w.at && x.date === w.date && same(x.days, w.days) && x.script === w.script && x.do === w.do && x.ring === w.ring); if (twin) { Object.assign(twin, { on: true, sum: w.sum, say: w.say, since: w.since }); } else this.list.push(w);
     if (w.script) { delete this.no[w.sum]; this.waiting = (this.waiting || []).filter((s) => s.file !== w.script); } this.save(); await this.plan(); return twin || w;
   }
+  /** A cancelled one comes back as it was. */
+  async again(w) { if (!this.list.some((x) => x.id === w.id)) this.list.push({ ...w, since: +this.now() }); this.save(); await this.plan(); }
   /** Which one is meant: by name, by time, or the only one. */
   match(q) { const t = flat(String(q || '')); if (!t) return this.list; return this.list.filter((w) => w.id === q || w.at === q || (w.name && flat(w.name).includes(t)) || (w.script && flat(path.basename(w.script)).includes(t))); }
-  async cancel(l) { this.list = this.list.filter((w) => !l.includes(w)); this.save(); await this.plan(); return l.length; }
+  async cancel(l, undoing) { if (l.length && !undoing) this.past?.({ what: `cancelled ${l.length === 1 ? 'a wake-up' : l.length + ' wake-ups'}`, back: `${l.length === 1 ? 'The wake-up is' : 'The wake-ups are'} set again.`, ways: l.map((w) => ({ do: 'wake', w: { ...w } })) }); this.list = this.list.filter((w) => !l.includes(w)); this.save(); await this.plan(); return l.length; }
   async turn(id, on) { const w = this.list.find((x) => x.id === id); if (!w) return; w.on = on; w.since = +this.now(); if (on && w.script) w.sum = this.check(w.script); this.save(); await this.plan(); }
 
   // ---- scripts Claude or you put into his folder ------------------------------------------------

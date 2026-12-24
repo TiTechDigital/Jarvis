@@ -5,6 +5,16 @@ On first start he downloads his voice and hearing once, about 620 MB with Robert
 
 The program is now called **TiJarvis**. The one you talk to is still Jarvis: say "Jarvis", as before. An update keeps your name, settings, voices and notes.
 
+## New in 1.7.0
+
+- **Missions.** Say something big once: "Build a website for my pizza shop." He makes a plan, asks what he has to know, and after your yes Claude builds it step by step. After each step he opens the result himself and looks for mistakes, and lets Claude repair them. You see all of it on a screen of its own, and can pause it, skip a step or add something. When a mission has used about 500 thousand tokens he asks before he goes on; you can change that.
+- **Plans he uses again.** A plan that worked is kept. The next website starts from it, without paying for the planning again.
+- **Better orders for Claude.** He writes down for Claude what it is for, how it should look and when it is done, asks at most one question when something important is missing, and remembers what you had to correct.
+- **"Undo that."** He takes back files he moved, renamed, replaced or put in the bin, sound and brightness, timers and wake-ups, what he remembered, and what Claude changed in a project. The old state stays on your computer for seven days. Messages that were sent cannot be taken back.
+- **He knows your voice.** Read him five sentences, and from then on only you can say yes or give orders. Guests may ask questions, play music and use the timer. It needs one download of 40 MB, and your voice stays on your computer. It is no lock: a good recording of you could still fool him.
+- **Skills from others.** A skill is a guide that shows him and Claude how to do something well. Give him a link from GitHub, a folder or a file. He looks through it and shows you what is inside and what looks suspicious, and he uses it only after your click. If a file of it changes later, it is off until you have looked again.
+- **Claude's coding can no longer change his own folder**, where his memory, your settings and the skills are.
+
 ## New in 1.6.0
 
 - **He wakes up by himself.** "Wake me up at 7." "Wake up at 3 at night and run the backup script." "Every day at 8 open Gmail." He gets the computer out of sleep, does it, and lets it sleep again when nobody is there. An alarm rings until you answer, and "five more minutes" works. Everything is in Settings, Wake-ups. A computer that is shut down completely cannot be woken.

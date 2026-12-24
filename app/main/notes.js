@@ -19,11 +19,14 @@ class Notes {
     const d = new Date(), clean = (t) => String(t).replace(/\s*\n\s*/g, ' ').trim();
     this.write(path.join(this.dir, 'History', day(d) + '.md'), `# ${day(d)}\n`, `\n## ${time(d)}\n**You:** ${clean(said)}\n${did.length ? `**Done:** ${did.map(clean).join('; ')}\n` : ''}**Reply:** ${clean(reply) || '(nothing said)'}\n`);
   }
-  remember(fact) { this.write(this.memoryFile, '# Memory\n\nWhat I know about you. Edit or delete anything here.\n\n', `- ${fact.replace(/\s*\n\s*/g, ' ').trim()} (${day()})\n`); }
+  remember(fact) { const l = `- ${fact.replace(/\s*\n\s*/g, ' ').trim()} (${day()})`; this.lines([l]); this.past?.({ what: 'remembered something about you', back: 'I have forgotten it again.', ways: [{ do: 'fact', line: l }], mem: true }); }
+  /** Exact lines of the memory: written again, or taken out. */
+  lines(l) { this.write(this.memoryFile, '# Memory\n\nWhat I know about you. Edit or delete anything here.\n\n', l.map((x) => x + '\n').join('')); }
+  unline(line) { let t; try { t = fs.readFileSync(this.memoryFile, 'utf8').split('\n'); } catch { return false; } const i = t.lastIndexOf(line); if (i < 0) return false; t.splice(i, 1); fs.writeFileSync(this.memoryFile, t.join('\n')); return true; }
   facts() { try { return fs.readFileSync(this.memoryFile, 'utf8').split('\n').filter((l) => /^\s*[-*] /.test(l)).map((l) => l.replace(/^\s*[-*] /, '').trim()); } catch { return []; } }
   forget(what) {
     const q = flat(what).split(' ').filter((w) => w && !STOP.has(w)); if (!q.length) return []; let t; try { t = fs.readFileSync(this.memoryFile, 'utf8'); } catch { return []; } const gone = [];
-    fs.writeFileSync(this.memoryFile, t.split('\n').filter((l) => { const hit = /^\s*[-*] /.test(l) && q.every((w) => flat(l).includes(w)); if (hit) gone.push(l.replace(/^\s*[-*] /, '')); return !hit; }).join('\n')); return gone;
+    fs.writeFileSync(this.memoryFile, t.split('\n').filter((l) => { const hit = /^\s*[-*] /.test(l) && q.every((w) => flat(l).includes(w)); if (hit) gone.push(l.replace(/^\s*[-*] /, '')); return !hit; }).join('\n')); if (gone.length) this.past?.({ what: `forgot ${gone.length === 1 ? 'something' : gone.length + ' things'} about you`, back: 'I know it again.', ways: [{ do: 'facts', lines: gone.map((x) => `- ${x}`) }], mem: true }); return gone;
   }
   /** Best few matching notes, newest first when equal. Kept short on purpose. */
   search(query, limit = 6) {
