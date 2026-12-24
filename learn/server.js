@@ -47,7 +47,7 @@ function makeServer({ db, address = () => '', now = () => Date.now(), log = () =
         if (!give) return say(200, { forgot: await db.forget(l) }); const now1 = l.filter((x) => pace.first(w, x[0], x[1])), later = l.filter((x) => !now1.includes(x)).map((x) => x[0]); return say(200, { took: now1.length ? await db.give(now1) : 0, later });
       }
       return say(p === '/lessons' || p === '/forget' || p === '/numbers' ? 405 : 404, { error: 'nothing here' });
-    } catch (e) { log(`${request.method}: ${e.code || e.name || 'error'}`); return say(503, { error: 'not now' }); }   // never what was sent, and never from where
+    } catch (e) { log(`${request.method}: ${e.code || e.name || 'error'}${e.why ? `, ${e.why}` : ''}`); return say(503, { error: 'not now' }); }   // never what was sent, and never from where. A reason comes only from the sign-in, before the database has seen a line
   };
 }
 
@@ -74,7 +74,7 @@ const neon = (address, get = fetch) => {
   const u = new URL(address), at = `https://${u.hostname.replace(/^[^.]+\./, 'api.')}/sql`;
   return calls(async (sql, ...params) => {
     const r = await get(at, { method: 'POST', headers: { 'content-type': 'application/json', 'Neon-Connection-String': u.href, 'Neon-Raw-Text-Output': 'true', 'Neon-Array-Mode': 'true' }, body: JSON.stringify({ queries: [...DOOR.map((query) => ({ query, params: [] })), { query: sql, params }] }), signal: AbortSignal.timeout(12000) });
-    if (!r.ok) { const e = new Error('the database said no'); e.code = r.status === 400 ? (await r.json().catch(() => ({}))).code || 400 : r.status; throw e; } return JSON.parse((await r.json()).results.at(-1).rows[0][0]);
+    if (!r.ok) { const x = await r.json().catch(() => ({})), e = new Error('the database said no'); e.code = x?.code || r.status; if (!x?.code) e.why = String(x?.message || '').slice(0, 100); throw e; } return JSON.parse((await r.json()).results.at(-1).rows[0][0]);
   });
 };
 module.exports = { makeServer, memory, postgres, neon, valid, Pace };
