@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, shell, clipboard, dialog, globalShortcut, Tray, Menu, nativeImage, desktopCapturer, screen, utilityProcess, MessageChannelMain, session, net, powerMonitor, powerSaveBlocker, Notification } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, clipboard, dialog, globalShortcut, Tray, Menu, nativeImage, desktopCapturer, screen, utilityProcess, MessageChannelMain, session, net, powerMonitor, safeStorage, powerSaveBlocker, Notification } = require('electron');
 const fs = require('fs'), path = require('path'), os = require('os');
 const ROOT = path.join(__dirname, '..'), WIN = process.platform === 'win32';
 // The product is TiJarvis, the one who talks is Jarvis. His folder keeps its old name, so nobody loses settings, voices or what he learned.
@@ -23,7 +23,7 @@ const cfg = new Config(DIR), back = cfg.get('updating'), woken = process.argv.in
 const vault = () => findVault(app.getPath('appData')) || findVault(path.join(os.homedir(), '.var', 'app', 'md.obsidian.Obsidian', 'config'));
 if (!cfg.get('notesDir') && vault()) cfg.set({ notesDir: path.join(vault(), 'Jarvis') });
 const notesDir = () => cfg.get('notesDir') || path.join(app.getPath('documents'), 'Jarvis notes'), notes = new Notes(notesDir(), cfg.get('history'));
-let win = null, badge = null, edge = null, micNow = null, tray = null, ears = null, hands, tools, door, core, coder, brains, mind, notebook, projects, eyes, study, tune, update, morning, wakes, undo, briefs, missions, who, skills, whatsnew, together, sharing, sky, jobs, first, again, phone, night, meeting, quitting = false;
+let home = null, win = null, badge = null, edge = null, micNow = null, tray = null, ears = null, hands, tools, door, core, coder, brains, mind, notebook, projects, eyes, study, tune, update, morning, wakes, undo, briefs, missions, who, skills, whatsnew, together, sharing, sky, jobs, first, again, phone, night, meeting, quitting = false;
 const ui = (m) => { phone?.hear(m); if (m.t === 'card' && unseen()) toShow = true; for (const w of [win, ...(badge?.windows || [])]) if (w && !w.isDestroyed()) w.webContents.send('ui', m); };
 const ready = { ears: false, voice: false };
 
@@ -358,6 +358,14 @@ function makeMeeting() {
   tools.list.push(meeting.tool());
 }
 
+// ---- your home ------------------------------------------------------------------------------
+function makeHome() {
+  // The keys of your lights and televisions lie in the computer's own safe, where there is one.
+  const { Home } = require('./home'), safe = () => { try { return safeStorage.isEncryptionAvailable(); } catch { return false; } };
+  home = core.home = new Home({ dir: DIR, core, log, ui, page: () => ui({ t: 'open', page: 'home' }), browser: (u) => shell.openExternal(u), seal: (s) => (safe() ? 's:' + safeStorage.encryptString(s).toString('base64') : 'p:' + s), unseal: (s) => (s.startsWith('s:') ? safeStorage.decryptString(Buffer.from(s.slice(2), 'base64')) : s.slice(2)) });
+  tools.list.push(home.tool()); if (home.hubs.length) setTimeout(() => home.things(true).catch(() => {}), 9000);
+}
+
 // ---- the night shift -----------------------------------------------------------------------
 function makeNight() {
   // What his own hands do counts as nobody being there, only what comes later is you.
@@ -448,7 +456,7 @@ app.whenReady().then(async () => {
   const { Study, teacher } = require('../mind/study'); study = mind.study = new Study({ teachers: makeTeachers(teacher), ready: (b) => !!brains?.info[b]?.ready, notebook, store: { get: () => cfg.get('study'), set: (v) => cfg.set({ study: v }) }, ui, log, on: learning, auto: () => cfg.get('studyAlone') !== false, name: () => cfg.get('wake'),
     finished: (n, why) => { if (core.busy || core.speaking) return ui({ t: 'noted', title: n?.title || '' }); core.say(n ? `I learned something: ${n.title}. It is in my notebook.` : `The lesson did not work. ${why}`); } });
   setInterval(() => { if (!core.busy && !core.speaking && study.due()) study.alone().catch((e) => log('study: ' + e.message)); }, 30000);
-  brains = core.brains = makeBrains(); makeMissions(); makeNight(); makeMeeting(); makeWho(); core.quickCtx = { call: (n, a, f) => core.useTool(n, a, f), tools, cfg, hands, notes, timers, setBrain: (b) => brains.set(b), renew: () => setTimeout(() => brains.renew(), 1500) };
+  brains = core.brains = makeBrains(); makeMissions(); makeNight(); makeMeeting(); makeHome(); makeWho(); core.quickCtx = { call: (n, a, f) => core.useTool(n, a, f), tools, cfg, hands, notes, timers, setBrain: (b) => brains.set(b), renew: () => setTimeout(() => brains.renew(), 1500) };
   const useTool = core.useTool.bind(core); core.useTool = async (n, a, f, g) => { driving = DRIVE.has(n); if (driving) { while (core.asking) await new Promise((k) => setTimeout(k, 150)); if (stepAside()) await new Promise((k) => setTimeout(k, 320)); } return useTool(n, a, f, g); };   // nothing is clicked or typed while a question to you is open
   core.on('hands', handsOn); core.on('control', rule); if (hands.admin) hands.admin.gone = () => rule(false); if (!woken) setTimeout(() => rule(), 4000);
   core.on('state', (st) => { if ((st === 'idle' || st === 'listening') && toShow && !core.busy) { toShow = false; if (win?.isMinimized()) win.restore(); else win?.showInactive(); } if (badge) { badge.asking = st === 'asking'; badge.see(); } else if (st === 'asking') { if (win?.isMinimized()) win.restore(); win?.show(); } sign(); });
@@ -485,6 +493,7 @@ on('update', async (what) => { if (what === 'look') await update.check().catch((
 on('morning', async (what) => { if (what === 'hear') { morning.talk(); return {}; } const l = calendar.links(cfg.get('calendars')); return l.length ? calendar.day(l, page) : { list: [], bad: 0, why: '', none: true }; });
 on('meeting', async (what, a, b) => { let msg = ''; try { if (what === 'start') msg = (await meeting.start()).say; else if (what === 'begin') { if (meeting.stage === 'ask') meeting.everybody(); } else if (what === 'cancel') { if (['get', 'ask', 'fail'].includes(meeting.stage)) { core.hush(); meeting.stop0(); } } else if (what === 'end') meeting.end(); else if (what === 'off') meeting.order('pause'); else if (what === 'go') meeting.order('go on'); else if (what === 'forget') meeting.order('forget that'); else if (what === 'name') meeting.name(String(a), String(b)); else if (what === 'drop') meeting.drop(String(a));
   else if (what === 'look') meeting.look(String(a)); else if (what === 'sum') meeting.sum(String(a)); else if (what === 'remove') await meeting.remove(String(a)); else if (what === 'open') { const m = meeting.list.find((x) => x.id === a); if (m?.file && fs.existsSync(m.file)) await shell.openPath(m.file); else msg = 'The file is not there any more.'; } else if (what === 'folder') { fs.mkdirSync(meeting.folder(), { recursive: true }); await shell.openPath(meeting.folder()); } else if (what === 'copy') { const m = meeting.list.find((x) => x.id === a); if (m) clipboard.writeText(meeting.text(m, false)); msg = 'Copied.'; } } catch (e) { msg = String(e.message || e); } return { ...meeting.view(), msg }; });
+on('home', async (what, a, b) => { const S = home.state; if (what === 'look') await home.look(); else if (what === 'connect') home.connect(typeof a === 'string' ? a.slice(0, 200) : S.found[a]); else if (what === 'cancel') home.cancel(); else if (what === 'remove') home.remove(String(a)); else if (what === 'set') { const w = {}; for (const k of ['on', 'level', 'temp']) if (b && b[k] !== undefined) w[k] = k === 'on' ? !!b[k] : +b[k]; await home.press(String(a), w); } else if (home.hubs.length) home.things(true).catch(() => {}); return home.view(); });
 on('night', async (what, a, b, c) => { let msg = ''; if (what === 'add') msg = (await night.add(String(a || ''))).say; else if (what === 'drop') night.drop(String(a)); else if (what === 'decide') await night.decide(String(a), +b, c === true); else if (what === 'show') await night.show(String(a)).catch((e) => { msg = String(e.message || e); }); else if (what === 'stop') night.stop(); else if (what === 'now') msg = (await night.command('start the night shift')).say; else if (what === 'seen') { if (night.d.last?.to && !night.d.last.told) { night.d.last.told = true; night.save(); } } return { ...night.view(), msg }; });
 on('wakes', async (what, a, b, c) => { try {
   if (what === 'add') await wakes.add({ at: a.at, days: a.days, date: a.date, ring: !!a.ring, do: a.do, say: a.say }, 'you'); else if (what === 'cancel') await wakes.cancel(wakes.list.filter((w) => w.id === a)); else if (what === 'turn') await wakes.turn(a, !!b); else if (what === 'run') { const w = wakes.list.find((x) => x.id === a); if (w) wakes.go(w); }
