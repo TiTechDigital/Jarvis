@@ -34,12 +34,14 @@ class Sky {
   get city() { return String(this.store.get('city') || '').trim(); }
   get on() { return this.store.get('sky') !== false; }
   get place() { const p = this.store.get('skyAt'); return p && p.city === this.city && Number.isFinite(p.lat) && Number.isFinite(p.lon) ? p : null; }
+  /** Where a city is on the map, rounded to about a kilometre. */
+  async find(city) { const r = (await this.json(`https://geocoding-api.open-meteo.com/v1/search?count=1&name=${encodeURIComponent(city)}`)).results?.[0]; return r ? { city, name: String(r.name || city).slice(0, 60), lat: Math.round(r.latitude * 100) / 100, lon: Math.round(r.longitude * 100) / 100, zone: zone(r.timezone) } : null; }
   /** Every minute, and at once when his window opens or the city changes. */
   async tick() {
     const now = this.now(), city = this.city; if (city !== this.last) { this.last = city; this.tried = this.fails = 0; this.missing = ''; this.w = null; this.busy = null; } this.send(this.view());
     if (!this.on || !city || !this.seen() || this.busy || this.missing || (this.w && now - this.w.at < 10 * MIN) || now - this.tried < Math.min(30, 2 ** this.fails) * MIN * (this.fails ? 1 : 0)) return; const mine = this.busy = {}, live = () => this.busy === mine && this.city === city; this.tried = now;
     try {
-      let p = this.place; if (!p) { const r = (await this.json(`https://geocoding-api.open-meteo.com/v1/search?count=1&name=${encodeURIComponent(city)}`)).results?.[0]; if (!live()) return; if (!r) { this.missing = city; return; } p = { city, name: String(r.name || city).slice(0, 60), lat: Math.round(r.latitude * 100) / 100, lon: Math.round(r.longitude * 100) / 100, zone: zone(r.timezone) }; this.store.set({ skyAt: p }); this.send(this.view()); }
+      let p = this.place; if (!p) { p = await this.find(city); if (!live()) return; if (!p) { this.missing = city; return; } this.store.set({ skyAt: p }); this.send(this.view()); }
       const c = (await this.json(`https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&current=temperature_2m,apparent_temperature,weather_code,cloud_cover,wind_speed_10m`)).current; if (!live() || !this.on) return; if (!Number.isFinite(c?.weather_code)) throw new Error('no weather in the answer');
       this.w = { at: this.now(), code: c.weather_code, cover: c.cloud_cover, temp: c.temperature_2m, feels: Number.isFinite(c.apparent_temperature) ? c.apparent_temperature : c.temperature_2m, wind: c.wind_speed_10m || 0 }; this.fails = 0;
     } catch (e) { if (live()) { this.fails++; this.log(`sky: ${e.message}`); } } finally { if (this.busy === mine) { this.busy = null; this.send(this.view()); } }

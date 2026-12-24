@@ -13,8 +13,8 @@ class Sharing {
   constructor(o) { Object.assign(this, { store: null, core: null, ui() {}, log() {}, front() {}, page() {}, now: () => Date.now() }, o); this.on = false; }
   view() { const { store, together } = this, v = together.view(); return { ...v, on: this.on, asked: typeof store.get('share') === 'boolean', since: store.get('shareAt') || '' }; }
   tell(m = {}) { this.ui({ t: 'sharing', view: this.view(), ...m }); }
-  /** He asks once, when he has something to share. Closed without an answer, he asks again after a week, and after the third time never by himself. */
-  get due() { const a = this.store.get('shareAsked') || {}; return this.together.due && Object.keys(this.together.own).length >= 3 && !!this.store.get('setupDone') && !this.on && (a.n || 0) < 3 && this.now() - (a.at || 0) > 7 * DAY; }
+  /** He asks everybody once, right at the start: after he was set up, or after the update that brought it. Closed without an answer, he asks again after a week, and after the third time never by himself. */
+  get due() { const a = this.store.get('shareAsked') || {}; return this.together.due && !!this.store.get('setupDone') && !this.on && (a.n || 0) < 3 && this.now() - (a.at || 0) > 7 * DAY; }
   /** The page says it is a good moment, or you asked for it yourself. */
   async open(self) {
     if (!this.together.ask || this.on || (self && !this.due)) return; this.on = true; if (self) { const a = this.store.get('shareAsked') || {}; this.store.set({ shareAsked: { n: (a.n || 0) + 1, at: this.now() } }); } else this.front();

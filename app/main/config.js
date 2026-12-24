@@ -54,6 +54,8 @@ const DEFAULTS = {
   shareAsked: {},            // how often he asked, and when
   useShared: true,           // he uses what works for the others
   studyAlone: true,          // asks them by himself when something did not work
+  first: {},                 // what he may say by himself, see first.js. Empty means everything
+  again: null,               // true: he remembers what you have open. Off until you say yes
   place: {},                 // where you opened things last: web player or app, and what plays your music
   services: null,            // filled from hands/services.js on first start
   notes: [],                 // things you asked him to remember

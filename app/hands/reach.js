@@ -101,10 +101,10 @@ module.exports = ({ hands, cfg, shell, hasApp, launch, real = async (p) => ({ px
     if (name) { const n = flat(name).replace(/ (field|box|bar|input)$/, ''); if (/^search$/.test(n)) { const s = own.find((i) => SEARCH.test(i.name || '')); if (s) return s; } const hit = pick(own, n); return hit || (own.length === 1 ? own[0] : null); }
     return own.find((i) => i.focused) || (own.length === 1 ? own[0] : own.length ? own.sort((a, b) => b.at[1] - a.at[1]).find((i) => /messag|ask|chat|reply|write|scriv|rispond|chiedi|comment|text|shkruaj/i.test(i.name || '')) || null : null);
   }
-  async function write({ field: name, text, enter }, check) {
+  async function write({ field: name, text, enter, replace }, check) {
     const t = turn(); let f = null, any = false; for (let k = 0; k < 4 && !f; k++) { if (k) await sleep(400); same(t); const items = (await read(undefined, { all: k > 1 }).catch(() => ({ items: [] }))).items || []; if (items.some((i) => i.kind === 'password field' && i.focused)) throw new Error('That is a password box. The owner has to type it.'); any ||= items.length > 0; f = field(items, name); if (!name && k) break; }
     if (name && !f) throw new Error(`I see no field called "${name}" in this window.`);
-    if (f) { if (!f.focused) { await show(f); if (f.at && hands.glide) await hands.glide(await real(f.at)).catch(() => {}); const r = await hands.item(f.id, 'focus').catch(() => null); if (!r?.done) await press(f); await sleep(130); } if (/^search$/i.test(name || '') && f.value) await hands.keys(['ctrl', 'a']); }
+    if (f) { if (!f.focused) { await show(f); if (f.at && hands.glide) await hands.glide(await real(f.at)).catch(() => {}); const r = await hands.item(f.id, 'focus').catch(() => null); if (!r?.done) await press(f); await sleep(130); } if ((replace || /^search$/i.test(name || '')) && f.value) await hands.keys(['ctrl', 'a']); }
     await check(); same(t); await hands.type(text); if (enter) { await sleep(60); await hands.keys(['enter']); } return f?.name || '';
   }
   return { play, write, locate, press, opened, isWeb, go, pick, field, starter, film };

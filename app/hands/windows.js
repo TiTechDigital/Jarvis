@@ -17,7 +17,7 @@ function line(write) {
 }
 const read = (from, each) => readline.createInterface({ input: from }).on('error', () => {}).on('line', (l) => { let m; try { m = JSON.parse(l); } catch { return; } each(m); });
 // What needs the same rights as the window it is meant for. Windows ignores a click from below.
-const ABOVE = new Set(['move', 'glide', 'click', 'press', 'drag', 'scroll', 'type', 'keys', 'read', 'act', 'windowDo', 'focused']);
+const ABOVE = new Set(['move', 'glide', 'click', 'press', 'drag', 'scroll', 'type', 'keys', 'read', 'act', 'windowDo', 'focused', 'watch', 'watched']);
 
 /**
  * Administrator rights. Windows asks you one time, and that yes nobody can press for you. From then on a second host.ps1
@@ -64,6 +64,7 @@ module.exports = function windows({ resources, shell }) {
     os: 'windows', name: `Windows ${os.release()}`, shell: 'PowerShell', wayland: false, start, ask,
     // The list you have is used at once. A fresh one is fetched behind it, so opening never waits for it.
     async listApps() { if ((!apps || Date.now() - appsAt > 300000) && !getting) getting = ask('apps', {}, 30000).then((l) => { apps = l.map((a) => ({ ...a, words: '' })); appsAt = Date.now(); }).finally(() => { getting = null; }); if (!apps) await getting; else getting?.catch(() => {}); return apps; },
+    quiet: async () => { const r = await ask('quiet', {}, 8000), own = path.win32.basename(process.execPath).toLowerCase(); return { state: r.state || '', mics: [r.mics || []].flat().filter((m) => path.win32.basename(String(m)).toLowerCase() !== own) }; },
     admin, asks: () => ask('asks', {}, 4000).catch(() => false), openAs: (file) => above('start', { path: file }, 30000),
     launch: (app, high) => high ? above('start', { id: app.id }, 30000) : new Promise((ok, no) => { const c = spawn(path.join(ROOT, 'explorer.exe'), ['shell:AppsFolder\\' + app.id], { detached: true, stdio: 'ignore' }); c.on('error', no); c.on('spawn', () => { c.unref(); ok(); }); }),
     windows: async () => ((await ask('windows')) || []).map((w) => ({ id: String(w.id), title: w.title, app: w.app, pid: w.pid, active: w.active, minimized: w.minimized, rect: [w.x, w.y, w.w, w.h] })),
@@ -78,6 +79,7 @@ module.exports = function windows({ resources, shell }) {
     },
     keys: (list) => ask('keys', { vks: list.map(vk) }), type: (text) => ask('type', { text }, 60000), screenshot: async () => null,
     readWindow: (window, o = {}) => ask('read', { window, limit: o.limit || 140, mine: process.pid, ...(o.kinds ? { kinds: o.kinds } : {}), ...Object.fromEntries(['all', 'rest', 'boxes', 'aside'].filter((k) => o[k]).map((k) => [k, true])) }), glide: (p) => ask('glide', { x: Math.round(p.px[0]), y: Math.round(p.px[1]) }), item: (id, what) => ask('act', { id, do: what }), focused: () => ask('focused', {}, 4000).catch(() => ({ secret: false })),
+    watch: (on) => ask('watch', { on, mine: process.pid }, 30000), watched: async () => (await ask('watched')) || [],   // "watch me once", see watch.cs
     volume: { get: () => ask('volumeGet'), set: (level) => ask('volumeSet', { level }), mute: (on) => ask('mute', { on }) },
     media: (a) => ask('keys', { vks: [{ play: 0xB3, pause: 0xB3, toggle: 0xB3, next: 0xB0, previous: 0xB1, stop: 0xB2 }[a]] }), nowPlaying: async () => '',
     settings: (p) => shell.openExternal('ms-settings:' + p.win), setting: async (what, on) => (await ask('setting', { what, ...(on === undefined ? {} : { on }) }, 20000)).was,

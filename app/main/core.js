@@ -167,7 +167,7 @@ class Core extends EventEmitter {
     const f = fullControl(text); if (f !== null && !(f === false && !this.full && autoAccept(text) === false)) return { how: 'simple', ...await this.whole(f) };
     if (this.full && autoAccept(text)) return { how: 'simple', say: 'You have given me full control, so I accept everything already.' };
     if (this.always(text)) return { how: 'simple', say: this.cfg.get('autoAccept') ? 'Good. From now on I accept what Claude needs for coding, PowerShell too. I still ask when something could be deleted or published.' : 'Good. From now on I ask you again.' };
-    if (M?.memory.exact(text)?.from !== 'you') { for (const k of ['who', 'undo', 'missions', 'morning', 'wakes', 'skills', 'news', 'tune', 'sharing', 'sky']) { const x = await (k === 'who' ? this.who?.command(text, run?.by) : this[k]?.command(text)); if (x) return { how: 'simple', ...x }; } const x = computer.command(text, ctx.hands) || await this.update?.command(text); if (x) return { how: 'simple', ...x }; }
+    if (M?.memory.exact(text)?.from !== 'you') { for (const k of ['who', 'jobs', 'undo', 'missions', 'morning', 'wakes', 'skills', 'news', 'tune', 'sharing', 'sky', 'first', 'again']) { const x = await (k === 'who' ? this.who?.command(text, run?.by) : this[k]?.command(text)); if (x) return { how: 'simple', ...x }; } const x = computer.command(text, ctx.hands) || await this.update?.command(text); if (x) return { how: 'simple', ...x }; }
     if (M) { const c = await M.command(text, act); if (c || !alive()) return c && { how: 'simple', ...c }; }
     // Work on the screen in plain words comes before what he picked up by watching: only a phrase you taught him yourself counts more.
     if (M?.memory.exact(text)?.from !== 'you' && !M?.memory.isWrong(text)) { const p = hand(text, (n) => findService(this.cfg.get('services') || [], n), ctx.hands); if (p && M) { const r = await act(p); if (r || !alive()) return r && done(p, p.quiet && !/leave it/.test(r.say || '') ? { say: '', quiet: true } : r, 'simple'); const x = this.trace.findLast((y) => !y.ok); if (x) this.tried = { what: x.label, err: x.err }; return null; } }
@@ -246,7 +246,7 @@ class Core extends EventEmitter {
   answer(yes) { const q = this.asking; if (!q) return; clearTimeout(q.timer); this.asking = null; this.hush(); this.set(this.busy ? 'thinking' : 'idle'); this.ui({ t: 'answered', yes: !!yes }); q.ok(yes); }
 
   stopAll(quietly) {
-    if (!quietly) this.wakes?.ringing?.('up');
+    if (!quietly) { this.wakes?.ringing?.('up'); this.jobs?.halt(); }
     this.run = null; this.busy = false; this.after = null; clearTimeout(this.filler); this.halted = true; clearTimeout(this.halt); this.halt = setTimeout(() => { this.halted = false; }, quietly ? 50 : 1500); this.pieces = []; clearTimeout(this.settle); this.awake = 0; if (this.asking) this.answer(false); this.hush(); this.brains.stop(); if (!quietly) { this.set('stopped'); setTimeout(() => this.state === 'stopped' && this.rest(), 1100); }
   }
 

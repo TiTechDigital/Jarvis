@@ -82,14 +82,20 @@ t('when something breaks, the server says nothing about it, and what arrives her
   const lines = [], h = makeServer({ db: { sure: async () => { throw new Error('password authentication failed for anna'); } }, log: (l) => lines.push(l) }), r = await h(new Request('http://x/lessons')); a.equal(r.status, 503); a.ok(!/anna|password/.test(await r.text() + lines.join()));
   const w = world(), pc = w.pc(1); pc.took([[K, 5, 90], ['run/format-c', 9, 100], [K, 'x', 1], ['way/windows/spotify/search/alt+f4', 9, 100], 'x', null, { a: 1 }]); a.deepEqual(pc.got.list, [[K, 5, 90]]); pc.ask = async () => ({ lessons: 'x' }); await pc.get(); a.equal(pc.got.list.length, 1); fs.writeFileSync(pc.file, '{broken'); a.deepEqual(new Together({ file: pc.file, store: pc.store }).own, {});
 });
-t('the database is made from the same word lists', () => { a.equal(fs.readFileSync(path.join(__dirname, '../learn/schema.sql'), 'utf8').replace(/\r\n/g, '\n'), SQL); a.ok(!/grant (?:select|insert|update|delete|all)/i.test(SQL)); });
+t('the database is made from the same word lists', () => { a.equal(fs.readFileSync(path.join(__dirname, '../learn/schema.sql'), 'utf8').replace(/\r\n/g, '\n'), SQL); a.ok(!/grant (?:select|insert|update|delete|all)/i.test(SQL)); a.equal(fs.readFileSync(path.join(__dirname, '../learn/words.json'), 'utf8').replace(/\r\n/g, '\n'), require('../learn/schema').LISTS, 'npm run schema was forgotten'); });
+t('the server reaches its database without any package, and what goes wrong there stays there', async () => {
+  const { neon } = require('../learn/server'), got = []; let answer = () => Response.json({ results: [{ rows: [] }, { rows: [['{"ok":1}']] }] }); const db = neon('postgresql://door:secret@ep-one-two.eu-central-1.aws.neon.tech/lessons?sslmode=require', async (u, o) => { got.push([u, o]); return answer(); });
+  a.deepEqual(await db.sure(), { ok: 1 }); const [u, o] = got[0], body = JSON.parse(o.body); a.equal(u, 'https://api.eu-central-1.aws.neon.tech/sql'); a.ok(!u.includes('secret')); a.ok(body.queries.length > 1); a.ok(body.queries.every((q) => Array.isArray(q.params)), 'values never stand inside the query');
+  answer = () => Response.json({ code: '23514', message: 'row (anna, secret) refused' }, { status: 400 }); await a.rejects(db.sure(), (e) => e.code === '23514' && !/anna|secret/.test(e.message)); answer = () => new Response('x', { status: 503 }); await a.rejects(db.sure(), (e) => e.code === 503);
+});
+t('the program knows one secure address, and asks nobody without one', () => { const { lessons } = require('../app/package.json'); a.match(lessons, /^https:\/\/[\w.-]+$/); });
 
 // ---- the question --------------------------------------------------------------------------------
 function asking(set = {}) {
   const w = world(), pc = w.pc(1, { setupDone: true, ...set }), said = [], ui = []; const core = { guide: null, tell: async (s) => { said.push(s); return true; }, rest() {}, hush() {}, stopAll() {}, take: (x) => said.push('TAKE ' + x), from: () => ({}) }; const s = new Sharing({ together: pc, store: pc.store, core, ui: (m) => ui.push(m), now: w.now, page: (p) => ui.push({ page: p }) }); return { w, pc, s, said, ui, core };
 }
-t('he asks once he has something to share, and only a button counts', async () => {
-  const { w, pc, s, said, core } = asking({ control: 'all', autoAccept: true }); a.equal(s.due, false); for (const x of [K, 'open/windows/gmail/web', 'open/windows/netflix/web']) pc.saw(x); a.equal(s.due, true); await s.open(true); a.deepEqual(said, [ASK]); a.ok(s.on); a.equal(pc.set.share, null);
+t('he asks everybody once at the start, and only a button counts', async () => {
+  const { w, pc, s, said, core } = asking({ control: 'all', autoAccept: true }); a.equal(s.due, true); pc.set.setupDone = false; a.equal(s.due, false, 'first he is set up'); pc.set.setupDone = true; await s.open(true); a.deepEqual(said, [ASK]); a.ok(s.on); a.equal(pc.set.share, null);
   for (const x of ['yes', 'yes share it', 'share what you learn', 'okay']) core.guide(x, false, null); a.equal(pc.set.share, null); a.ok(s.on); a.match(said.at(-1), /press one of the two buttons/); core.guide('later'); a.equal(s.on, false); a.equal(core.guide, null); a.equal(s.due, false); w.at += 8 * DAY; a.equal(s.due, true);
   for (let i = 0; i < 2; i++) { await s.open(true); s.close(); w.at += 8 * DAY; } a.equal(s.due, false, 'never a fourth time'); await s.open(); a.ok(s.on, 'you can still ask for it'); await s.answer(true); a.equal(pc.set.share, true); a.ok(pc.set.shareAt); a.equal(s.due, false); await s.answer('yes'); a.equal(pc.set.share, false, 'only a real yes is a yes');
 });
