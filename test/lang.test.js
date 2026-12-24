@@ -15,7 +15,7 @@ t('sentences are turned over whole, piece by piece, and never half', () => {
 });
 
 t('what he says is in his language', () => {
-  const L = { 'The TV is on.': ['TV: acceso.', 'TV: ndezur.'], 'It is paused.': ['È in pausa.', 'Është në pauzë.'], 'Good. I wake up every day at 6:00.': ['Bene. Mi sveglio ogni giorno alle 6:00.', 'Mirë. Zgjohem çdo ditë në 6:00.'],
+  const L = { 'The TV is on.': ['TV: acceso.', 'TV: ndezur.'], 'It is paused.': ['È in pausa.', 'Është në pauzë.'], 'Good. I wake up every day at 6:00.': ['Bene. Mi sveglio ogni giorno alle 6:00.', 'Mirë. Zgjohem çdo ditë në orën 6:00.'],
     'I see you, sitting in front of me. Around you I see a phone, two chairs and a cup.': ['Ti vedo, davanti a me. Intorno a te vedo un telefono, due sedie e una tazza.', 'Të shoh, përballë meje. Rreth teje shoh një telefon, dy karrige dhe një filxhan.'],
     'The notes are ready. One decision, and three things to do. Marco has two and Anna has one.': ['Gli appunti sono pronti. Una decisione e tre cose da fare. Marco ne ha due e Anna ne ha una.', 'Shënimet janë gati. Një vendim dhe tre gjëra për të bërë. Marco ka dy dhe Anna ka një.'] };
   let n = 0; each((c) => { for (const [en, l] of Object.entries(L)) a.equal(lang.tr(en), l[n], c); n++; }); a.equal(lang.tr('It is paused.'), 'It is paused.');

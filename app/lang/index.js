@@ -30,6 +30,13 @@ function hear(text) {
   }
   return null;
 }
+/** What the Albanian hearing wrote down, set right when it clearly is one of the sentences people say to him: "fiktritat" is "fik dritat".
+ *  strict: only when hardly a sound is off, for places where people talk about all sorts of things. */
+let near = null; const FREE = /^(?:play|search for|type|remember that|note) /;   // "vendos një kombatës": with a free end nearly everything fits, so the closest sentence is asked as well
+function heard(text, strict) {
+  if (code !== 'sq' || !text || wish(text)) return text; const is = hear(text); if (is && !FREE.test(is)) return text;
+  near ||= require('./near').nearest(require('./sq-says'), (x) => wish(x) || hear(x) || x); const f = near(text); return f && f.far <= (strict ? 0.12 : is ? 0.2 : 1) ? f.text : text;
+}
 /** "Costruisci un sito per la mia pizzeria": something whole to be built, as a mission. */
 const big = (text) => !!now()?.big?.test(flat(String(text)));
 /** "Speak Italian", said in any of his languages. */
@@ -39,4 +46,4 @@ function wish(text) {
   for (const [c, w] of Object.entries(WISH)) if (new RegExp(`^(?:(?:can|could|will) you )?(?:speak|talk|switch to|change to|use|answer(?: me)?(?: in)?|(?:set|change)(?: the| your)? language to|parla(?:mi)?|puoi parlare|rispondi(?:mi)?|passa a(?:ll')?|usa l'|cambia(?: la)? lingua in|fol|flit|a mund te flasesh|pergjigju|kalo ne|perdor|ndrysho gjuhen ne) ?(?:in |ne )?(?:${w})(?: language)?$`).test(t)) return c;
   return null;
 }
-module.exports = { NAMES, IN_ENGLISH, LOCALE, use, now, want, tr, hear, big, wish, guess, known, get code() { return code; }, get locale() { return LOCALE[code]; }, window: () => ({ code, locale: LOCALE[code], text: now()?.text || null, words: now()?.words || null, fixes: now()?.fixes || null, more: now()?.more || null }) };
+module.exports = { NAMES, IN_ENGLISH, LOCALE, use, now, want, tr, hear, heard, big, wish, guess, known, get code() { return code; }, get locale() { return LOCALE[code]; }, window: () => ({ code, locale: LOCALE[code], text: now()?.text || null, words: now()?.words || null, fixes: now()?.fixes || null, more: now()?.more || null }) };

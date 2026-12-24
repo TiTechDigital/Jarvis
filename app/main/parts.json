@@ -28,6 +28,14 @@
   "sha256": "f628312e9fdf8686374cb01a69425c41732529d540860311f16f37cbc32cfe9b",
   "size": 108035095
  },
+ "earsSq": {
+  "id": "ears-sq",
+  "label": "His Albanian hearing",
+  "url": "https://huggingface.co/mandododo/whisper-small-albanian-futo/resolve/140a2403288aab58d1940b3bbd54337bcf157142/Albanian-244-v2.bin",
+  "sha256": "2011e011dffb0efb58799bfaf30fbada789063560e4d661db9e9e8760da03564",
+  "size": 264464624,
+  "make": "sq"
+ },
  "chatgpt": {
   "win32": {
    "id": "chatgpt",

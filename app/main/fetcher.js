@@ -4,6 +4,9 @@ const fs = require('fs'), path = require('path'), crypto = require('crypto'), { 
 const WIN = process.platform === 'win32';
 let doFetch = (...a) => fetch(...a);
 const useFetch = (f) => { doFetch = f; };
+/** Some parts are put together on this computer from what was loaded. */
+let make = async (what, from, to) => require(`../voice/${what}/make`).make(from, to);
+const useMaker = (f) => { make = f; };
 
 async function hashFile(file, algo, enc) {
   const h = crypto.createHash(algo);
@@ -11,10 +14,12 @@ async function hashFile(file, algo, enc) {
   return h.digest(enc);
 }
 
+let slow = 1;   // the tests do not wait
+const pause = (ms, signal) => new Promise((k) => { const t = setTimeout(k, ms * slow); signal?.addEventListener('abort', () => { clearTimeout(t); k(); }, { once: true }); });
 async function download(item, dest, onProgress = () => {}, signal) {
   const part = dest + '.part';
   fs.mkdirSync(path.dirname(dest), { recursive: true });
-  let last;
+  let last, rest = 0;   // rest: the server is busy and says how long to leave it alone
   for (let attempt = 0; attempt < 5; attempt++) {
     if (signal?.aborted) throw new Error('Download cancelled');
     try {
@@ -22,6 +27,7 @@ async function download(item, dest, onProgress = () => {}, signal) {
       if (item.size && have > item.size) { fs.rmSync(part); have = 0; }
       if (!item.size || have < item.size) {
         const r = await doFetch(item.url, { headers: have ? { Range: `bytes=${have}-` } : {}, signal, redirect: 'follow' });
+        if (r.status === 429 || r.status === 503) { rest = Math.min(90, Math.max(20, +r.headers.get('retry-after') || 30)) * 1000; r.body?.cancel?.().catch(() => {}); throw new Error('The download server is busy'); }
         if (r.status !== 200 && r.status !== 206) throw new Error(`The download server answered ${r.status}`);
         if (r.status === 200) have = 0;
         const total = item.size || have + Number(r.headers.get('content-length') || 0);
@@ -40,7 +46,7 @@ async function download(item, dest, onProgress = () => {}, signal) {
       const got = await hashFile(part, algo, enc);
       if (got !== want) { fs.rmSync(part, { force: true }); throw new Error('The downloaded file did not match its fingerprint'); }
       fs.renameSync(part, dest); return dest;
-    } catch (e) { last = e; if (signal?.aborted) throw e; await new Promise((k) => setTimeout(k, 800 * (attempt + 1))); }
+    } catch (e) { last = e; if (signal?.aborted) throw e; if (attempt < 4) await pause(rest || 800 * (attempt + 1), signal); rest = 0; }
   }
   throw last;
 }
@@ -71,11 +77,11 @@ async function install(item, root, onProgress, signal) {
   const file = path.join(root, item.url.split('/').pop());
   await download(item, file, (a, b) => onProgress?.({ stage: 'download', done: a, total: b }), signal);
   onProgress?.({ stage: 'unpack' });
-  if (item.file) { fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true }); fs.renameSync(file, path.join(dir, path.basename(file))); } else await unpack(file, dir);
+  if (item.make) { const tmp = dir + '.new'; fs.rmSync(tmp, { recursive: true, force: true }); await make(item.make, file, tmp); fs.rmSync(dir, { recursive: true, force: true }); fs.renameSync(tmp, dir); } else if (item.file) { fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true }); fs.renameSync(file, path.join(dir, path.basename(file))); } else await unpack(file, dir);
   fs.writeFileSync(stamp, tag); fs.rmSync(file, { force: true });
   return dir;
 }
 function isInstalled(item, root) {
   try { return fs.readFileSync(path.join(root, item.id, '.ok'), 'utf8') === (item.sha256 || item.sha512); } catch { return false; }
 }
-module.exports = { hashFile, download, install, isInstalled, unpack, useFetch };
+module.exports = { hashFile, download, install, isInstalled, unpack, useFetch, useMaker, hurry: () => { slow = 0.001; } };

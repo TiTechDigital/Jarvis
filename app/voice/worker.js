@@ -2,7 +2,7 @@
 // Ears and voice, in their own process so the screen never stutters.
 // Everything here runs on this computer; no sound leaves it.
 const path = require('path'), fs = require('fs'), os = require('os');
-const s = require('sherpa-onnx-node'), { aloud, clause } = require('./aloud'), { Self, Volume } = require('./self'), build = require('./build'), { inner } = build;
+const s = require('sherpa-onnx-node'), { aloud, clause } = require('./aloud'), { Self, Volume } = require('./self'), build = require('./build'), { inner } = build, { once } = require('../lang/near');
 const port0 = process.parentPort, RATE = 16000;
 // Listening and speaking come before everything else on the computer. Linux allows that only to administrators.
 try { os.setPriority(os.constants.priority.PRIORITY_ABOVE_NORMAL); } catch {}
@@ -10,12 +10,12 @@ try { os.setPriority(os.constants.priority.PRIORITY_ABOVE_NORMAL); } catch {}
 // How many are best on this one he finds out by trying (tune.js). Until then it is two.
 const threads = (what) => cfg.threads?.[what] || ((os.cpus().length || 4) >= 4 ? 2 : 1);
 
-let ui = null, vad = null, ear = null, mouth = null, spot = null, spotS = null, cfg = {}, hearing = true;
+let ui = null, vad = null, ear = null, mouth = null, spot = null, spotS = null, cfg = {}, hearing = true, albanian = false;
 const tell = (m) => port0.postMessage(m);
 
 async function loadEar(dir) {
   const d = inner(dir);
-  ear = await s.OfflineRecognizer.createAsync(build.ear(d, threads('ears')));
+  albanian = build.whisper(d); ear = await s.OfflineRecognizer.createAsync(build.ear(d, threads('ears')));
   await hear(new Float32Array(RATE));  // warm up so the first command is quick
 }
 function loadVad() {
@@ -57,8 +57,8 @@ function onlyTalk(x) { const E = []; let top = 0; for (let i = 0; i + 160 <= x.l
 function whose(x) { if (!knows) return {}; try { const p = onlyTalk(x); if (p.x.length < RATE * 0.2) return {}; const st = knows.createStream(); st.acceptWaveform({ sampleRate: RATE, samples: p.x }); st.inputFinished(); return { vec: Array.from(knows.compute(st, false)), talk: p.secs }; } catch (e) { tell({ t: 'fault', what: 'who', msg: String(e.message || e) }); return {}; } }
 let earLine = Promise.resolve(), readingAt = 0, cost = 250, reads = 0, toldSlow = false;
 const hear = (samples) => (earLine = earLine.then(async () => {
-  const t = readingAt = Date.now(), st = ear.createStream(); st.acceptWaveform({ sampleRate: RATE, samples }); let r; try { r = await ear.decodeAsync(st); } finally { readingAt = 0; } cost = cost * 0.6 + (Date.now() - t) * 0.4; if (++reads > 6 && cost > 900 && !toldSlow) { toldSlow = true; tell({ t: 'slow', ms: cost }); }
-  return (r?.text ?? ear.getResult(st).text ?? '').trim();
+  const t = readingAt = Date.now(), got = []; try { for (const p of albanian ? build.pieces(samples) : [samples]) { readingAt = Date.now(); const st = ear.createStream(); st.acceptWaveform({ sampleRate: RATE, samples: p }); const r = await ear.decodeAsync(st); got.push((r?.text ?? ear.getResult(st).text ?? '').trim()); } } finally { readingAt = 0; } cost = cost * 0.6 + (Date.now() - t) * 0.4; if (++reads > 6 && cost > 900 && !toldSlow) { toldSlow = true; tell({ t: 'slow', ms: cost }); }
+  const text = got.filter(Boolean).join(' '); return albanian ? once(text) : text;
 }, () => ''));
 // One sentence that is never finished would keep every later one waiting: then this part is started again.
 setInterval(() => { if (readingAt && Date.now() - readingAt > 25000) { readingAt = 0; tell({ t: 'stuck' }); } }, 3000);

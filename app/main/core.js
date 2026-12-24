@@ -62,19 +62,21 @@ class Core extends EventEmitter {
   /** Talking over him counts when it is not his own voice coming back and not just "mm-hm". */
   meantForHim(text) { if (isStop(text) || findWake(text, this.cfg.get('wake'), this.cfg.get('taught'))) return true; if (this.echo(text)) return false; if (/\?\s*$/.test(this.lastSaid || '') && yesNo(text) !== null) return true; const w = flat(text).split(' ').filter((x) => x && !filler(x)); return w.length >= 2 && w.join('').length >= 5; }
   interrupt() { this.log('interrupted'); this.stopAll(true); this.awake = this.open(); this.set('listening'); }
+  /** Albanian: a sentence he knows, put right when only the spelling came out wrong. His name in front of it stays. */
+  plainly(text, strict) { if (lang.code !== 'sq') return text; const w = findWake(text, this.cfg.get('wake'), this.cfg.get('taught')), rest = w ? w.said : text, r = lang.heard(rest, strict); return r === rest ? text : w ? `${this.cfg.get('wake')}, ${r}` : r; }
   /** his: the ears are sure this was only his own voice. Then nothing counts but stop and his name, and only if he did not just say them. */
   onHeard(text, loud, his, over, x) {
     if (his && !(this.speaking && !flat(this.lastSaid || '').includes(flat(text)) && (isStop(text) || findWake(text, this.cfg.get('wake'), this.cfg.get('taught'))))) return;
     if (loud !== undefined && text) { this.quietCount = loud < 0.008 ? this.quietCount + 1 : 0; if (this.quietCount === 6) this.ui({ t: 'mic-low' }); }
     if (!text || !/[\p{L}\p{N}]/u.test(text)) return;
     if (over && this.stopOver(text)) return this.stopAll();
-    if (this.meeting?.on && !this.asking && this.meeting.heard(this.yours(text), { ...x, over }, Date.now() - this.named < 7000)) { this.named = 0; return; }
+    if (this.meeting?.on && !this.asking && this.meeting.heard(this.plainly(this.yours(text), true), { ...x, over }, Date.now() - this.named < 7000)) { this.named = 0; return; }
     // It began while he was talking and is only a "yeah" or half a word: a leftover of his own voice, not a request.
     if (over && !this.speaking && !this.asking && !this.guide && !this.teaching && !this.meantForHim(text)) return;
-    text = this.yours(text); if (this.who?.teaching) return this.who.said(text, x, over); if (this.teaching) return this.learnName(text);
+    text = this.yours(text); if (this.who?.teaching) return this.who.said(text, x, over); if (this.teaching) return this.learnName(text); if (!this.asking) text = this.plainly(text);
     const mark = { ...x, text, over }, who = this.who?.on ? this.who.look([mark]) : 'you'; if (this.who?.on && process.env.JARVIS_DEBUG) this.log(`voice ${who} ${(this.who.score ?? 0).toFixed(2)} ${(x?.talk || 0).toFixed(1)}s`);
     if (this.guide && !this.asking) { if (who === 'guest' && !isStop(text)) return this.ui({ t: 'overheard', text }); const w = findWake(text, this.cfg.get('wake'), this.cfg.get('taught'))?.said; return this.guide(w || text, !!w, [mark]); }   // he is asking you something of his own, like whether to switch on his eyes
-    const name = this.cfg.get('wake'), taught = this.cfg.get('taught'), byEar = Date.now() - this.named < 7000 && who !== 'guest'; let called = findWake(text, name, taught); if (!called && byEar) { if (couldBeName(text)) called = { said: dropName(text) }; else if (!this.busy && !this.speaking && !this.pieces.length && !this.ours) { this.awake = 0; this.rest(); return this.ui({ t: 'overheard', text }); } } this.named = 0;
+    const name = this.cfg.get('wake'), taught = this.cfg.get('taught'), byEar = Date.now() - this.named < 7000 && who !== 'guest'; let called = findWake(text, name, taught); if (!called && byEar) { if (couldBeName(text)) called = { said: lang.heard(dropName(text)) }; else if (!this.busy && !this.speaking && !this.pieces.length && !this.ours) { this.awake = 0; this.rest(); return this.ui({ t: 'overheard', text }); } } this.named = 0;
     if (this.asking && (!this.who?.on || this.who.aye(mark)) && this.always(called ? called.said || text : text)) return;
     if (this.asking) { const a = yesNo(called ? called.said || text : text); if (a === true && this.who?.on && !(this.asking.loose ? who !== 'guest' : this.who.aye(mark))) return this.notYou(who); if (a !== null && !(this.asking.loose && called?.said && flat(called.said).split(' ').length > 4)) return this.answer(a); if (!this.asking.loose || !called?.said) return; this.answer(null); }   // something he only offered makes room for what you really want
     // Somebody else, or the television: without his name it is not for him, and nobody but you interrupts what he does for you.

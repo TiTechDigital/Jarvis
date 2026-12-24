@@ -156,7 +156,7 @@ function makeTune() {
 }
 let pageUp = false, earsUp = false; const prepare = () => ears?.postMessage({ t: 'prepare', list: [...require('./core').FILL, 'Done.', 'Right away.', 'Very good.', 'Opening it.', 'There you go.', 'Closed.', 'Of course.', 'Sound is back.', 'Yes.', 'No.', 'Yes, I can.', 'I found it.', 'It is done.', 'All done.', 'That worked.', 'Good question.', 'You are welcome.', 'Not yet.', `At your service${cfg.get('userName') ? ', ' + cfg.get('userName') : ''}.`].map(tr) });
 function wire() { if (!earsUp || !pageUp) return; const { port1, port2 } = new MessageChannelMain(); ears.postMessage({ t: 'ui' }, [port1]); win.webContents.postMessage('voice', null, [port2]); }
-const earPart = () => lang.code === 'en' && (cfg.get('ears') ? cfg.get('ears') === 'light' : os.totalmem() < 7 * 2 ** 30) ? parts.earsLight : parts.ears;
+const earPart = () => lang.code === 'sq' ? parts.earsSq : lang.code === 'en' && (cfg.get('ears') ? cfg.get('ears') === 'light' : os.totalmem() < 7 * 2 ** 30) ? parts.earsLight : parts.ears;
 /** Another hearing: fetch it first when it is not here, then start his ears afresh, so that the memory of the old one is free again. */
 async function otherEars() { if (!have(earPart()) && !await getParts()) return false; startEars.n = 0; ears?.kill(); return true; }
 /** This computer needs long to read what you say. He offers the light hearing once, and only when nothing else is going on. */
@@ -186,7 +186,7 @@ async function getParts() {
     ui({ t: 'part', part: k, stage: 'done', parts: partsView() }); if (k === 'voice') loadVoice(); else ears.postMessage({ t: k, dir: path.join(PARTS, p.id) });
   } return true; } catch (e) { log('parts: ' + e.message); ui({ t: 'part', stage: 'fail', msg: friendly(e) }); return false; } finally { fetching = fetchStop = null; } })(); return fetching;
 }
-const friendly = (e) => /ENOTFOUND|ERR_INTERNET|ERR_NAME|ECONN|network|fetch failed/i.test(e.message) ? 'No internet connection. Check it and try again; the download continues where it stopped.' : /ERR_CERT/.test(e.message) ? 'The connection could not be verified. Check the date and time of the computer, or an antivirus that inspects web traffic, then try again.' : /ENOSPC/.test(e.message) ? 'The disk is full. Free up 3 GB and try again.' : e.message;
+const friendly = (e) => /ENOTFOUND|ERR_INTERNET|ERR_NAME|ECONN|network|fetch failed/i.test(e.message) ? 'No internet connection. Check it and try again; the download continues where it stopped.' : /ERR_CERT/.test(e.message) ? 'The connection could not be verified. Check the date and time of the computer, or an antivirus that inspects web traffic, then try again.' : /ENOSPC/.test(e.message) ? 'The disk is full. Free up 3 GB and try again.' : /server is busy/.test(e.message) ? 'The download server is busy. Try again in a few minutes; the download continues where it stopped.' : e.message;
 
 // ---- brains -----------------------------------------------------------------------
 function makeBrains() {
@@ -425,6 +425,7 @@ function makePhone() {
 // ---- start --------------------------------------------------------------------------
 app.on('second-instance', (_, argv) => { if (argv.includes('--wake')) wakes?.tick(); else if (argv.includes('--listen')) core?.listen(); else if (argv.includes('--stop')) core?.stopAll(); else opened(); });
 app.whenReady().then(async () => {
+  F.useMaker((what, from, to) => new Promise((ok, no) => { const p = utilityProcess.fork(path.join(ROOT, 'voice', what, 'make.js'), [], { serviceName: 'TiJarvis parts', stdio: 'ignore' }); let r = null; p.on('message', (m) => { r = m; p.kill(); }); p.on('exit', () => (r && !r.bad ? ok() : no(new Error(r?.bad || 'The hearing could not be put together. Try again.')))); p.postMessage({ from, to }); }));
   if (app.isPackaged || !process.env.JARVIS_NODE_FETCH) F.useFetch((u, o) => net.fetch(u, o));
   session.defaultSession.setPermissionRequestHandler((wc, p, cb) => cb(wc === win?.webContents && (p === 'media' || (p === 'display-capture' && !!phone?.now)))); session.defaultSession.setPermissionCheckHandler((wc, p) => p === 'media');
   lang.use(cfg.get('lang') || (cfg.get('setupDone') ? 'en' : lang.guess(app.getPreferredSystemLanguages?.()[0] || app.getLocale())));
