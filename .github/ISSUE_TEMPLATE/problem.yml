@@ -8,7 +8,7 @@ body:
     validations: { required: true }
   - type: input
     id: version
-    attributes: { label: TiJarvis version, placeholder: "1.4.0" }
+    attributes: { label: TiJarvis version, placeholder: "1.5.0" }
     validations: { required: true }
   - type: textarea
     id: what

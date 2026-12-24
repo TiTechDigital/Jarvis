@@ -24,6 +24,8 @@
 - **He learns.** Tell him "when I say movie night, open Netflix and set the volume to 40". He also remembers how simple requests were solved, and does them himself next time. Settings shows all of it, and you can delete any of it.
 - **He keeps a notebook.** While Claude codes or ChatGPT works through a task, he writes down how it was done: the steps, what went wrong and what solved it, how the project starts, and what you thought of it. Next time Claude and ChatGPT get the fitting notes first, and "start my shop project" works without either of them. The notes are plain Markdown in the folder `Know-how`, next to his other notes. Delete a page and he has forgotten it.
 - **He takes lessons.** He asks Claude or ChatGPT how something is done on a computer or in code, up to five questions, and writes what he learned into the notebook. Ask for one, or let him ask by himself after something did not work, up to three times a day. You can read along in the settings, stop a lesson, or switch it off. It uses the plan of the AI you connected.
+- **He starts the day with you.** The first time you use the computer in the morning he tells you the time, the weather, your meetings and how many mails are unread, and offers to play your music. Meetings come from the private link of your calendar, the number of mails from the Gmail page in your own browser. You choose all of it in Settings, Morning.
+- **He keeps himself new.** When there is a new version he asks you. Say yes, and he downloads it, checks it against the fingerprint on the release page, installs it and comes back with everything he knows. He copies his memory every day and before every update, and repairs a broken file from that copy.
 - **He trains on your words.** When you are away he practises on what you said, on your computer. He then tests himself on sentences of yours he had not practised, and keeps the result only if he got better without new mistakes.
 
 ## Install
@@ -63,6 +65,8 @@ Open the installer. It is not signed, so Windows shows a warning: choose "More i
 | Your projects | "Start my shop project", "Test the shop project", "How did Claude build my shop?" |
 | Lessons | "Learn from Claude how to use Excel", "Go study", "Stop studying" |
 | Learning | "Learning mode off", "Train yourself", "What did you learn about coding?" |
+| Your day | "Good morning, Jarvis", "What does my day look like?" |
+| New versions | "Is there a new version?", "Update yourself" |
 | Changing your mind | Just talk over him: "No, open Firefox instead" |
 | More thought, or more speed | "Be smarter", "Be faster" |
 | Stop | "Jarvis, stop", the red button, or <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>Backspace</kbd> |
@@ -87,7 +91,7 @@ If you try one of the open boxes, [tell us how it went](https://github.com/TiTec
 
 ## Privacy
 
-What you say is turned into text on your computer. Only sentences meant for him go to the AI you connected, along with window text or screen pictures when he needs them. When he takes a lesson by himself, his question names what did not work. He refuses to type passwords and card numbers. History and what he learned are stored as plain text, so do not tell him secrets. More in [SECURITY.md](SECURITY.md).
+What you say is turned into text on your computer. Only sentences meant for him go to the AI you connected, along with window text or screen pictures when he needs them. When he takes a lesson by himself, his question names what did not work. Every few hours he asks GitHub whether there is a new version; you can switch that off. Your calendar link stays on your computer and is only used to read that calendar. He refuses to type passwords and card numbers. History and what he learned are stored as plain text, so do not tell him secrets. More in [SECURITY.md](SECURITY.md).
 
 ## Build it yourself
 

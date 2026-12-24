@@ -1,6 +1,7 @@
 Unicode true
 !include "MUI2.nsh"
 !include "x64.nsh"
+!include "FileFunc.nsh"
 ; What people read is TiJarvis. The folder, the program file and the registry key keep the name Jarvis, so an update lands on top of the old version.
 Name "TiJarvis"
 OutFile "${ROOT}/dist/TiJarvis-Setup-${VERSION}.exe"
@@ -32,10 +33,41 @@ Function .onInit
     Abort
   ${EndIf}
 FunctionEnd
+; /RUN: he started this himself to update, so he is opened again at the end, also when something went wrong.
+Function again
+  ${GetParameters} $0
+  ClearErrors
+  ${GetOptions} $0 "/RUN" $1
+  IfErrors +3
+  IfFileExists "$INSTDIR\Jarvis.exe" 0 +2
+  Exec '"$INSTDIR\Jarvis.exe"'
+FunctionEnd
+Function .onInstFailed
+  Call again
+FunctionEnd
 Section
+  ${GetParameters} $0
+  ClearErrors
+  ${GetOptions} $0 "/RUN" $1
+  IfErrors +2
+  Sleep 2500
   nsExec::Exec 'taskkill /IM Jarvis.exe /F'
   Pop $0
   Sleep 600
+  ; Nothing is replaced while a part of him is still closing. Ten seconds at most.
+  StrCpy $2 0
+  busy:
+    IfFileExists "$INSTDIR\Jarvis.exe" 0 closed
+    ClearErrors
+    FileOpen $1 "$INSTDIR\Jarvis.exe" a
+    IfErrors 0 opened
+    IntOp $2 $2 + 1
+    IntCmp $2 40 closed 0 closed
+    Sleep 250
+    Goto busy
+  opened:
+    FileClose $1
+  closed:
   RMDir /r "$INSTDIR\resources\app"
   SetOutPath "$INSTDIR"
   File /r "${ROOT}/build/win/*.*"
@@ -50,6 +82,7 @@ Section
   WriteRegStr HKCU "${UN}" "UninstallString" '"$INSTDIR\Uninstall Jarvis.exe"'
   WriteRegDWORD HKCU "${UN}" "NoModify" 1
   WriteRegDWORD HKCU "${UN}" "NoRepair" 1
+  Call again
 SectionEnd
 Section "Uninstall"
   nsExec::Exec 'taskkill /IM Jarvis.exe /F'
@@ -58,7 +91,7 @@ Section "Uninstall"
   Delete "$SMPROGRAMS\TiJarvis.lnk"
   Delete "$DESKTOP\TiJarvis.lnk"
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "local.jarvis.assistant"
-  MessageBox MB_YESNO|MB_DEFBUTTON2 "Also delete his downloaded voice, hearing and settings? Your notes stay." IDNO keep
+  MessageBox MB_YESNO|MB_DEFBUTTON2 "Also delete his memory, his voice and hearing, and your settings? Your notes stay." IDNO keep
   RMDir /r "$APPDATA\Jarvis"
   keep:
   IfFileExists "$INSTDIR\Jarvis.exe" 0 +2

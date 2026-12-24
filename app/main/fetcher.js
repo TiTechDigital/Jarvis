@@ -78,4 +78,4 @@ async function install(item, root, onProgress, signal) {
 function isInstalled(item, root) {
   try { return fs.readFileSync(path.join(root, item.id, '.ok'), 'utf8') === (item.sha256 || item.sha512); } catch { return false; }
 }
-module.exports = { download, install, isInstalled, unpack, useFetch };
+module.exports = { hashFile, download, install, isInstalled, unpack, useFetch };

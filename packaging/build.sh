@@ -25,6 +25,7 @@ fill() { # target folder, system
   # The engine his own brain runs on: one file for every system, and only the parts that are used.
   mkdir -p "$1"/node_modules/{onnxruntime-web/dist,onnxruntime-common/dist}; cp "$N"/onnxruntime-web/dist/{ort.node.min.js,ort-wasm-simd-threaded.mjs,ort-wasm-simd-threaded.wasm} "$1/node_modules/onnxruntime-web/dist/"; cp "$N/onnxruntime-web/package.json" "$1/node_modules/onnxruntime-web/"
   cp -r "$N/onnxruntime-common/dist/cjs" "$1/node_modules/onnxruntime-common/dist/"; cp "$N/onnxruntime-common/package.json" "$1/node_modules/onnxruntime-common/"; find "$1/node_modules/onnxruntime-common" -name '*.map' -delete
+  mkdir -p "$1/node_modules/ical.js/dist"; cp "$N"/ical.js/{package.json,LICENSE} "$1/node_modules/ical.js/"; cp "$N/ical.js/dist/ical.es5.cjs" "$1/node_modules/ical.js/dist/"
   # The engine behind his eyes: one of its four builds, the one that runs in a worker.
   mkdir -p "$1/node_modules/@mediapipe/tasks-vision/wasm"; cp "$N"/@mediapipe/tasks-vision/{package.json,LICENSE,NOTICE,vision_bundle.mjs} "$1/node_modules/@mediapipe/tasks-vision/"; cp "$N"/@mediapipe/tasks-vision/wasm/vision_wasm_module_internal.{js,wasm} "$1/node_modules/@mediapipe/tasks-vision/wasm/"; chmod -R u=rwX,go=rX "$1/node_modules/@mediapipe"
   cp -r "$N/sherpa-onnx-node" "$1/node_modules/"; mkdir -p "$1/node_modules/sherpa-onnx-$2-x64"

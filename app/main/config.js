@@ -32,6 +32,14 @@ const DEFAULTS = {
   planOnly: false,           // ignore pay-per-use access keys found on this computer
   models: {},                // optional model choice per brain
   study: {},                 // what he learned with Claude and ChatGPT, and what comes next
+  morningTalk: true,         // the first time in the morning he tells you your day
+  morningDay: '',            // the day he did it last
+  morningAsked: false,       // whether he has told you that he can read your calendar and count your mails
+  calendars: '',             // private links to your calendars, one per line
+  morningMail: false,        // he opens Gmail and tells how many mails are unread
+  updates: true,             // looks for new versions by himself, and asks before installing one
+  updateLater: {},           // you said not now
+  updating: null,            // an update is on its way
   studyAlone: true,          // asks them by himself when something did not work
   place: {},                 // where you opened things last: web player or app, and what plays your music
   services: null,            // filled from hands/services.js on first start
