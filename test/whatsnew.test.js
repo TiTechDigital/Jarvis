@@ -11,8 +11,8 @@ function make(saved = {}, o = {}) {
 }
 
 test('whoever jumps over versions sees the best of all of them', () => {
-  const now = fresh('1.9.0', '2.0.0'); assert.deepEqual(now.list.map((x) => x.k), ['tongues', 'phone', 'mails', 'night', 'meetings', 'home']); assert.equal(fresh('1.9.0', '2.0.0', (k) => k === 'phone').list.length, 5);
-  const all = fresh('', '1.8.0'); assert.deepEqual(all.list.map((x) => x.k), EIGHT.slice(0, MOST).map((x) => x.k)); assert.equal(all.small.length, SMALL.length + EIGHT.length - MOST);
+  const now = fresh('1.9.0', '2.0.1'); assert.deepEqual(now.list.map((x) => x.k), ['tongues', 'phone', 'mails', 'night', 'meetings', 'home']); assert.equal(fresh('1.9.0', '2.0.1', (k) => k === 'phone').list.length, 5); const small = fresh('2.0.0', '2.0.1'); assert.deepEqual([small.list.map((x) => x.k), small.small.length], [['phone'], 1], 'in 2.0.0 the phone needed a server of your own');
+  const all = fresh('', '1.8.0'); assert.deepEqual(all.list.map((x) => x.k), EIGHT.slice(0, MOST).map((x) => x.k)); assert.equal(all.small.length, SMALL.filter((x) => !newer(x.v, '1.8.0')).length + EIGHT.length - MOST);
   assert.deepEqual(fresh('1.6.0', '1.8.0').list.map((x) => x.k), ['voice', 'missions', 'use', 'undo', 'computer', 'skills']); assert.deepEqual(fresh('1.6.0', '1.7.0').small, []); assert.deepEqual(fresh('1.7.0', '1.8.0').list.map((x) => x.k), ['use', 'computer']); assert.deepEqual(fresh('', '1.5.0').list.map((x) => x.k), ['morning', 'lessons']); assert.equal(fresh('1.8.0', '1.8.0').list.length, 0);
   assert.ok(!fresh('', '1.8.0', (k) => k === 'voice').list.some((x) => x.k === 'voice'), 'what you already use is nothing new');
   const many = Array.from({ length: 10 }, (_, i) => ({ k: `t${i}`, v: '1.8.0', name: `N${i}`, title: `T${i}`, text: 'x' })), f = fresh('1.7.0', '1.8.0', undefined, many, []); assert.equal(f.list.length, MOST); assert.equal(f.small.length, 10 - MOST);

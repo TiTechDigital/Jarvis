@@ -71,3 +71,9 @@ test('through a real meeting point: called, answered, and back after it was gone
   assert.ok(await until(() => o.ui.some((m) => m.do === 'offer'))); await o.p.line('answer', o.ui.find((m) => m.do === 'offer').n, 'v=1'); assert.deepEqual(unseal(key, `phone ${mine}`, JSON.parse(Buffer.from((await rd.read()).value).toString())), { t: 'answer', sdp: 'v=1' }); await rd.cancel();
   s.leave(); assert.ok(await until(() => o.p.state === 'away')); const s2 = meeting({}); await new Promise((k) => s2.listen(port, '127.0.0.1', k)); t.after(() => s2.leave()); assert.ok(await until(() => o.p.state === 'ready'), 'he finds it again by himself');
 });
+test('the address comes with him, your own one stays, and an empty field goes back', async () => {
+  const home = 'https://meet.tijarvis.titechdigital.it', main = fs.readFileSync(path.join(__dirname, '../app/main/main.js'), 'utf8'), ui = fs.readFileSync(path.join(__dirname, '../app/ui/app.js'), 'utf8'); assert.equal(/const MEETING = '([^']*)'/.exec(main)[1], home); assert.ok(ui.includes(`${home}/seen.html`));
+  const { p } = make({ home }); assert.equal(p.view().server, home); assert.equal(p.wanted, false, 'nobody calls it before a phone is let in'); assert.match((await p.ask('code')).msg, /PIN/); assert.match(p.command('connect my phone').say, /Choose a PIN/);
+  await p.ask('server', 'https://mine.example'); assert.equal(p.view().server, 'https://mine.example'); assert.equal(p.d.server, 'https://mine.example'); await p.ask('server', ''); assert.equal(p.view().server, home); assert.equal(p.d.server, '');
+  await p.ask('server', home + '/'); assert.equal(p.d.server, '', 'the built-in one is not written down, so that it can move'); assert.equal((await p.ask('server', 'http://mine.example')).server, home);
+});

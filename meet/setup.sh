@@ -13,6 +13,8 @@ apt-get update -q; apt-get install -yq --no-install-recommends nodejs caddy cotu
 
 install -d -m 755 /opt/meet; if [ -d /opt/meet/page ]; then find /opt/meet/page -delete; fi; cp "$HERE/server.js" /opt/meet/; cp -r "$HERE/page" /opt/meet/; chmod -R u=rwX,go=rX /opt/meet
 if ! grep -q '^TURN_SECRET=' /etc/meet.env 2>/dev/null; then (umask 077; printf 'TURN=turn:%s:3478?transport=udp,turn:%s:3478?transport=tcp\nTURN_SECRET=%s\n' "$NAME" "$NAME" "$(head -c 32 /dev/urandom | base64 | tr -d '=+/\n')" > /etc/meet.env); fi
+# The server itself tells phone and computer how they look from outside, so nobody else has to.
+grep -q '^STUN=' /etc/meet.env || echo "STUN=stun:$NAME:3478" >> /etc/meet.env
 SECRET=$(sed -n 's/^TURN_SECRET=//p' /etc/meet.env); OUT=$(curl -4fsS --max-time 15 https://checkip.amazonaws.com); IN=$(ip -4 route get 1.1.1.1 | grep -oP 'src \K\S+')
 
 cat > /etc/systemd/system/meet.service <<'S'
@@ -38,7 +40,12 @@ WantedBy=multi-user.target
 S
 
 cat > /etc/caddy/Caddyfile <<S
-# TiJarvis meeting point
+# TiJarvis meeting point. Messages about single visitors are left out, because their address stands in them.
+{
+	log default {
+		exclude http.log http.handlers http.stdlib admin.api
+	}
+}
 $NAME {
 	reverse_proxy 127.0.0.1:8790 {
 		flush_interval -1
@@ -53,6 +60,8 @@ max-port=49260
 use-auth-secret
 static-auth-secret=$SECRET
 realm=$NAME
+log-file=/dev/null
+simple-log
 no-cli
 no-tls
 no-dtls

@@ -8,7 +8,9 @@ It does three things:
 - It passes on two sealed letters, one from the phone to the computer and one back. After that the two talk directly.
 - It tells both where to find a relay, if you set one up.
 
-It has no accounts, keeps nothing on disk and cannot read the letters. Their key is in the code you scan and never reaches the server. But the page comes from here, so whoever runs the server could change the page. Run it yourself, or use one of somebody you trust.
+TiJarvis comes with one that TiTech Digital runs, `https://meet.tijarvis.titechdigital.it`. This page is for those who want their own.
+
+It has no accounts, keeps nothing on disk and cannot read the letters. Their key is in the code you scan and never reaches the server. But the page comes from here, so whoever runs the server could change the page. Run it yourself, or use one of somebody you trust. What it sees stands on its own page `/seen.html`.
 
 ## What you need
 
@@ -51,9 +53,14 @@ Restart=always
 WantedBy=multi-user.target
 ```
 
-In front of it, [Caddy](https://caddyserver.com) takes care of HTTPS. `/etc/caddy/Caddyfile`:
+In front of it, [Caddy](https://caddyserver.com) takes care of HTTPS. `/etc/caddy/Caddyfile` (the first part leaves out messages about single visitors, because their address stands in them):
 
 ```
+{
+	log default {
+		exclude http.log http.handlers http.stdlib admin.api
+	}
+}
 meet.example.com {
 	reverse_proxy 127.0.0.1:8790 {
 		flush_interval -1
@@ -70,7 +77,7 @@ curl https://meet.example.com/ok        # {"ok":true}
 
 With nginx instead, switch off buffering for it (`proxy_buffering off;`), set `proxy_read_timeout 1h;`, and pass the visitor's address with `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`.
 
-On the computer: Settings, Your phone. Enter `https://meet.example.com`, choose a PIN, press "Show the code" and scan it.
+On the computer: Settings, Your phone. Enter `https://meet.example.com` at the bottom, choose a PIN, press "Show the code" and scan it.
 
 ## The relay
 
@@ -87,6 +94,8 @@ static-auth-secret=PUT-A-LONG-RANDOM-TEXT-HERE
 realm=meet.example.com
 # only if the server has a private address behind its public one, as at most cloud providers:
 # external-ip=PUBLIC/PRIVATE
+log-file=/dev/null
+simple-log
 no-cli
 no-tls
 no-dtls
@@ -112,9 +121,10 @@ Open port 3478 (UDP and TCP) and 49160 to 49260 (UDP) in the firewall. Then tell
 ```
 TURN=turn:meet.example.com:3478?transport=udp,turn:meet.example.com:3478?transport=tcp
 TURN_SECRET=PUT-A-LONG-RANDOM-TEXT-HERE
+STUN=stun:meet.example.com:3478
 ```
 
-The meeting point gives out passwords for the relay that end after six hours, and only to somebody who can name a computer that is waiting there. To keep it to your own computers, add their numbers (Settings, Your phone, at the bottom) as `COMPUTERS=` in `/etc/meet.env`. The script also limits the whole server to 24 Mbit/s with `tc`. Do not use `bps-capacity` of coturn for that: it counts what every call might need, and turns people away after a few. A picture of the screen needs up to 6 Mbit/s, about 2.7 GB an hour, and only when the relay is used.
+With the last line your own server also tells the two how they look from outside, so that nobody else has to. The meeting point gives out passwords for the relay that end after six hours, and only to somebody who can name a computer that is waiting there. To keep it to your own computers, add their numbers (Settings, Your phone, at the bottom) as `COMPUTERS=` in `/etc/meet.env`. The script also limits the whole server to 24 Mbit/s with `tc`. Do not use `bps-capacity` of coturn for that: it counts what every call might need, and turns people away after a few. A picture of the screen needs up to 6 Mbit/s, about 2.7 GB an hour, and only when the relay is used.
 
 ## Settings
 

@@ -6,7 +6,7 @@ const MOST = 8;
 /** The big things, best first. v: since which version. say: what he says. brief: one line, for when there is no room for a page. ask: the sentence that does it, which also starts it here. */
 const THINGS = [
   { k: 'tongues', v: '2.0.0', name: 'Languages', title: 'I speak Italian and Albanian', ask: 'speak Italian', text: 'I hear, answer and show everything in Italian or Albanian too. Just say “speak Italian”. In Albanian, long sentences are still hard for me.', say: 'I learned two languages, Italian and Albanian. I hear them, I speak them, and everything on the screen is in them too.' },
-  { k: 'phone', v: '2.0.0', name: 'Your phone', title: 'I come with you on your phone', ask: 'connect my phone', text: 'See this computer on your phone, touch it, type on it, and talk to me as if you sat here. Nothing to install. Scan a code once, and enter your PIN.', say: 'You can take me with you. Your phone shows this screen, you touch it from anywhere, and you talk to me there.' },
+  { k: 'phone', v: '2.0.1', name: 'Your phone', title: 'I come with you on your phone', ask: 'connect my phone', text: 'See this computer on your phone, touch it, and talk to me as if you sat here. No app and no account. Scan a code once, and enter your PIN.', say: 'You can take me with you. Your phone shows this screen, you touch it from anywhere, and you talk to me there.' },
   { k: 'mails', v: '2.0.0', name: 'Your mails', title: 'I read and answer your mails', ask: 'read me my mails', text: 'I tell you who wrote and what they want, and write your answer. I send it only after your yes. In your own browser, with Gmail or Outlook.', say: 'I read your mails to you now. Tell me the answer in your own words, and I write it. Nothing leaves before your yes.' },
   { k: 'night', v: '2.0.0', name: 'Night shift', title: 'I work while you sleep', ask: 'what do you do tonight?', text: 'Say “tonight, sort my downloads folder”. I work without a sound and tell you in the morning. What needs a yes waits for you.', say: 'Give me a job in the evening. I work while you sleep, and in the morning I tell you how it went.' },
   { k: 'meetings', v: '2.0.0', name: 'Meeting notes', title: 'I write the notes of a meeting', ask: 'take notes of this meeting', text: 'I ask everybody for their yes, write down who said what, and make a summary with the decisions and who does what. The sound is never saved.', say: 'In a meeting I can write for you. First I ask everybody if they agree. In the end you get the decisions, and who does what.' },
@@ -28,6 +28,7 @@ const THINGS = [
 ];
 /** The rest: a line to read is enough. */
 const SMALL = [
+  { v: '2.0.1', text: 'My best voices of all languages stand in Settings now, so you can hear Agon and Dardan before you switch to Albanian.' },
   { v: '1.8.0', text: 'I keep hearing you, and I answer sooner, without long stops.' },
   { v: '1.8.0', text: 'Say “you have full control”, and I ask nothing any more.' },
   { v: '1.8.0', text: 'Claude and ChatGPT now know when it is you talking.' },

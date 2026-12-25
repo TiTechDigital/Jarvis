@@ -40,3 +40,18 @@ t('the page on the phone has every text in both languages', async () => {
   const TEXT = new Function(`${/const TEXT = \{[\s\S]*?\n\};/.exec(src)[0]} return TEXT;`)(), en = new Set([...Object.keys(TEXT.it), ...Object.keys(TEXT.sq)]); for (const k of en) if (k !== 'Enter') for (const c of ['it', 'sq']) { a.ok(TEXT[c][k], `${c}: ${k}`); a.equal(holes(TEXT[c][k]), holes(k)); }
   for (const m of app.matchAll(/(?:Trouble\(|\.textContent = |door\(|say\(|cover\(|broke\()'([A-Z][^']+)'/g)) a.ok(en.has(m[1]), m[1]); for (const m of app.matchAll(/aria-label="([^"]+)"|placeholder="([^"]+)"/g)) a.ok(en.has(m[1] || m[2]), m[0]);
 });
+
+t('the best voices of the other languages can be heard, and the page behind them exists', () => {
+  const ui = (f) => path.join(__dirname, '../app/ui', f), src = fs.readFileSync(ui('app.js'), 'utf8'), EVERY = new Function(`${/const EVERY = \{[\s\S]*?\n\}/.exec(src)[0]}; return EVERY;`)(); a.deepEqual(Object.keys(EVERY).sort(), ['en', ...Object.keys(D)].sort());
+  for (const [c, l] of Object.entries(EVERY)) { a.equal(l[0][0], ''); for (const [, ...g] of l) for (const [id, name] of g) a.ok(fs.existsSync(ui(`voices/${c === 'en' ? '' : c + '/'}${id}-sample.ogg`)), `${c}: ${name}`); } a.deepEqual(EVERY.sq[0].slice(1).map((x) => x[1]), ['Agon', 'Dardan']);
+  each((c) => { for (const [, k] of src.matchAll(/'(\{0\} speaks \w+\.[^']+|Speak \w+ with \{0\})'/g)) { const s = lang.tr(k.replace('{0}', 'Agon')); a.match(s, /Agon/); a.ok(!/speak|voice/i.test(s), `${c}: ${s}`); } });
+});
+
+t('no English words hide in the style sheets, where nothing can be translated', () => {
+  for (const f of ['app/ui/look.css', 'meet/page/phone.css']) a.doesNotMatch(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), /content: ?['"][^'"\\]*[A-Za-z]{2}/, f); const js = fs.readFileSync(path.join(__dirname, '../app/ui/lang.js'), 'utf8'); for (const s of ['You:', '(not connected)']) { a.ok(js.includes(`tr('${s}')`)); each((c, d) => a.ok(d[s], `${c}: ${s}`)); }
+});
+
+t('the page about the server is complete in every language', () => {
+  const file = (f) => fs.readFileSync(path.join(__dirname, '../meet/page', f), 'utf8'), html = file('seen.html'), TEXT = new Function(`${/const TEXT = \{[\s\S]*?\n\};/.exec(file('seen.js'))[0]} return TEXT;`)(), n = [...html.matchAll(/<(h1|h2|li|p|a)\b[^>]*>(?!<a)/g)].length;
+  for (const c of ['it', 'sq']) { a.equal(TEXT[c].length, n, c); for (const s of TEXT[c]) a.ok(s.trim()); } a.doesNotMatch(html, /<script(?![^>]*src=)|\son\w+=|style=/); a.match(file('index.html'), /href="seen\.html"/);
+});

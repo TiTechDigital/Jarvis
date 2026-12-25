@@ -5,6 +5,12 @@ On first start he downloads his voice and hearing once, about 620 MB with Robert
 
 The program is now called **TiJarvis**. The one you talk to is still Jarvis: say "Jarvis", as before. An update keeps your name, settings, voices and notes.
 
+## New in 2.0.1
+
+- **Your phone works without a server of your own.** The address of the meeting point is built in now: https://meet.tijarvis.titechdigital.it. Choose a PIN, press "Show the code" and scan it. Nobody needs an account. You find it in Settings, "Your phone", now second from the top. If you run a server of your own, your address stays; leave the field empty to use the built-in one. [What the server sees, and what it does not](https://meet.tijarvis.titechdigital.it/seen.html)
+- **You find Agon and Dardan.** The list of voices only showed those of the language he was speaking, so nobody who spoke English with him saw the Albanian ones. Now the best voices of the other languages stand below it. You hear each of them at once, and one button changes the voice and the language together.
+- **"You:" in your language.** The word in front of your sentence was still English in Italian and Albanian, here and on the phone.
+
 ## New in 2.0.0
 
 - **He speaks Italian and Albanian.** He answers, shows every page and understands the commands in both. Say "speak Italian", "speak Albanian" or "speak English", or choose it in Settings, Voice and hearing. On a new computer he starts in the language of the system. Italian loads his voices once, Albanian the voices Agon and Dardan, made for Albanian, and a hearing of its own (590 MB). His Albanian hearing is young: he knows some 560 everyday commands by their sound, but in long free sentences words still come out wrong. We translated everything ourselves, so tell us where a sentence sounds wrong.

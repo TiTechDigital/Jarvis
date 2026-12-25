@@ -24,7 +24,7 @@ What protects you today:
 What to know:
 
 - A connected phone can do everything you can do at the computer. If you lose it, remove it in Settings, Your phone. After a broken connection it gets back in without the PIN for five minutes.
-- The meeting point cannot read what phone and computer send each other, but it also gives the phone its page. Whoever runs it could change that page and take the PIN and the key. Run your own ([how](meet/README.md)) or use one of somebody you trust.
+- The meeting point cannot read what phone and computer send each other, but it also gives the phone its page. Whoever runs it could change that page and take the PIN and the key. The built-in one, `meet.tijarvis.titechdigital.it`, is run by TiTech Digital and writes no visitor's address down ([what it sees](https://meet.tijarvis.titechdigital.it/seen.html)). If you do not want to trust it, run your own ([how](meet/README.md)).
 - Your words, and any window text or screen pictures he needs, go to the AI you connected.
 - History is saved as plain text notes. Do not tell him secrets.
 - On Arch, the package lets programs you run use a virtual mouse and keyboard (`/dev/uinput`). Wayland control needs it.
