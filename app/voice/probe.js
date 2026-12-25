@@ -8,7 +8,7 @@ const down = (x, rate) => { const k = rate / 16000, o = new Float32Array(Math.fl
 port.on('message', (e) => {
   const m = e.data; try {
     if (m.what === 'voice') {
-      const t = new s.OfflineTts(mouth(inner(m.dir), m.kind, m.n)), say = (text) => t.generate({ text, enableExternalBuffer: false, ...m.kind === 'new' ? { generationConfig: new s.GenerationConfig({ sid: 7, speed: 1, numSteps: 5, extra: { lang: 'en' } }) } : { sid: 26, speed: 1 } });
+      const t = new s.OfflineTts(mouth(inner(m.dir), m.kind, m.n)), say = (text) => t.generate({ text, enableExternalBuffer: false, ...m.kind === 'new' ? { generationConfig: new s.GenerationConfig({ sid: 7, speed: 1, numSteps: 5, extra: { lang: 'en' } }) } : { sid: m.kind === 'mike' ? 0 : 26, speed: 1 } });
       say('Hello.'); const b = best(2, () => say(TEXT)), a = b.r; port.postMessage({ ms: Math.round(b.ms), cpu: Math.round(b.cpu), secs: a.samples.length / a.sampleRate, sound: down(a.samples, a.sampleRate) });
     } else {
       const r = new s.OfflineRecognizer(ear(inner(m.dir), m.n)), read = (x) => { const st = r.createStream(); st.acceptWaveform({ sampleRate: 16000, samples: whisper(inner(m.dir)) ? pieces(x)[0] : x }); r.decode(st); return r.getResult(st).text; };

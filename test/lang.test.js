@@ -1,7 +1,7 @@
 'use strict';
 // He speaks Italian and Albanian too: every text has its translation, and what he tells you to say is understood.
 const t = require('node:test'), a = require('node:assert'), fs = require('fs'), path = require('path');
-const lang = require('../app/lang'), { translator } = require('../app/lang/tr'), D = { it: require('../app/lang/it.json'), sq: require('../app/lang/sq.json') }, { THINGS } = require('../app/main/news');
+const lang = require('../app/lang'), { translator } = require('../app/lang/tr'), D = { it: require('../app/lang/it.json'), sq: require('../app/lang/sq.json') }, { THINGS, News } = require('../app/main/news');
 const each = (f) => { try { for (const c of ['it', 'sq']) { lang.use(c); f(c, D[c]); } } finally { lang.use('en'); } }, holes = (s) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join();
 
 t('both languages have the same texts, with nothing lost in them', () => {
@@ -22,7 +22,7 @@ t('what he says is in his language', () => {
 });
 
 t('everything he suggests himself he also understands', () => each((c) => {
-  for (const x of THINGS) { const said = lang.tr(x.ask); a.notEqual(said, x.ask, `${c}: ${x.ask}`); a.ok(lang.hear(said) || lang.big(said) || lang.wish(said), `${c}: ${said}`); }
+  const shown = new News({}).things; a.deepEqual(THINGS.filter((x) => !shown.includes(x)).map((x) => x.only), ['en'], 'the voice that speaks only English is not offered here'); for (const x of shown) { const said = lang.tr(x.ask); a.notEqual(said, x.ask, `${c}: ${x.ask}`); a.ok(lang.hear(said) || lang.big(said) || lang.wish(said), `${c}: ${said}`); }
 }));
 
 t('simple wishes become the command he knows, with your names as you said them', () => {

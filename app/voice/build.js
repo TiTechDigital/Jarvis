@@ -10,7 +10,7 @@ const ear = (d, threads) => whisper(d) ? { featConfig: { sampleRate: 16000, feat
   featConfig: { sampleRate: 16000, featureDim: 80 },
   modelConfig: { transducer: { encoder: pick(d, /^encoder.*onnx$/), decoder: pick(d, /^decoder.*onnx$/), joiner: pick(d, /^joiner.*onnx$/) }, tokens: path.join(d, 'tokens.txt'), numThreads: threads, provider: 'cpu', debug: 0, modelType: 'nemo_transducer' },
 });
-/** kind: 'new' is Supertonic, 'old' is Kokoro, which needs its voices and the dictionary of the accent, or the language when it is not English, and 'sq' is the Albanian voice, a Kokoro that was taught Albanian (see sq-voice/make.js). */
+/** kind: 'new' is Supertonic, 'old' is Kokoro, which needs its voices and the dictionary of the accent, or the language when it is not English, 'sq' is the Albanian voice, a Kokoro that was taught Albanian (see sq-voice/make.js), and 'mike' is Mike, a voice of the Piper project (see mike/make.js). */
 /** Such a Whisper reads one sentence at a time: after a pause it likes to stop, and what you said next is gone. So it gets your
  *  words cut at every short pause, and something long where you were quietest. It also writes only as many letters as the sound
  *  is long, which is too few for somebody quick: that is why as much silence again goes behind each piece. */
@@ -24,9 +24,11 @@ function pieces(x, rate = 16000) {
   return cuts.map((c, i) => { const p = x.subarray(c * n, i + 1 < cuts.length ? cuts[i + 1] * n : x.length), o = new Float32Array(p.length * 2 + rate); o.set(p); return o; });
 }
 
+/** How words are read, for Mike and Kokoro, comes with the program and lies next to this file. The path starts at the folder he works in: on Windows the reader finds no folder with letters like ë in its name, and then his whole voice ends. */
+const sounds = () => path.relative('', path.join(__dirname, 'mike', 'sounds'));
 const mouth = (d, kind, threads, old) => ({
-  model: { ...kind === 'sq' ? { vits: { model: pick(d, /\.onnx$/), tokens: path.join(d, 'tokens.txt') } } : kind === 'new' ? { supertonic: { durationPredictor: pick(d, /^duration.*onnx$/), textEncoder: pick(d, /^text_enc.*onnx$/), vectorEstimator: pick(d, /^vector.*onnx$/), vocoder: pick(d, /^vocoder.*onnx$/), ttsJson: path.join(d, 'tts.json'), unicodeIndexer: path.join(d, 'unicode_indexer.bin'), voiceStyle: path.join(d, 'voice.bin') } }
-    : { kokoro: { model: pick(d, /^model.*onnx$/), voices: old?.voices || path.join(d, 'voices.bin'), tokens: path.join(d, 'tokens.txt'), dataDir: path.join(d, 'espeak-ng-data'), ...(/^(?:it|sq)$/.test(old?.accent) ? { lang: old.accent, lexicon: '' } : { lexicon: path.join(d, `lexicon-${old?.accent || 'gb'}-en.txt`) }) } }, numThreads: threads, provider: 'cpu', debug: false },
+  model: { ...kind === 'mike' ? { vits: { model: pick(d, /\.onnx$/), tokens: path.join(d, 'tokens.txt'), dataDir: sounds(), noiseScale: 0.5, noiseScaleW: 0.333, lengthScale: 1 } } : kind === 'sq' ? { vits: { model: pick(d, /\.onnx$/), tokens: path.join(d, 'tokens.txt') } } : kind === 'new' ? { supertonic: { durationPredictor: pick(d, /^duration.*onnx$/), textEncoder: pick(d, /^text_enc.*onnx$/), vectorEstimator: pick(d, /^vector.*onnx$/), vocoder: pick(d, /^vocoder.*onnx$/), ttsJson: path.join(d, 'tts.json'), unicodeIndexer: path.join(d, 'unicode_indexer.bin'), voiceStyle: path.join(d, 'voice.bin') } }
+    : { kokoro: { model: pick(d, /^model.*onnx$/), voices: old?.voices || path.join(d, 'voices.bin'), tokens: path.join(d, 'tokens.txt'), dataDir: sounds(), ...(/^(?:it|sq)$/.test(old?.accent) ? { lang: old.accent, lexicon: '' } : { lexicon: path.join(d, `lexicon-${old?.accent || 'gb'}-en.txt`) }) } }, numThreads: threads, provider: 'cpu', debug: false },
   maxNumSentences: 1,
 });
 module.exports = { whisper, pieces, inner, ear, mouth };
