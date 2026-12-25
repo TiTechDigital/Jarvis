@@ -206,5 +206,5 @@ export class Eyes {
     // Now and then he measures how long a picture takes. Seeing you matters more than looking good.
     const look = now - this.cut > 900, t0 = performance.now(); H.draw(now); if (look) { H.finish(); this.cut = performance.now(); this.slow = this.cut - t0; if (this.slow > 22) H.coarser(this.slow); }
   }
-  label(l) { while (this.names.children.length < l.length) this.names.append(el('span')); [...this.names.children].forEach((e, i) => { const x = l[i]; e.style.opacity = x ? x.fade.toFixed(2) : 0; if (!x) return; const t = called({ name: x.name, count: 1 }).replace(/^(an?|one) /, '').replace(/^./, (c) => c.toUpperCase()); if (e.textContent !== t) e.textContent = t; e.style.transform = `translate(${x.at[0].toFixed(1)}px, ${x.at[1].toFixed(1)}px) translateY(-130%)`; }); }
+  label(l) { while (this.names.children.length < l.length) this.names.append(el('span')); [...this.names.children].forEach((e, i) => { const x = l[i]; e.style.opacity = x ? x.fade.toFixed(2) : 0; if (!x) return; const t = window.tr(called({ name: x.name, count: 1 })).replace(/^(?:an?|one|un[ao]?|dei|një) |^un'/, '').replace(/^./, (c) => c.toUpperCase()); if (e.textContent !== t) e.textContent = t; e.style.transform = `translate(${x.at[0].toFixed(1)}px, ${x.at[1].toFixed(1)}px) translateY(-130%)`; }); }
 }

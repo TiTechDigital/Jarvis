@@ -30,6 +30,18 @@ t('simple wishes become the command he knows, with your names as you said them',
   each((c) => { for (const [s, w] of Object.entries(S[c])) { const h = lang.hear(s.replace(/^Jarvis, /, '')); a.ok(h, `${c}: ${s}`); if (w instanceof RegExp) a.match(h, w); else a.equal(h.toLowerCase(), w.toLowerCase()); } a.equal(lang.hear(c === 'it' ? 'Cosa pensi della filosofia di Kant?' : 'Çfarë mendon për filozofinë e Kantit?'), null); });
 });
 
+t('what is in his language already stays as it is, also where a word looks English', () => {
+  each((c) => { for (const s of c === 'it' ? ['Fatto. La tabella è in Documenti.', 'Le tre offerte sono in una tabella.', 'File salvato in Documenti.', 'Ho finito, il file è in Documenti.'] : ['Tabela është në Dokumente.', 'E bëra me kujdes.', 'Skedari u ruajt në Dokumente.']) a.equal(lang.tr(s), s); });
+  const T = translator({ '{a} in {b}.': '{a} a {b}.', 'the lamp': 'la lampada' }, {}, [], { same: ['in'] }); a.equal(T('the lamp in Milano.'), 'la lampada a Milano.'); a.equal(T('Tutto in Documenti.'), 'Tutto in Documenti.');
+});
+
+t('the names of the things he sees, the meeting and the mission are in his language', async () => {
+  const { called } = await import('../app/ui/reading.js'), eyes = fs.readFileSync(path.join(__dirname, '../app/ui/eyes.js'), 'utf8'), cut = eval(/called\(\{ name: x\.name, count: 1 \}\)\)\.replace\((\/.+?\/), ''\)/.exec(eyes)[1]);
+  const all = 'person,bicycle,car,motorcycle,airplane,bus,train,truck,boat,traffic light,fire hydrant,stop sign,parking meter,bench,bird,cat,dog,horse,sheep,cow,elephant,bear,zebra,giraffe,backpack,umbrella,handbag,tie,suitcase,frisbee,skis,snowboard,sports ball,kite,baseball bat,baseball glove,skateboard,surfboard,tennis racket,bottle,wine glass,cup,fork,knife,spoon,bowl,banana,apple,sandwich,orange,broccoli,carrot,hot dog,pizza,donut,cake,chair,couch,potted plant,bed,dining table,toilet,tv,laptop,mouse,remote,keyboard,cell phone,microwave,oven,toaster,sink,refrigerator,book,clock,vase,scissors,teddy bear,hair drier,toothbrush'.split(','); a.equal(all.length, 80);
+  each((c) => { for (const name of all) { const e = called({ name, count: 1 }), s = lang.tr(e); a.notEqual(s, e, `${c}: ${name}`); a.doesNotMatch(s.replace(cut, ''), /^(?:un[ao]?|dei|një)\b|^un'/, s); } a.equal(lang.tr('a cup').replace(cut, ''), c === 'it' ? 'tazza' : 'filxhan'); a.equal(lang.tr('an apple').replace(cut, ''), c === 'it' ? 'mela' : 'mollë'); });
+  a.equal('a cup'.replace(cut, ''), 'cup'); each((c) => { a.match(lang.tr('1 has agreed'), c === 'it' ? /^1 ha / : /^1 ka /); a.match(lang.tr('3 have agreed'), c === 'it' ? /^3 hanno / : /^3 kanë /); a.equal(lang.tr('The look'), c === 'it' ? 'Lo stile' : 'Stili'); }); a.match(fs.readFileSync(path.join(__dirname, '../app/ui/mission.js'), 'utf8'), /\['The look', b\.look\]/);
+});
+
 t('the language can be changed by voice, from every language', () => {
   try { for (const [c, s, w] of [['en', 'speak Italian', 'it'], ['en', 'speak Albanian', 'sq'], ['it', 'Parla inglese', 'en'], ['it', 'Parla albanese', 'sq'], ['sq', 'Fol anglisht', 'en'], ['sq', 'Fol italisht', 'it']]) { lang.use(c); a.equal(lang.wish(s), w, s); } } finally { lang.use('en'); }
   a.match(fs.readFileSync(path.join(__dirname, '../app/main/main.js'), 'utf8'), /core\.language = speakIn/);

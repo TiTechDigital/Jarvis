@@ -4,10 +4,12 @@
 # closes: it listens to one pipe that only he holds, and when that pipe ends, it ends.
 #   in:  {"id": 1, "command": "...", "dir": "/home/you", "ms": 120000, "keep": false}
 #   out: {"id": 1, "ok": true, "result": {"code": 0, "out": "...", "err": "..."}}
+#        {"id": 2, "always": true}   the system lets him in without the password from now on, false: it asks again
 # keep: this one is never broken off, because a package manager that dies half way can leave a system that does not start.
 import json, os, pwd, signal, subprocess, sys, threading, time
 
 MOST = 4 << 20
+RULE = '/etc/polkit-1/rules.d/49-tijarvis.rules'
 lock, running = threading.Lock(), {}
 env = {k: v for k, v in os.environ.items() if k in ('LANG', 'LANGUAGE', 'TERM') or k.startswith('LC_')}
 env.update(PATH='/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin', HOME=pwd.getpwuid(os.geteuid()).pw_dir, SHELL='/bin/bash')
@@ -75,13 +77,35 @@ def run(m):
     running.pop(p.pid, None)
 
 
+def always(m):
+    """One rule for one person and one thing: this file, started by whoever typed the password, while they sit at the computer."""
+    try:
+        if m['always']:
+            name = pwd.getpwuid(int(os.environ['PKEXEC_UID'])).pw_name
+            os.makedirs(os.path.dirname(RULE), mode=0o755, exist_ok=True)
+            with open(RULE + '.new', 'w') as f:
+                f.write('// Written by TiJarvis, because you switched on "Never ask for the password on this computer".\n'
+                        'polkit.addRule(function(action, subject) {\n'
+                        '  if (action.id == "it.titechdigital.tijarvis.admin" && subject.user == ' + json.dumps(name) + ' && subject.local && subject.active) return polkit.Result.YES;\n'
+                        '});\n')
+            os.chmod(RULE + '.new', 0o644)
+            os.replace(RULE + '.new', RULE)
+        elif os.path.exists(RULE):
+            os.remove(RULE)
+    except Exception as e:
+        return say({'id': m.get('id'), 'ok': False, 'error': str(e)})
+    say({'id': m.get('id'), 'ok': True, 'result': True})
+
+
 say({'ready': True, 'uid': os.geteuid()})
 for line in sys.stdin.buffer:
     try:
         m = json.loads(line)
     except ValueError:
         continue
-    if isinstance(m, dict) and isinstance(m.get('command'), str):
+    if isinstance(m, dict) and isinstance(m.get('always'), bool):
+        always(m)
+    elif isinstance(m, dict) and isinstance(m.get('command'), str):
         threading.Thread(target=run, args=(m,), daemon=True).start()
 # He closed, or you took the rights back.
 left = [p for p, keep in list(running.values()) if keep or end(p)]

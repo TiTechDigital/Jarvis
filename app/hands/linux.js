@@ -21,7 +21,8 @@ const WHOLE = /\b(?:pacman|makepkg|yay|paru|mkinitcpio|dracut|dkms|grub-\w+|boot
  * is saved nowhere. From then on above.py runs as root until Jarvis closes or you take it back. It is reached through a
  * pipe that he alone holds.
  */
-function rights({ helper, spawner = spawn, wait = 180000 }) {
+const letIn = () => new Promise((ok) => execFile('/usr/bin/pkcheck', ['--action-id', 'it.titechdigital.tijarvis.admin', '--process', String(process.pid)], { timeout: 5000 }, (e) => ok(!e)));   // would it open without a question?
+function rights({ helper, spawner = spawn, wait = 180000, free = letIn }) {
   let now = null, n = 0, gone = () => {};
   const leave = (x, e) => { if (now === x) now = null; for (const w of [...x.waits.values()]) w[1](e); x.waits.clear(); try { x.p.stdin.end(); if (!x.on) x.p.kill(); } catch {} };   // while the window for the password is open it can be closed, later it ends with its pipe
   function start() {
@@ -35,9 +36,12 @@ function rights({ helper, spawner = spawn, wait = 180000 }) {
     });
     x.up.catch(() => {}); return x.up;
   }
+  const ask = (m, ms) => { const x = now, id = ++n; return new Promise((ok, no) => { const end = (f) => (v) => { clearTimeout(t); x.waits.delete(id); f(v); }, t = setTimeout(() => end(no)(new Error('The administrator part took too long to answer.')), ms + 12000); x.waits.set(id, [end(ok), end(no)]); x.p.stdin.write(JSON.stringify({ id, ms, ...m }) + '\n'); }); };
   return {
     get on() { return !!now?.on; }, start, set gone(f) { gone = f; }, stop() { if (now) leave(now, new Error('The administrator part of Jarvis stopped.')); },
-    run(command, dir) { const x = now, id = ++n, keep = WHOLE.test(command), ms = keep ? 840000 : 120000; return new Promise((ok, no) => { const end = (f) => (v) => { clearTimeout(t); x.waits.delete(id); f(v); }, t = setTimeout(() => end(no)(new Error('The administrator part took too long to answer.')), ms + 12000); x.waits.set(id, [end(ok), end(no)]); x.p.stdin.write(JSON.stringify({ id, command, dir, ms, keep }) + '\n'); }); },
+    run: (command, dir) => { const keep = WHOLE.test(command); return ask({ command, dir, keep }, keep ? 840000 : 120000); },
+    /** The system lets him in without the password from now on, or asks again. When it asks all the same, the rule is of no use and goes away again. */
+    async always(on) { await ask({ always: on }, 10000); if (!on) return; for (let i = 0; i < 10; i++) { await new Promise((k) => setTimeout(k, 300)); if (await free()) return; } await ask({ always: false }, 10000); throw new Error('Your computer wants the password all the same, so nothing has changed.'); },
   };
 }
 /** Only a file that nobody but root can change may run as root. That is so once he is installed. */

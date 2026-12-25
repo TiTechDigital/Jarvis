@@ -8,10 +8,12 @@ The program is now called **TiJarvis**. The one you talk to is still Jarvis: say
 ## New in 2.0.3
 
 - **Administrator rights on Arch Linux.** With full control he can now install programs and change the system by himself there too, as on Windows. Switch it on in Settings, Control. Your computer asks for your password in a window of its own, one time whenever he starts. He never sees it, and it is saved nowhere. When he closes, or when you switch it off, the rights are gone.
+- **Never ask for the password on this computer.** A second switch, off until you want it. You type the password one last time, and from then on he has the rights whenever he starts. It is less safe: any program that runs under your name could then become administrator too, without asking you. Switch it off, take his rights back, or remove TiJarvis, and it is gone.
 - **Updates without the password.** While he has these rights on Arch, his own updates do not ask for it again.
 - A program that is being installed is never broken off half way, also when he closes in the middle.
 - Hyprland, Sway and other small desktops need a program that shows the window for passwords, for example `hyprpolkitagent`. If there is none, he tells you.
-- On Windows nothing changes with this version.
+- **Italian and Albanian, set right.** The names of the things his eyes see, who agreed at a meeting, and the look of a mission are in your language now, and he leaves a text alone that is in your language already.
+- On Windows only these texts change with this version.
 
 ## New in 2.0.2
 

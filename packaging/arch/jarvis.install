@@ -12,3 +12,4 @@ post_install() {
   echo "  The package lets programs you run use a virtual mouse and keyboard. He needs that on Wayland."
 }
 post_upgrade() { ready; }
+post_remove() { rm -f etc/polkit-1/rules.d/49-tijarvis.rules; }

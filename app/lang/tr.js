@@ -13,16 +13,16 @@
   const swap = (x) => (/^-?\d{1,3}(?:,\d{3})+(?:\.\d+)?$|^-?\d+\.\d+$/.test(x) ? x.replace(/[.,]/g, (c) => (c === '.' ? ',' : '.')) : x);
   // A short pattern such as "{0} stopped" must not swallow half of an English sentence that nobody has translated.
   const ENGLISH = /\b(?:the|where|when|which|what|that|this|is|are|was|were|will|I|you|your|my|its|for|with|because|and|of|to|not|there|it|he|his)\b/, WEAK = 14, STILL = /\b(?:where|when|which|what|that|this|are|was|were|will|you|your|my|its|with|because|and|there|not|from|have|been|about|on|of|to|by|or)\b/gi, rest = (t) => (t.replace(/["“][^"”]*["”]/g, '').match(STILL) || []).length;
-  /** fixes: small repairs of the grammar afterwards, as [pattern, new text]. more: his word for "and", and the numbers from one to twelve. */
+  /** fixes: small repairs of the grammar afterwards, as [pattern, new text]. more: his word for "and", the numbers from one to twelve, and same: words that are English and his language at once. */
   function translator(dict, words = {}, fixes = [], more = {}) {
     const mend = fixes.map(([a, b]) => [new RegExp(a, 'g'), b]);
-    const exact = new Map(), forms = new Map(), done = new Map(), names = Object.keys(words).sort((a, b) => b.length - a.length), some = names.length ? new RegExp(`\\b(${names.map(esc).join('|')})\\b`, 'g') : null;
+    const same = new Set(more.same || []), exact = new Map(), forms = new Map(), done = new Map(), names = Object.keys(words).sort((a, b) => b.length - a.length), some = names.length ? new RegExp(`\\b(${names.map(esc).join('|')})\\b`, 'g') : null;
     const learn = (k, v, own) => {
       k = tidy(k); if (!k || (exact.has(k) && !own)) return;
       if (!/\{\w+\}/.test(k)) return void exact.set(k, v);
       const keys = [], bits = k.split(/\{(\w+)\}/), weight = bits.filter((_, i) => i % 2 === 0).join('').replace(/\s/g, '').length + bits.filter((x, i) => i % 2 && KIND[x.replace(/\d+$/, '')]).length * 3; if (weight < 2) return;
       const re = new RegExp('^' + bits.map((b, i) => { if (i % 2 === 0) return esc(b); keys.push(b); return KIND[b.replace(/\d+$/, '')] || '(.*?)'; }).join('') + '$', 's');
-      const first = /^([A-Za-z']+)(?=[ ,.!?:])/.exec(bits[0])?.[1].toLowerCase() || '', l = forms.get(first) || forms.set(first, []).get(first); l.push({ k, re, keys, v, weight, own });
+      const first = /^([A-Za-z']+)(?=[ ,.!?:])/.exec(bits[0])?.[1].toLowerCase() || '', l = forms.get(first) || forms.set(first, []).get(first); const w = bits.filter((_, i) => i % 2 === 0).join(' ').toLowerCase().match(/[a-z]+/g) || []; l.push({ k, re, keys, v, weight, own, both: w.length > 0 && w.every((x) => same.has(x)) });
     };
     for (const [k, v] of Object.entries(dict)) if (v) learn(k, v, true);
     // A text of several sentences also teaches each of them, because he often puts them together differently.
@@ -33,7 +33,9 @@
     const one = (s, deep) => {
       if (exact.has(s)) return exact.get(s); const l = lower(s), u = upper(s); if (l !== s && exact.has(l)) return upper(exact.get(l)); if (u !== s && exact.has(u)) return lower(exact.get(u));
       if (deep > 3) return null; const w = /^([A-Za-z']+)/.exec(s)?.[1].toLowerCase();
-      for (const list of [w && forms.get(w), forms.get('')]) for (const f of list || []) { const m = f.re.exec(s); if (!m) continue; const got = {}; f.keys.forEach((k, i) => { got[k] = part(m[i + 1], deep + 1); }); if (f.weight < WEAK && f.keys.some((k, i) => got[k] === m[i + 1] && ENGLISH.test(got[k]))) continue; return f.v.replace(/\{(\w+)\}/g, (x, k) => (k in got ? got[k] : x)); }
+      for (const list of [w && forms.get(w), forms.get('')]) for (const f of list || []) { const m = f.re.exec(s); if (!m) continue; const got = {}; f.keys.forEach((k, i) => { got[k] = part(m[i + 1], deep + 1); }); if (f.weight < WEAK && f.keys.some((k, i) => got[k] === m[i + 1] && ENGLISH.test(got[k]))) continue; 
+        if (f.both && !f.keys.some((k, i) => /[A-Za-z]/.test(m[i + 1]) && got[k] !== m[i + 1])) continue;   // "La tabella è in Documenti" is Italian already: only its "in" looks English
+        return f.v.replace(/\{(\w+)\}/g, (x, k) => (k in got ? got[k] : x)); }
       return null;
     };
     // "Marco and Anna", "the lights and the TV": each by itself, when all of them are his own words or names.
