@@ -39,18 +39,22 @@ $('#skip').onclick = () => skip?.abort(); addEventListener('keydown', (e) => { i
 async function setUp() { if (V.fresh) await play('spark'); else threads.settle(); $('#s-name').value = V.settings.userName; $('#s-city').value = V.settings.city; stage('setup'); page(1); }
 
 // ---- his voices: each has a recorded sample, so you hear it before any download --
-const VOICES = window.lang === 'it' ? [
-  ['', [107, 'Robert', 'Man, deep and calm'], [100, 'Sarah', 'Woman, bright']],
-  ['Men', [106, 'James'], [109, 'Oliver'], [36, 'Nicola']], ['Women', [104, 'Grace'], [35, 'Sara']],
-] : window.lang === 'sq' ? [
-  ['', [107, 'Agon', 'Albanian man'], [106, 'Dardan', 'Albanian man']],
-  ['Women from other languages', [21, 'Emma'], [35, 'Sara']],
-] : [
-  ['', [107, 'Robert', 'American man'], [3, 'Heart', 'American woman']],
-  ['American men', [106, 'James'], [109, 'Oliver'], [16, 'Michael'], [14, 'Fenrir'], [18, 'Puck'], [17, 'Onyx']],
-  ['British men', [5, 'Arthur'], [1, 'Edward'], [27, 'Lewis'], [26, 'George'], [24, 'Daniel'], [25, 'Fable']],
-  ['Women', [100, 'Sarah'], [104, 'Grace'], [2, 'Bella'], [21, 'Emma', 'British']],
-];
+const EVERY = {
+  it: [
+    ['', [107, 'Robert', 'Man, deep and calm'], [100, 'Sarah', 'Woman, bright']],
+    ['Men', [106, 'James'], [109, 'Oliver'], [36, 'Nicola']], ['Women', [104, 'Grace'], [35, 'Sara']],
+  ],
+  sq: [
+    ['', [107, 'Agon', 'Albanian man'], [106, 'Dardan', 'Albanian man']],
+    ['Women from other languages', [21, 'Emma'], [35, 'Sara']],
+  ],
+  en: [
+    ['', [107, 'Robert', 'American man'], [3, 'Heart', 'American woman']],
+    ['American men', [106, 'James'], [109, 'Oliver'], [16, 'Michael'], [14, 'Fenrir'], [18, 'Puck'], [17, 'Onyx']],
+    ['British men', [5, 'Arthur'], [1, 'Edward'], [27, 'Lewis'], [26, 'George'], [24, 'Daniel'], [25, 'Fable']],
+    ['Women', [100, 'Sarah'], [104, 'Grace'], [2, 'Bella'], [21, 'Emma', 'British']],
+  ],
+}, VOICES = EVERY[window.lang] || EVERY.en;
 /** A voice that does not know this language gives way to the one that takes its place, the same as in voice/worker.js. */
 const his = (id = V.settings.voice) => VOICES.flat().some((v) => v[0] === id) ? id : window.lang === 'en' ? (id === 35 ? 3 : id === 36 ? 16 : 107) : window.lang === 'sq' ? ([2, 3, 100, 104].includes(id) ? 21 : 107) : id >= 100 ? 107 : [2, 3, 21].includes(id) ? 35 : 36;
 function voiceButton([id, name, what]) {
@@ -61,6 +65,19 @@ function paintVoices() {
   for (const box of all('[data-voices]')) if (!box.children.length) box.append(...VOICES.map(([group, ...list]) => group ? el('div', { className: 'more' }, el('p', { textContent: group }), el('div', {}, ...list.map(voiceButton))) : el('div', { className: 'best' }, ...list.map((v) => { const b = voiceButton(v); b.append(el('em', { textContent: 'Recommended' })); return b; }))));
   for (const box of all('[data-voices]')) { const l = all('button', box), on = l.find((b) => +b.dataset.voice === his()); l.forEach((b) => { b.setAttribute('aria-checked', b === on); b.tabIndex = b === (on || l[0]) ? 0 : -1; }); }
 }
+/** A voice belongs to a language. The best ones of the other languages stand here too, so that nobody has to change the language to find them. */
+const ABROAD = {
+  en: ['English', '{0} speaks English. With this voice he also listens, answers and shows everything in English.', 'Speak English with {0}'],
+  it: ['Italiano', '{0} speaks Italian. With this voice he also listens, answers and shows everything in Italian.', 'Speak Italian with {0}'],
+  sq: ['Shqip', '{0} speaks Albanian. With this voice he also listens, answers and shows everything in Albanian.', 'Speak Albanian with {0}'],
+};
+$('#o-others').replaceChildren(...Object.entries(ABROAD).filter(([c]) => c !== window.lang).map(([c, [tongue, about, go]]) => el('div', { className: 'more' }, el('p', { textContent: tongue, lang: c, translate: false }), el('div', {}, ...EVERY[c][0].slice(1).map(([id, name, what]) => {
+  const b = el('button', { type: 'button' }, el('b', { textContent: name, translate: false }), el('span', { textContent: what })); b.setAttribute('aria-pressed', false);
+  b.onclick = async () => {
+    sound.clip(`${id}-sample`, c); all('#o-others button').forEach((x) => x.setAttribute('aria-pressed', x === b)); const size = await him.ask('far', c, id), n = $('#o-other button');
+    $('#o-other p').textContent = about.replace('{0}', name) + (size ? ` He fetches what he needs for it once, ${Math.round(size / 1e6)} MB, and speaks with another voice until it is here.` : ''); n.textContent = go.replace('{0}', name); n.onclick = () => { sound.quiet(); save({ lang: c, voice: id }); }; $('#o-other').hidden = false; $('#o-other').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }; return b;
+})))));
 all('[data-voices]').forEach((box) => { box.onkeydown = (e) => { const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d) return; e.preventDefault(); const l = all('button', box), n = l[(l.indexOf(document.activeElement) + d + l.length) % l.length]; n.focus(); n.click(); }; });
 addEventListener('message', (e) => { if (e.data === 'voice-port') sound.attach(e.ports[0]); });
 
@@ -124,14 +141,14 @@ async function paintWho(v) {
 // Your phone: he sees and hears you there as here. The line runs through this window, because his voice and the microphone live in it.
 const phone = new Phone({ sound, ask: (...a) => him.ask(...a), mic: () => sound.mic(V?.settings.mic || ''), changed: (v) => { $('#on-phone').hidden = !v.now; $('#on-phone p').textContent = v.now ? `${v.now} is connected. It sees this screen, and he talks to you there.` : ''; if ($('#settings').open && !$('[data-pane=phone]').hidden) paintPhone(v); } });
 async function paintPhone(v) {
-  v ||= await him.ask('phone', 'view'); const set = (id, x) => { if (document.activeElement !== $(id)) $(id).value = x; }, day = (t) => new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }); $('#o-phone-on').checked = v.on; set('#o-phone-server', v.server); $('#o-phone-box').textContent = v.box; $('#o-phone-msg').textContent = v.msg;
+  v ||= await him.ask('phone', 'view'); const set = (id, x) => { if (document.activeElement !== $(id)) $(id).value = x; }, day = (t) => new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }); $('#o-phone-on').checked = v.on; set('#o-phone-server', v.server); $('#o-phone-box').textContent = v.box; $('#o-phone-seen').href = `https://meet.tijarvis.titechdigital.it/seen.html#${window.lang}`; $('#o-phone-msg').textContent = v.msg;
   $('#o-phone-about').textContent = !v.on ? '' : v.now ? `${v.now} is connected now.` : !v.phones.length && !v.code ? 'No phone is paired yet.' : { ready: 'Ready. Your phone can connect at any time while this computer is on and awake.', reaching: 'Looking for the meeting point.', away: 'The meeting point does not answer. I keep trying.', off: '' }[v.state];
   $('#o-phone-pin-about').textContent = v.pin ? 'You have one. Enter another to change it' : '6 to 12 digits. The phone asks for it each time'; $('#o-phone-add').disabled = !v.pin || !v.server; $('#o-phone-add').textContent = v.code ? 'Make a new code' : 'Show the code'; const cv = $('#o-phone-code'); cv.hidden = !v.code; if (v.code) drawCode(cv, v.code.rows);
   $('#o-phone-how').textContent = v.code ? `Scan it with the camera of your phone and open the page. It works once, until ${new Date(v.code.until).toTimeString().slice(0, 5)}. Whoever scans it can use this computer, so show it to nobody.` : !v.server ? 'First enter the address of the meeting point, below.' : !v.pin ? 'First choose a PIN, above.' : 'He shows a code here, and your phone scans it.';
   $('#o-phones').replaceChildren(...v.phones.map((p) => { const b = el('button', { className: 'quiet', textContent: 'Remove' }); b.setAttribute('aria-label', `Remove ${p.name}`); twice(b, 'Really remove it?', () => him.ask('phone', 'drop', p.id).then(paintPhone)); return el('li', {}, el('div', {}, el('b', { textContent: p.name }), el('span', { textContent: p.here ? 'Connected now' : `Last here ${day(p.seen || p.at)}` })), b); }), ...(v.phones.length ? [] : [el('li', { className: 'none', textContent: 'None yet.' })]));
 }
 $('#o-phone-on').onchange = (e) => him.ask('phone', 'on', e.target.checked).then(paintPhone); $('#o-phone-add').onclick = () => him.ask('phone', 'code').then(paintPhone); $('#on-phone button').onclick = () => him.ask('phone', 'end');
-$('#o-phone-pin-form').onsubmit = (e) => { e.preventDefault(); const i = $('#o-phone-pin'); him.ask('phone', 'pin', i.value).then((v) => { if (!v.msg) i.value = ''; paintPhone(v); }); }; $('#o-phone-server-form').onsubmit = (e) => { e.preventDefault(); him.ask('phone', 'server', $('#o-phone-server').value).then((v) => { if (!v.msg) $('#o-phone-server').value = v.server; paintPhone(v); }); };
+$('#o-phone-pin-form').onsubmit = (e) => { e.preventDefault(); const i = $('#o-phone-pin'); him.ask('phone', 'pin', i.value).then((v) => { if (!v.msg) i.value = ''; paintPhone(v); }); }; $('#o-phone-server').onfocus = (e) => e.target.select(); $('#o-phone-server-form').onsubmit = (e) => { e.preventDefault(); him.ask('phone', 'server', $('#o-phone-server').value).then((v) => { if (!v.msg) $('#o-phone-server').value = v.server; paintPhone(v); }); };
 $('#o-who-teach').onclick = () => { $('#settings').close(); him.ask('who', 'teach'); }; $('#o-who').onchange = (e) => him.ask('who', 'on', e.target.checked).then(paintWho);
 const jobs = new Map(); function paintJobs() { $('#jobs').replaceChildren(...[...jobs.values()].filter((j) => !j.mission).map((j) => { const li = el('li', { className: j.running ? '' : j.ok ? 'over' : 'bad' }, el('b', { textContent: j.project }), el('span', { textContent: j.running ? j.step : j.ok ? 'Finished' : 'Stopped' }), el('span', { textContent: j.files.length ? `${j.files.length} file${j.files.length > 1 ? 's' : ''} so far, ${j.minutes} min` : '' })); if (!j.running) { const b = el('button', { className: 'no', textContent: 'Open the folder' }); b.onclick = () => him.ask('folder', j.folder); li.append(b); } return li; })); }
 setInterval(() => { $('#timers').replaceChildren(...timers.map((t) => { const s = Math.max(0, Math.round((t.at - Date.now()) / 1000)), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return el('li', {}, el('span', { textContent: t.label || 'Timer' }), el('b', { textContent: `${h ? h + ':' : ''}${h ? String(m).padStart(2, '0') : m}:${String(s % 60).padStart(2, '0')}` })); })); }, 500);

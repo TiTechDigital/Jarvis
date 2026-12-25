@@ -69,7 +69,7 @@ class Phone {
     this.msg = '';
     try {
       if (what === 'on') { this.d.on = !!x; if (!x) { this.pair = null; this.end('Your computer no longer lets phones in.'); } this.save(); this.tune(); }
-      else if (what === 'server') { const s = address(x); if (s !== this.server) { this.d.server = s; this.pair = null; this.end(); this.save(); this.tune(true); } }
+      else if (what === 'server') { const s = address(x) || this.home || '', other = s !== this.server; this.d.server = s === this.home ? '' : s; this.save(); if (other) { this.pair = null; this.end(); this.tune(true); } }   // left empty: the one that comes with him
       else if (what === 'pin') { const p = String(x || ''); if (!/^\d{6,12}$/.test(p)) throw new Error('A PIN has 6 to 12 digits.'); if (/^(\d)\1+$/.test(p) || '01234567890123'.includes(p) || '98765432109876'.includes(p)) throw new Error('That PIN is easy to guess. Take another one.'); const salt = random(16); this.d.pin = { salt, hash: (await scrypt(p, salt, 32)).toString('base64url') }; this.back = null; this.save(); this.tune(); }
       else if (what === 'code') this.code(); else if (what === 'uncode') { this.pair = null; this.tune(); }
       else if (what === 'drop') { this.d.phones = this.d.phones.filter((p) => p.id !== x); if (this.back?.id === x) this.back = null; this.save(); for (const c of [...this.calls.values()]) if (c.id === x) this.bye(c, 'This phone was removed.'); this.tune(); }

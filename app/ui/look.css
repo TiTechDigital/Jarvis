@@ -26,7 +26,7 @@ body[data-scene=intro] header { position: relative; z-index: 2; }
 #home, footer, .home-only { transition: opacity .7s; } body:not([data-scene=home]) :is(#home, footer, .home-only) { opacity: 0; visibility: hidden; }
 header { grid-row: 1; display: flex; align-items: center; gap: 14px; padding: 12px 12px 12px 32px; -webkit-app-region: drag; } header :is(button, [role=group]) { -webkit-app-region: no-drag; }
 header strong { font-stretch: 125%; font-weight: 560; margin-right: auto; } header nav { display: flex; align-items: center; gap: 14px; } body:is([data-scene=dark], [data-scene=intro]) header strong { opacity: 0; }
-#brains { display: flex; gap: 2px; } #brains button { border: 0; background: none; padding: 6px 13px; border-radius: 99px; color: var(--soft); } #brains button:hover { color: var(--ink); } #brains button[aria-pressed=true] { background: color-mix(in srgb, var(--light) 18%, transparent); color: var(--ink); } #brains button.off::after { content: ' (not connected)'; font-size: 13px; }
+#brains { display: flex; gap: 2px; } #brains button { border: 0; background: none; padding: 6px 13px; border-radius: 99px; color: var(--soft); } #brains button:hover { color: var(--ink); } #brains button[aria-pressed=true] { background: color-mix(in srgb, var(--light) 18%, transparent); color: var(--ink); } #brains button.off::after { content: var(--not-connected, ' (not connected)'); font-size: 13px; }
 .win { display: flex; } .win button { width: 36px; height: 32px; border: 0; background: none; border-radius: 8px; } .win button:hover { background: var(--line); } .win svg { width: 12px; fill: none; stroke: currentColor; stroke-width: 1.2; vertical-align: middle; }
 #skip { position: fixed; right: 32px; bottom: 28px; z-index: 2; }
 
@@ -41,7 +41,7 @@ header strong { font-stretch: 125%; font-weight: 560; margin-right: auto; } head
 #talk { align-self: end; max-height: 46vh; overflow: auto; padding: 8px 0 20px; user-select: text; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 #now { font-size: clamp(34px, 4.6vw, 62px); line-height: 1.08; letter-spacing: -.02em; max-width: 17em; } #now.long { font-size: clamp(22px, 2.3vw, 30px); line-height: 1.25; letter-spacing: -.01em; max-width: 24em; }
 .talking #now { font: 500 15px/1.5 'Mona Sans', sans-serif; font-stretch: 100%; letter-spacing: 0; color: var(--tone); margin-bottom: 10px; }
-#you { color: var(--soft); } #you:empty { display: none; } #you:not(:empty)::before { content: 'You: '; }
+#you { color: var(--soft); } #you:empty { display: none; } #you:not(:empty)::before { content: var(--you, 'You: '); }
 #reply { font-size: clamp(22px, 2.3vw, 32px); line-height: 1.28; letter-spacing: -.01em; margin-top: 4px; max-width: 27em; white-space: pre-line; text-wrap: pretty; }
 #own { color: var(--soft); font-size: 14px; margin-top: 12px; } #own:empty { display: none; }
 #side { width: 344px; overflow: auto; align-self: end; max-height: 100%; padding: 4px 4px 20px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; display: flex; flex-direction: column; gap: 14px; }
@@ -112,6 +112,7 @@ body:is(.mission, .meeting) #ask { display: flex; align-items: center; gap: 18px
 .tongues { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 26px -2px; } .tongues button { border: 0; border-radius: 99px; padding: 9px 20px; background: color-mix(in srgb, var(--ink) 9%, transparent); color: var(--ink); } .tongues button:hover { background: color-mix(in srgb, var(--ink) 17%, transparent); } .tongues button[aria-checked=true] { background: var(--light); color: #0c1226; }
 .voices { margin-bottom: 20px; } .voices button { text-align: left; border: 0; background: color-mix(in srgb, var(--ink) 9%, var(--pane)); } .voices button:hover { background: color-mix(in srgb, var(--ink) 17%, var(--pane)); } .voices button[aria-checked=true] { background: var(--light); color: #0c1226; }
 .voices span, .more p { color: var(--soft); } .voices [aria-checked=true] span, .voices [aria-checked=true] em { color: #0c1226c9; }
+#o-others { margin-bottom: 0; } #o-others [aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--light); } #o-other { margin: 14px 0 26px; display: grid; justify-items: start; gap: 12px; } #o-other[hidden] { display: none; } #o-other p { margin: 0; max-width: 62ch; } .panes #o-others + #o-other + .pair { margin-top: 26px; }
 .best { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; } .best button { display: grid; grid-template-columns: 1fr auto; align-items: center; border-radius: 18px; padding: 14px 20px; } .best b { font-size: 22px; font-stretch: 120%; font-weight: 440; } .best em { font-style: normal; grid-area: 1 / 2 / 3; color: var(--light); } .best span { grid-column: 1; }
 .more { display: grid; grid-template-columns: 118px 1fr; align-items: baseline; margin-top: 8px; } .more p { margin: 0; } .more div { display: flex; flex-wrap: wrap; gap: 8px; } .more button { border-radius: 99px; padding: 8px 16px; min-height: 40px; } .more b { font-weight: 500; } .more span { margin-left: 6px; }
 .links { display: grid; gap: 8px; margin: 16px 0; } .links > div { background: var(--pane); border-radius: 18px; padding: 13px 14px 13px 20px; } .links .row { justify-content: space-between; flex-wrap: nowrap; min-height: 42px; } .links b { font-size: 18px; font-stretch: 118%; font-weight: 480; } .links span { color: var(--soft); display: block; } .links .ok span { color: var(--green); } .links form { display: flex; gap: 10px; margin-top: 10px; } .links progress { width: 100%; height: 4px; margin-top: 10px; accent-color: var(--light); }
@@ -163,7 +164,7 @@ body.eyeing header { position: relative; z-index: 2; } body.eyeing :is(.home-onl
 #o-morning-city { margin-top: 14px; } body[data-state=asking] #news { display: none; }
 
 /* Your phone: the code to scan, and that one is connected. */
-.pairing { display: flex; gap: 26px; align-items: center; margin-top: 14px; } .pairing canvas { border-radius: 14px; flex: none; } .ask-one { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: end; margin-top: 14px; } .ask-one label { margin: 0; }
+.pairing { display: flex; gap: 26px; align-items: center; margin-top: 14px; } .pairing canvas { border-radius: 14px; flex: none; } .ask-one { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: end; margin-top: 14px; } .ask-one label { margin: 0; } .ask-one + p { margin-top: 16px; } #o-phone-seen { display: inline-block; margin-top: 10px; color: var(--light); text-underline-offset: 3px; }
 #on-phone { background: var(--pane); border-left: 5px solid var(--yellow); border-radius: 18px; padding: 14px 18px; } #on-phone button { margin-top: 10px; }
 
 /* The night shift: what he is on, what waits for you, what is done. */

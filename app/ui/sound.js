@@ -29,8 +29,8 @@ export class Sound {
   /** Until his own voice has been downloaded he only writes. The system's robot voice is never used. */
   plain({ id, text, last }) { const p = this.playing.get(id) || { left: 0, last: false, nodes: [] }; this.playing.set(id, p); if (last) p.last = true; if (text) this.onWord?.(id, text); this.done(id, p); }
   /** Plays one of his recorded lines. Resolves when it is over. The microphone waits, so he does not hear himself. */
-  async clip(name) {
-    this.quiet(); const mine = this.clipN = (this.clipN || 0) + 1, ac = this.out(); let b; try { b = await ac.decodeAudioData(await (await fetch(`${LINES}/${name}.ogg`)).arrayBuffer()); } catch (e) { console.warn('clip', name, e.message); return; } if (mine !== this.clipN) return;
+  async clip(name, tongue) {   // tongue: a line in another language than the one he speaks now
+    this.quiet(); const mine = this.clipN = (this.clipN || 0) + 1, ac = this.out(); let b; try { b = await ac.decodeAudioData(await (await fetch(`${!tongue ? LINES : tongue === 'en' ? 'voices' : `voices/${tongue}`}/${name}.ogg`)).arrayBuffer()); } catch (e) { console.warn('clip', name, e.message); return; } if (mine !== this.clipN) return;
     const n = ac.createBufferSource(); n.buffer = b; n.connect(this.bus); this.clipping = n; this.muted = true; this.mutedTill = performance.now() + b.duration * 1000 + 3000; n.start(); this.onClip?.(); return new Promise((ok) => { n.onended = () => { if (this.clipping === n) { this.clipping = null; this.muted = false; this.onClip?.(); } ok(); }; });
   }
   async file(name) { return this.out().decodeAudioData(await (await fetch(name)).arrayBuffer()); }

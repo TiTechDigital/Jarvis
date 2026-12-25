@@ -156,7 +156,7 @@ function makeTune() {
 }
 let pageUp = false, earsUp = false; const prepare = () => ears?.postMessage({ t: 'prepare', list: [...require('./core').FILL, 'Done.', 'Right away.', 'Very good.', 'Opening it.', 'There you go.', 'Closed.', 'Of course.', 'Sound is back.', 'Yes.', 'No.', 'Yes, I can.', 'I found it.', 'It is done.', 'All done.', 'That worked.', 'Good question.', 'You are welcome.', 'Not yet.', `At your service${cfg.get('userName') ? ', ' + cfg.get('userName') : ''}.`].map(tr) });
 function wire() { if (!earsUp || !pageUp) return; const { port1, port2 } = new MessageChannelMain(); ears.postMessage({ t: 'ui' }, [port1]); win.webContents.postMessage('voice', null, [port2]); }
-const earPart = () => lang.code === 'sq' ? parts.earsSq : lang.code === 'en' && (cfg.get('ears') ? cfg.get('ears') === 'light' : os.totalmem() < 7 * 2 ** 30) ? parts.earsLight : parts.ears;
+const earPart = (c = lang.code) => c === 'sq' ? parts.earsSq : c === 'en' && (cfg.get('ears') ? cfg.get('ears') === 'light' : os.totalmem() < 7 * 2 ** 30) ? parts.earsLight : parts.ears;
 /** Another hearing: fetch it first when it is not here, then start his ears afresh, so that the memory of the old one is free again. */
 async function otherEars() { if (!have(earPart()) && !await getParts()) return false; startEars.n = 0; ears?.kill(); return true; }
 /** This computer needs long to read what you say. He offers the light hearing once, and only when nothing else is going on. */
@@ -164,8 +164,8 @@ async function slowEars(ms) {
   if (cfg.get('ears') || lang.code !== 'en' || earPart() === parts.earsLight || slowEars.on) return; slowEars.on = true; log(`hearing takes ${Math.round(ms)} ms`); while (!calm() || wakes?.busy || update?.asking) await new Promise((k) => setTimeout(k, 5000));
   const yes = await core.offer(`This computer needs ${ms > 1500 ? 'very ' : ''}long to read what you say. I have a lighter hearing that is faster and needs much less memory, but it only knows English. Shall I use it?`, `Use the light hearing${have(parts.earsLight) ? '' : ', a download of 108 MB'}`); if (yes === null) return void (slowEars.on = false); cfg.set({ ears: yes ? 'light' : 'exact' }); ui({ t: 'settings', view: view() }); if (yes) { await core.tell(have(parts.earsLight) ? 'One moment, I am changing my hearing.' : 'I am getting it now. Go on as usual until it is here.'); if (!await otherEars()) cfg.set({ ears: '' }); }
 }
-const have = (p) => F.isInstalled(p, PARTS), voicePart = () => lang.code === 'sq' ? parts.voiceSq : cfg.get('voice') < 100 ? parts.voice : parts.voiceNew, needed = () => [voicePart(), earPart()];
-const partsView = () => ({ voice: have(voicePart()), ears: have(earPart()), bytes: needed().filter((p) => !have(p)).reduce((n, p) => n + p.size, 0) });
+const have = (p) => F.isInstalled(p, PARTS), voicePart = (c = lang.code, id = cfg.get('voice')) => c === 'sq' ? parts.voiceSq : id < 100 ? parts.voice : parts.voiceNew, needed = (c, id) => [voicePart(c, id), earPart(c)], missingBytes = (c, id) => needed(c, id).filter((p) => !have(p)).reduce((n, p) => n + p.size, 0);
+const partsView = () => ({ voice: have(voicePart()), ears: have(earPart()), bytes: missingBytes() });
 /** Loads the engine of the chosen voice, or the other one if only that is on this computer. */
 let mouthOn = null; function loadVoice() { const p = (lang.code === 'sq' ? [voicePart(), parts.voiceSq, parts.voice] : [voicePart(), parts.voiceNew, parts.voice]).find(have); if (!earsUp || !p || p === mouthOn) return; mouthOn = p; ears.postMessage({ t: 'voice', kind: p === parts.voiceNew ? 'new' : p === parts.voiceSq ? 'sq' : 'old', dir: path.join(PARTS, p.id) }); }
 function loadParts() { mouthOn = null; loadVoice(); const e = earPart(); if (have(e)) ears.postMessage({ t: 'ears', dir: path.join(PARTS, e.id) }); }
@@ -404,7 +404,7 @@ function makeWakes() {
 }
 
 // ---- your phone ----------------------------------------------------------------------------
-const MEETING = '';   // the meeting point phones and computers use when the owner entered none, see meet/README.md
+const MEETING = 'https://meet.tijarvis.titechdigital.it';   // the meeting point phones and computers use when the owner entered none, see meet/README.md
 function makePhone() {
   const { Phone } = require('./phone'), first = () => screen.getPrimaryDisplay().id, all = () => screen.getAllDisplays().sort((a, b) => (b.id === first()) - (a.id === first()) || a.bounds.x - b.bounds.x); let awake = null, sign = null;
   phone = core.phone = new Phone({ page: () => ui({ t: 'open', page: 'phone' }), file: path.join(DIR, 'phone.json'), home: MEETING, hands, log, ui: (m) => { if (win && !win.isDestroyed()) win.webContents.send('ui', m); }, note, name: () => os.hostname(), fetch: (u, o) => net.fetch(u, o), act: { text: typed, stop: halt, listen: () => core.listen(), answer: answered },
@@ -510,7 +510,7 @@ on('skills', async (what, x, y) => { let msg = ''; try {
   else if (what === 'pick') skills.pick(String(x)); else if (what === 'back') skills.back(); else if (what === 'accept') skills.accept(String(x)); else if (what === 'leave') skills.leave(); else if (what === 'again') skills.again(String(x)); else if (what === 'turn') skills.turn(String(x), y); else if (what === 'drop') skills.drop(String(x)); else if (what === 'open') { fs.mkdirSync(skills.home, { recursive: true }); await shell.openPath(skills.home); }
 } catch (e) { log('skill: ' + e.message); msg = String(e.message || e); } return { ...skills.view(), msg }; });
 on('whatsnew', (what, i) => { const n = whatsnew; if (what === 'up') n.up(); else if (what === 'show') n.show(); else if (n.on && what === 'page') { n.still = true; n.page(+i || 0); } else if (n.on && what === 'next') n.next(); else if (n.on && what === 'try') n.try(); else if (n.on && what === 'stay') n.stay(); else if (what === 'back') n.back(); else if (what === 'leave') n.leave(['skip', 'done', 'gone'].includes(i) ? i : 'skip'); return n.view(); });
-ipcMain.on('lang', (e) => { e.returnValue = lang.window(); }); on('phone', (what, x) => phone.ask(String(what), x)); const phoneLine = (big, what, n, x) => big ? phone.line(what, n, x) : undefined; phoneLine.main = true; on('phone-line', phoneLine);   // the line itself is only in his big window
+ipcMain.on('lang', (e) => { e.returnValue = lang.window(); }); on('phone', (what, x) => phone.ask(String(what), x)); on('far', (c, id) => lang.known(c) ? missingBytes(String(c), +id) : 0); const phoneLine = (big, what, n, x) => big ? phone.line(what, n, x) : undefined; phoneLine.main = true; on('phone-line', phoneLine);   // the line itself is only in his big window
 on('tune', async (what, x) => {
   if (what === 'card') { const first = !drawn; drawn = { name: String(x?.name || '').slice(0, 200), soft: !!x?.soft, ms: +x?.ms || 0 }; if (first && tune.set.draw) ui({ t: 'draw', most: tune.set.draw }); return; }
   if (what === 'run') tune.run().catch((e) => log('tune: ' + e.message)); else if (what === 'wish') await tune.wish(String(x || '')); else if (what === 'now') return mine(); return tune.view();
