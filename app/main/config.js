@@ -6,7 +6,7 @@ const DEFAULTS = {
   userName: '',              // what he calls you
   lang: '',                  // en, it or sq. '' until you choose: then the language of the computer on a new start, and English for everyone who had him before
   brain: 'auto',             // auto | chatgpt | claude | muse
-  voice: 107,                // Robert. From 100 up: the newer engine, below: Kokoro
+  voice: 200,                // Mike. 100 to 199: Supertonic, below: Kokoro
   speed: 1.0,
   patience: 1.0,             // how long he waits when you pause (0.6 quick, 1.0 normal, 1.8 patient)
   followUp: true,            // keep listening a moment after he answers

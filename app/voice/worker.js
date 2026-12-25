@@ -28,10 +28,10 @@ function loadSpot() {
   spot = new s.KeywordSpotter({ featConfig: { sampleRate: RATE, featureDim: 80 }, modelConfig: { transducer: { encoder: k('encoder.onnx'), decoder: k('decoder.onnx'), joiner: k('joiner.onnx') }, tokens: k('tokens.txt'), numThreads: 1, provider: 'cpu', debug: 0 }, maxActivePaths: 4, numTrailingBlanks: 1, keywordsScore: 1.5, keywordsThreshold: 0.12, keywordsFile: k('keywords.txt') });
   spotS = spot.createStream();
 }
-// Two engines can speak. Voices from 100 up belong to the newer one, Supertonic, the others to Kokoro.
-// While the engine of the chosen voice is not on this computer yet, the other one stands in with its best voice.
+// Three engines can speak. 200 is Mike, the quickest one, voices from 100 to 199 belong to Supertonic, and those below to Kokoro.
+// While the engine of the chosen voice is not on this computer yet, another one stands in with its best voice.
 let kind = '', spoken = '', mouthDir = ''; const FAST = 5, steps = () => Math.max(FAST, cfg.steps || 6);   // more steps: a little cleaner sound, but slower. With five he is understood just as well
-const newer = () => (cfg.voice ?? 107) >= 100, tongue = () => cfg.lang || 'en', WOMEN = new Set([2, 3, 21, 35, 100, 104]), old = () => tongue() !== 'en' ? (WOMEN.has(cfg.voice) ? 35 : 36) : newer() ? 16 : cfg.voice === 35 ? 3 : cfg.voice === 36 ? 16 : cfg.voice, albanianOne = () => ({ 107: 0, 106: 1, 21: 3, 35: 4 })[cfg.voice] ?? (WOMEN.has(cfg.voice) ? 3 : 0), sid = () => kind === 'sq' ? albanianOne() : kind === 'new' ? (newer() ? (cfg.voice ?? 107) - 100 : 7) : old();
+const newer = () => (cfg.voice ?? 200) >= 100 && cfg.voice < 200, tongue = () => cfg.lang || 'en', WOMEN = new Set([2, 3, 21, 35, 100, 104]), old = () => tongue() !== 'en' ? (WOMEN.has(cfg.voice) ? 35 : 36) : (cfg.voice ?? 200) >= 100 ? 16 : cfg.voice === 35 ? 3 : cfg.voice === 36 ? 16 : cfg.voice, albanianOne = () => ({ 107: 0, 106: 1, 21: 3, 35: 4 })[cfg.voice] ?? (WOMEN.has(cfg.voice) ? 3 : 0), sid = () => kind === 'mike' ? 0 : kind === 'sq' ? albanianOne() : kind === 'new' ? (newer() ? cfg.voice - 100 : 7) : old();
 /** Our own voices, blended from others. They take the place of two Kokoro voices that are not on offer: 1 is Edward, 5 is Arthur. */
 const BLENDS = { 1: { 24: 0.45, 16: 0.35, 26: 0.2 }, 5: { 27: 0.6, 17: 0.4 } };
 function blended(d) {
@@ -47,7 +47,7 @@ function blended(d) {
 const accent = () => tongue() !== 'en' ? tongue() : (old() >= 20 && old() <= 27) || BLENDS[old()] ? 'gb' : 'us';
 async function loadMouth(dir, k) {
   const d = inner(dir), a = accent();
-  const made = await s.OfflineTts.createAsync(build.mouth(d, k, threads('voice'), k === 'new' ? null : { voices: blended(d), accent: a }));
+  const made = await s.OfflineTts.createAsync(build.mouth(d, k, threads('voice'), k === 'old' ? { voices: blended(d), accent: a } : null));
   mouth = made; kind = k; spoken = a; mouthDir = dir;
 }
 // Who is speaking: a sentence becomes 192 numbers that are alike whenever the same person talks. Only loaded when he knows your voice.

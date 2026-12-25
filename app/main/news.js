@@ -3,10 +3,11 @@
 // starts it with you when you want to try it. Whoever jumps over versions sees the best of all of them. A new computer sees nothing.
 const { flat, isStop, yesNo } = require('./words'), lang = require('../lang'), { newer } = require('./update');
 const MOST = 8;
-/** The big things, best first. v: since which version. say: what he says. brief: one line, for when there is no room for a page. ask: the sentence that does it, which also starts it here. */
+/** The big things, best first. v: since which version. say: what he says. brief: one line, for when there is no room for a page. ask: the sentence that does it, which also starts it here. only: the one language it is for. */
 const THINGS = [
   { k: 'tongues', v: '2.0.0', name: 'Languages', title: 'I speak Italian and Albanian', ask: 'speak Italian', text: 'I hear, answer and show everything in Italian or Albanian too. Just say “speak Italian”. In Albanian, long sentences are still hard for me.', say: 'I learned two languages, Italian and Albanian. I hear them, I speak them, and everything on the screen is in them too.' },
   { k: 'phone', v: '2.0.1', name: 'Your phone', title: 'I come with you on your phone', ask: 'connect my phone', text: 'See this computer on your phone, touch it, and talk to me as if you sat here. No app and no account. Scan a code once, and enter your PIN.', say: 'You can take me with you. Your phone shows this screen, you touch it from anywhere, and you talk to me there.' },
+  { k: 'mike', only: 'en', v: '2.0.2', name: 'Mike', title: 'Mike, my quickest voice', brief: 'I have a new voice, Mike. He answers sooner than all the others.', ask: 'use the voice Mike', text: 'Mike begins to speak much sooner than my other voices. He is a small download of 63 MB, once. All the other voices stay in Settings.', say: 'There is a new voice for me, and his name is Mike. He is the quickest one I have. Try him, and I change over right away.' },
   { k: 'mails', v: '2.0.0', name: 'Your mails', title: 'I read and answer your mails', ask: 'read me my mails', text: 'I tell you who wrote and what they want, and write your answer. I send it only after your yes. In your own browser, with Gmail or Outlook.', say: 'I read your mails to you now. Tell me the answer in your own words, and I write it. Nothing leaves before your yes.' },
   { k: 'night', v: '2.0.0', name: 'Night shift', title: 'I work while you sleep', ask: 'what do you do tonight?', text: 'Say “tonight, sort my downloads folder”. I work without a sound and tell you in the morning. What needs a yes waits for you.', say: 'Give me a job in the evening. I work while you sleep, and in the morning I tell you how it went.' },
   { k: 'meetings', v: '2.0.0', name: 'Meeting notes', title: 'I write the notes of a meeting', ask: 'take notes of this meeting', text: 'I ask everybody for their yes, write down who said what, and make a summary with the decisions and who does what. The sound is never saved.', say: 'In a meeting I can write for you. First I ask everybody if they agree. In the end you get the decisions, and who does what.' },
@@ -51,7 +52,7 @@ class News {
   constructor(o) { Object.assign(this, { store: null, version: '0', core: null, ui() {}, log() {}, used: () => false, has: () => true, start() {}, front() {}, after() {}, wait: 6500 }, o); this.run = 0; this.on = false; this.away = false; this.at = 0; this.list = []; this.small = []; }
   /** Something you have not seen yet. On a new computer that is never the case: what was new before you came is nothing new to you. */
   get due() { if (!this.store.get('setupDone') || this.store.get('seen') === this.version) return false; const f = fresh(this.store.get('seen'), this.version, this.used, this.things); if (f.list.length) return true; this.saw(); return false; }
-  get things() { return THINGS.filter((x) => this.has(x.k)); }
+  get things() { return THINGS.filter((x) => (!x.only || x.only === lang.code) && this.has(x.k)); }
   saw() { this.store.set({ seen: this.version }); }
   get pages() { return this.list.length + (this.small.length ? 1 : 0); }
   view() { return { on: this.on, away: this.away, at: this.at, list: this.list.map(({ k, name, title, text, ask }) => ({ k, name, title, text, ask })), small: this.small }; }

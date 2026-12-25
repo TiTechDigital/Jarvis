@@ -1,9 +1,17 @@
 **Arch Linux:** download the `.pkg.tar.zst` file, then `sudo pacman -U` it.
 **Windows 10 and 11:** download and open the `.exe`. Windows will warn you because it is not signed: choose "More info", then "Run anyway".
 
-On first start he downloads his voice and hearing once, about 620 MB with Robert or 840 MB with Heart, and then you sign in to Claude or ChatGPT.
+On first start he downloads his voice and hearing once, about 550 MB with Mike or 840 MB with Heart, and then you sign in to Claude or ChatGPT.
 
 The program is now called **TiJarvis**. The one you talk to is still Jarvis: say "Jarvis", as before. An update keeps your name, settings, voices and notes.
+
+## New in 2.0.2
+
+- **Mike, a new and much quicker voice.** He is the male voice we recommend now, and the standard on a new computer. In our test you heard the beginning of a normal sentence after 0.2 seconds, with Robert after 0.7. He is also a small download, 63 MB. Heart stays the female voice we recommend, and Robert and all the others are still there.
+- **Your voice stays until you change it.** After the update he shows you Mike once. Press "Try it", say "use the voice Mike", or choose him in Settings, Voice and hearing.
+- **Change the voice by its name.** "Use the voice Heart." "Change your voice to Robert." This works while he speaks English.
+- Mike speaks English. In Italian and Albanian nothing changes.
+- **Windows names with letters like ë or ò.** With such a user name, Heart and the other older voices ended as soon as they were loaded, so he stayed silent. They work now.
 
 ## New in 2.0.1
 
@@ -95,7 +103,7 @@ Switching on all of his eyes downloads about 23 MB, once.
 
 - **A brain of his own.** A small neural network on your computer understands simple requests by meaning and does them at once, without the internet. What it is not sure about goes to Claude or ChatGPT as before. English only for now.
 - **He learns.** "When I say movie night, open Netflix and set the volume to 40." "No, I meant Chrome." Settings shows everything he learned, and you can delete any of it.
-- **Human voices.** Eighteen to choose from. We recommend Robert or Heart. Numbers, dates and prices are read properly.
+- **Human voices.** Nineteen to choose from. We recommend Mike or Heart. Numbers, dates and prices are read properly.
 - **A new look**, a new set-up, and an intro where he wakes up.
 
 ## New in 1.1.1

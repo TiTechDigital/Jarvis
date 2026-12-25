@@ -8,7 +8,7 @@ The installers also contain the parts below. One of them, espeak-ng, is under GP
 | --- | --- | --- |
 | [Electron and Chromium](https://github.com/electron/electron) | App shell | MIT and others, listed in `LICENSES.chromium.html` |
 | [sherpa-onnx 1.13.8](https://github.com/k2-fsa/sherpa-onnx/tree/v1.13.8) | Speech engine | Apache 2.0 |
-| [espeak-ng](https://github.com/espeak-ng/espeak-ng), inside sherpa-onnx | Pronunciation | GPL 3.0 or later |
+| [espeak-ng](https://github.com/espeak-ng/espeak-ng), inside sherpa-onnx, and the part of its data for English, Italian and Albanian in `app/voice/mike/sounds`, unchanged | Pronunciation | GPL 3.0 or later |
 | [ONNX Runtime](https://github.com/microsoft/onnxruntime) | Runs the speech models and his own brain | MIT |
 | [MediaPipe Tasks Vision](https://github.com/google-ai-edge/mediapipe) by Google | The engine behind his eyes | Apache 2.0 |
 | [PP-OCRv6 tiny](https://github.com/PaddlePaddle/PaddleOCR) by the PaddleOCR authors, in `app/assets/reader`, as [prepared for ONNX](https://github.com/PT-Perkasa-Pilar-Utama/ppu-paddle-ocr-models) | Reads the words on your screen that no program tells him | Apache 2.0 |
@@ -23,12 +23,13 @@ The installers also contain the parts below. One of them, espeak-ng, is under GP
 | The sign-in text for LG televisions (`app/hands/home-lg.json`) from [lgtv2](https://github.com/hobbyquaker/lgtv2) by Sebastian Raff | What the television needs to recognise a remote control | MIT |
 | [Muse Code SDK](https://github.com/meta-models/muse-code-sdk) | Talks to Muse | MIT |
 | [Mona Sans](https://github.com/github/mona-sans) | Font | SIL OFL 1.1 |
-| Recorded lines in `app/ui/voices`, made with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) and [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) | What he says during set up and when he wakes up | See the voices below |
+| Recorded lines in `app/ui/voices`, made with [Mike](https://huggingface.co/rhasspy/piper-voices), [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) and [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) | What he says during set up and when he wakes up | See the voices below |
 
 Downloaded on first start, straight from the project that publishes them, and checked against a fixed fingerprint:
 
 | Part | Licence |
 | --- | --- |
+| [Mike](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/mike/medium), a voice of the Piper project, the recommended one. It learned from [recordings that Nabu Casa collected for voice programs](https://github.com/OHF-Voice/voice-datasets), on the base of the voice [rdh](https://github.com/r-dh/dutch-vl-tts). TiJarvis adds a few steps in front of it on your computer, so that his speech engine can use it, see `app/voice/mike` and `studio/mike` | Both sets of recordings: CC0, public domain. The collection of voices: MIT |
 | [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) voices by Supertone (Robert, James, Oliver, Sarah, Grace; the names are ours) | OpenRAIL-M, which has rules for use |
 | [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) voices, only if you choose one of them | Apache 2.0 |
 | [MediaPipe models](https://ai.google.dev/edge/mediapipe/solutions/guide) by Google for faces, bodies, hands and objects, only for the abilities you activate | Apache 2.0 |

@@ -61,7 +61,7 @@ To let him see your screen on Wayland, add one of these: `grim` (Hyprland, Sway)
 
 Open the installer. It is not signed, so Windows shows a warning: choose "More info", then "Run anyway".
 
-**First start:** he asks your name. You choose one of eighteen voices (we recommend Robert or Heart), and his voice and hearing download once (about 620 MB with Robert, 840 MB with Heart) while you carry on. Then you press Connect next to Claude or ChatGPT and sign in on their own page. One is enough. You need a paid Claude plan (Pro or higher) or a ChatGPT plan. Once his voice and hearing are there, he wakes up and greets you by name.
+**First start:** he asks your name. You choose one of nineteen voices (we recommend Mike or Heart), and his voice and hearing download once (about 550 MB with Mike, 840 MB with Heart) while you carry on. Then you press Connect next to Claude or ChatGPT and sign in on their own page. One is enough. You need a paid Claude plan (Pro or higher) or a ChatGPT plan. Once his voice and hearing are there, he wakes up and greets you by name.
 
 ## What to say
 

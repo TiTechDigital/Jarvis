@@ -49,8 +49,8 @@ const EVERY = {
     ['Women from other languages', [21, 'Emma'], [35, 'Sara']],
   ],
   en: [
-    ['', [107, 'Robert', 'American man'], [3, 'Heart', 'American woman']],
-    ['American men', [106, 'James'], [109, 'Oliver'], [16, 'Michael'], [14, 'Fenrir'], [18, 'Puck'], [17, 'Onyx']],
+    ['', [200, 'Mike', 'American man'], [3, 'Heart', 'American woman']],
+    ['American men', [107, 'Robert'], [106, 'James'], [109, 'Oliver'], [16, 'Michael'], [14, 'Fenrir'], [18, 'Puck'], [17, 'Onyx']],
     ['British men', [5, 'Arthur'], [1, 'Edward'], [27, 'Lewis'], [26, 'George'], [24, 'Daniel'], [25, 'Fable']],
     ['Women', [100, 'Sarah'], [104, 'Grace'], [2, 'Bella'], [21, 'Emma', 'British']],
   ],
@@ -360,7 +360,7 @@ async function offerEyes() {
 }
 
 // ---- setting up -----------------------------------------------------------------
-const LINE = { 1: () => 'name', 2: () => his() === 107 ? 'voice' : his() + '-sample', 3: () => his() + '-brain', 4: () => his() + '-ready' };
+const LINE = { 1: () => 'name', 2: () => his() === VOICES[0][1][0] ? 'voice' : his() + '-sample', 3: () => his() + '-brain', 4: () => his() + '-ready' };
 function page(n) { at = n; settle(); $('#setup').dataset.at = n; all('#setup [data-page]').forEach((s) => { s.hidden = +s.dataset.page !== n; }); $('.pages').scrollTop = 0; paintRail(); spellName(); sound.clip(LINE[n]()); $(n === 1 ? '#s-name' : n === 2 ? '#setup [aria-checked=true]' : '#s-next')?.focus(); }
 function paintRail() { all('#bar i').forEach((i, k) => i.classList.toggle('on', k < at)); $('#s-step').textContent = `Step ${at} of 4`; $('#s-back').hidden = at === 1; const ask = at === 2 && !complete() && !got.on; $('#s-later').hidden = !ask; $('#s-next').textContent = ask ? 'Download and continue' : at === 4 ? 'Begin' : 'Continue'; }
 /** His threads spell your name while you type it. */
