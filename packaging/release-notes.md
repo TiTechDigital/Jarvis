@@ -5,6 +5,14 @@ On first start he downloads his voice and hearing once, about 550 MB with Mike o
 
 The program is now called **TiJarvis**. The one you talk to is still Jarvis: say "Jarvis", as before. An update keeps your name, settings, voices and notes.
 
+## New in 2.0.3
+
+- **Administrator rights on Arch Linux.** With full control he can now install programs and change the system by himself there too, as on Windows. Switch it on in Settings, Control. Your computer asks for your password in a window of its own, one time whenever he starts. He never sees it, and it is saved nowhere. When he closes, or when you switch it off, the rights are gone.
+- **Updates without the password.** While he has these rights on Arch, his own updates do not ask for it again.
+- A program that is being installed is never broken off half way, also when he closes in the middle.
+- Hyprland, Sway and other small desktops need a program that shows the window for passwords, for example `hyprpolkitagent`. If there is none, he tells you.
+- On Windows nothing changes with this version.
+
 ## New in 2.0.2
 
 - **Mike, a new and much quicker voice.** He is the male voice we recommend now, and the standard on a new computer. In our test you heard the beginning of a normal sentence after 0.2 seconds, with Robert after 0.7. He is also a small download, 63 MB. Heart stays the female voice we recommend, and Robert and all the others are still there.

@@ -33,7 +33,7 @@ fill() { # target folder, system
   cp -r "$N/sherpa-onnx-node" "$1/node_modules/"; mkdir -p "$1/node_modules/sherpa-onnx-$2-x64"
   native sherpa-onnx-$2-x64; tar xzf "$C/sherpa-onnx-$2-x64-$SHERPA.tgz" -C "$1/node_modules/sherpa-onnx-$2-x64" --strip-components=1
   if [ "$2" = win ]; then
-    rm -rf "$1"/hands/{linux.js,uinput.c,bin,atspi_reader.py}; mkdir -p "$1/node_modules/7zip-bin/win/x64"
+    rm -rf "$1"/hands/{linux.js,uinput.c,bin,atspi_reader.py,above.py}; mkdir -p "$1/node_modules/7zip-bin/win/x64"
     cp "$N/7zip-bin/win/x64/7za.exe" "$1/node_modules/7zip-bin/win/x64/"; cp "$N"/7zip-bin/{package.json,index.js} "$1/node_modules/7zip-bin/"
   else
     rm -rf "$1"/hands/{windows.js,host.ps1,watch.cs,bin} "$1/assets/icon.ico"; mkdir -p "$1/hands/bin"; gcc -O2 -static -s -Wall -o "$1/hands/bin/jarvis-input" "$1/hands/uinput.c"

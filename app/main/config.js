@@ -11,7 +11,7 @@ const DEFAULTS = {
   patience: 1.0,             // how long he waits when you pause (0.6 quick, 1.0 normal, 1.8 patient)
   followUp: true,            // keep listening a moment after he answers
   control: 'ask',            // ask = checks before risky steps, free = only before things that cannot be undone, all = never asks
-  admin: false,              // with full control on Windows: he may do what needs administrator rights
+  admin: false,              // with full control: he may do what needs administrator rights
   missionTokens: 500000,     // a mission asks you when it has used about this many tokens, 0 = never
   knowVoice: true,           // once you taught him your voice: only you tell him what to do
   autoAccept: false,         // you told him to accept Claude's questions about coding and PowerShell for you
