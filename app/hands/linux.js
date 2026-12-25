@@ -14,6 +14,39 @@ const KEY = { esc: 1, escape: 1, '1': 2, '2': 3, '3': 4, '4': 5, '5': 6, '6': 7,
 const XKEY = { esc: 'Escape', escape: 'Escape', enter: 'Return', return: 'Return', backspace: 'BackSpace', tab: 'Tab', space: 'space', delete: 'Delete', insert: 'Insert', home: 'Home', end: 'End', pageup: 'Prior', pagedown: 'Next', up: 'Up', down: 'Down', left: 'Left', right: 'Right', ctrl: 'ctrl', alt: 'alt', shift: 'shift', super: 'super', win: 'super', meta: 'super', cmd: 'super', printscreen: 'Print', capslock: 'Caps_Lock', '-': 'minus', '=': 'equal', ',': 'comma', '.': 'period', '/': 'slash', ';': 'semicolon', "'": 'apostrophe', '[': 'bracketleft', ']': 'bracketright', '\\': 'backslash', '`': 'grave', '+': 'plus' };
 const TERMS = /alacritty|kitty|foot|konsole|gnome-terminal|xterm|wezterm|ghostty|terminator|tilix|ptyxis|urxvt|st-256color|rio/i;
 
+/** What must never be broken off half way, however long it takes. */
+const WHOLE = /\b(?:pacman|makepkg|yay|paru|mkinitcpio|dracut|dkms|grub-\w+|bootctl|fwupdmgr|flatpak|fsck\S*|e2fsck|resize2fs|btrfs)\b/;
+/**
+ * Administrator rights. The system asks you for your password in a window of its own (polkit), so he never sees it, and it
+ * is saved nowhere. From then on above.py runs as root until Jarvis closes or you take it back. It is reached through a
+ * pipe that he alone holds.
+ */
+const letIn = () => new Promise((ok) => execFile('/usr/bin/pkcheck', ['--action-id', 'it.titechdigital.tijarvis.admin', '--process', String(process.pid)], { timeout: 5000 }, (e) => ok(!e)));   // would it open without a question?
+function rights({ helper, spawner = spawn, wait = 180000, free = letIn }) {
+  let now = null, n = 0, gone = () => {};
+  const leave = (x, e) => { if (now === x) now = null; for (const w of [...x.waits.values()]) w[1](e); x.waits.clear(); try { x.p.stdin.end(); if (!x.on) x.p.kill(); } catch {} };   // while the window for the password is open it can be closed, later it ends with its pipe
+  function start() {
+    if (now) return now.up; const x = now = { on: false, waits: new Map() }; let err = '';
+    x.up = new Promise((ok, no) => {
+      const p = x.p = spawner('/usr/bin/pkexec', ['--disable-internal-agent', helper], { cwd: '/', stdio: ['pipe', 'pipe', 'pipe'] });
+      const fail = (text) => { clearTimeout(t); const e = new Error(text), lost = x.on && now === x; leave(x, e); no(e); if (lost) gone(); }, t = setTimeout(() => fail('Nobody typed the password.'), wait);
+      p.stdin.on('error', () => {}); p.stderr.on('data', (d) => { err = (err + d).slice(-600); }); p.on('error', (e) => fail(e.code === 'ENOENT' ? 'The program for the password is missing. Install it with: sudo pacman -S polkit' : e.message));
+      readline.createInterface({ input: p.stdout }).on('error', () => {}).on('line', (l) => { let m; try { m = JSON.parse(l); } catch { return; } if (m.ready) { clearTimeout(t); x.on = true; return ok(); } const w = x.waits.get(m.id); if (w) m.ok ? w[0](m.result) : w[1](new Error(m.error)); });
+      p.on('close', (code) => fail(x.on ? 'The administrator part of Jarvis stopped.' : /No authentication agent/i.test(err) ? 'Your desktop has no window for passwords. Install one, for example hyprpolkitagent, and let it start with your desktop.' : code === 126 ? 'You closed the window for the password.' : 'Your computer did not accept the password.'));
+    });
+    x.up.catch(() => {}); return x.up;
+  }
+  const ask = (m, ms) => { const x = now, id = ++n; return new Promise((ok, no) => { const end = (f) => (v) => { clearTimeout(t); x.waits.delete(id); f(v); }, t = setTimeout(() => end(no)(new Error('The administrator part took too long to answer.')), ms + 12000); x.waits.set(id, [end(ok), end(no)]); x.p.stdin.write(JSON.stringify({ id, ms, ...m }) + '\n'); }); };
+  return {
+    get on() { return !!now?.on; }, start, set gone(f) { gone = f; }, stop() { if (now) leave(now, new Error('The administrator part of Jarvis stopped.')); },
+    run: (command, dir) => { const keep = WHOLE.test(command); return ask({ command, dir, keep }, keep ? 840000 : 120000); },
+    /** The system lets him in without the password from now on, or asks again. When it asks all the same, the rule is of no use and goes away again. */
+    async always(on) { await ask({ always: on }, 10000); if (!on) return; for (let i = 0; i < 10; i++) { await new Promise((k) => setTimeout(k, 300)); if (await free()) return; } await ask({ always: false }, 10000); throw new Error('Your computer wants the password all the same, so nothing has changed.'); },
+  };
+}
+/** Only a file that nobody but root can change may run as root. That is so once he is installed. */
+const safe = (f) => { try { const s = fs.statSync(f); return s.uid === 0 && !(s.mode & 0o022); } catch { return false; } };
+
 class LineTool {        // a helper program that answers JSON lines
   constructor(cmd, args, opts) { this.cmd = cmd; this.args = args; this.opts = opts; this.n = 0; this.wait = new Map(); }
   start() {
@@ -190,7 +223,8 @@ module.exports = function linux({ clipboard, resources }) {
   async function brightness(n) { const d = fs.readdirSync('/sys/class/backlight')[0]; if (!d) throw new Error('This screen has no brightness control I can reach.'); const max = +fs.readFileSync(`/sys/class/backlight/${d}/max_brightness`, 'utf8'); if (n === undefined) return Math.round(+fs.readFileSync(`/sys/class/backlight/${d}/brightness`, 'utf8') / max * 100); await sh('busctl', ['call', 'org.freedesktop.login1', '/org/freedesktop/login1/session/auto', 'org.freedesktop.login1.Session', 'SetBrightness', 'ssu', 'backlight', d, String(Math.max(1, Math.round(max * n / 100)))]); return n; }
   const power = (a) => ({ lock: () => sh('loginctl', ['lock-session']), sleep: () => sh('systemctl', ['suspend']), restart: () => sh('systemctl', ['reboot']), shutdown: () => sh('systemctl', ['poweroff']), signout: () => desk === 'hyprland' ? sh('hyprctl', ['dispatch', 'exit']) : desk === 'sway' ? sh('swaymsg', ['exit']) : sh('loginctl', ['terminate-user', os.userInfo().username]) })[a]();
   const battery = async () => { try { const d = fs.readdirSync('/sys/class/power_supply').find((x) => /^BAT/.test(x)); if (!d) return null; const r = (f) => fs.readFileSync(`/sys/class/power_supply/${d}/${f}`, 'utf8').trim(); return { level: +r('capacity'), charging: /charging|full/i.test(r('status')) && !/dis/i.test(r('status')) }; } catch { return null; } };
-  const command = (c, cwd) => new Promise((ok) => { const clean = { ...env }; delete clean.ELECTRON_RUN_AS_NODE; delete clean.LD_LIBRARY_PATH; execFile('bash', ['-c', c], { cwd: cwd || os.homedir(), timeout: 120000, maxBuffer: 8 << 20, env: clean }, (e, out, err) => ok({ code: e ? e.code ?? 1 : 0, out: String(out), err: String(err) })); });
+  const helper = path.join(resources, 'hands', 'above.py'), root = safe(helper) ? rights({ helper }) : undefined, above = async (c, cwd) => { if (!root) throw new Error('This Jarvis is not installed, so he cannot get administrator rights.'); if (!root.on) await root.start(); return root.run(c, cwd || os.homedir()); };
+  const command = (c, cwd, high) => high ? above(c, cwd) : new Promise((ok) => { const clean = { ...env }; delete clean.ELECTRON_RUN_AS_NODE; delete clean.LD_LIBRARY_PATH; execFile('bash', ['-c', c], { cwd: cwd || os.homedir(), timeout: 120000, maxBuffer: 8 << 20, env: clean }, (e, out, err) => ok({ code: e ? e.code ?? 1 : 0, out: String(out), err: String(err) })); });
 
   return {
     os: 'linux', name: `Linux (${wayland ? 'Wayland' : 'X11'}, ${desk})`, shell: 'bash', wayland, desk, listApps, launch, start: () => sh('busctl', ['--user', 'set-property', 'org.a11y.Bus', '/org/a11y/bus', 'org.a11y.Status', 'IsEnabled', 'b', 'true']).catch(() => {}), windows, windowDo, showDesktop, mouse, glide, point, press, keys, type, screenshot,
@@ -212,6 +246,7 @@ module.exports = function linux({ clipboard, resources }) {
     async watch(on) { if (!on) { const w = watcher; watcher = null; if (w) { last = await w.ask('end').catch(() => []); w.stop(); } return true; } if (wayland) throw new Error('This desktop uses Wayland, which does not tell any program where you click. So I cannot watch you here. In a session with X11 I can.'); last = []; watcher?.stop(); watcher = new LineTool(reader.cmd, [...reader.args, 'watch']); await watcher.start(); return true; },
     // The reader knows programs by their file, the list of windows by another name, and it measures a window without its frame. The steps are kept the way the list says it, because it is asked again later.
     async watched() { const l = [...last, ...(watcher ? await watcher.ask('seen') : [])]; last = []; if (l.length) for (const w of await windows().catch(() => [])) { const same = l.filter((x) => x.title && x.title === w.title); if (same.length) byFile.set(same[0].app, w.app); if (w.rect) for (const e of same) [e.wx, e.wy, e.ww, e.wh] = w.rect; } return l.map((e) => ({ ...e, app: byFile.get(e.app) || e.app })); },
-    volume, media, nowPlaying, brightness, settings, setting, power, battery, command, stop() { watcher?.stop(); reader.stop(); pointer.stop(); try { quickHand?.stdin.end(); } catch {} },
+    volume, media, nowPlaying, brightness, settings, setting, power, battery, command, admin: root, stop() { root?.stop(); watcher?.stop(); reader.stop(); pointer.stop(); try { quickHand?.stdin.end(); } catch {} },
   };
 };
+module.exports.rights = rights;

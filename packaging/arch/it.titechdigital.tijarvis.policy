@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN" "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>TiTech Digital</vendor>
+  <vendor_url>https://github.com/TiTechDigital/Jarvis</vendor_url>
+  <action id="it.titechdigital.tijarvis.admin">
+    <description>Administrator rights for TiJarvis</description>
+    <description xml:lang="it">Diritti di amministratore per TiJarvis</description>
+    <description xml:lang="sq">Të drejta administratori për TiJarvis</description>
+    <message>TiJarvis wants to install programs and change the system until it closes. It does not see your password.</message>
+    <message xml:lang="it">TiJarvis vuole installare programmi e cambiare il sistema finché non si chiude. Non vede la tua password.</message>
+    <message xml:lang="sq">TiJarvis do të instalojë programe dhe të ndryshojë sistemin derisa të mbyllet. Ai nuk e sheh fjalëkalimin tënd.</message>
+    <icon_name>jarvis</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/opt/jarvis/resources/app/hands/above.py</annotate>
+  </action>
+</policyconfig>

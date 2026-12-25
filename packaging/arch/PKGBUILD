@@ -7,22 +7,24 @@ pkgdesc="TiJarvis: Jarvis, a voice assistant that controls this computer, with C
 arch=(x86_64)
 url='https://github.com/TiTechDigital/Jarvis'
 license=(MIT GPL-3.0-or-later)
-depends=(gtk3 nss alsa-lib libxss libxtst libnotify mesa at-spi2-core python-gobject xdg-utils bzip2 xdotool wmctrl playerctl wl-clipboard)
+depends=(gtk3 nss alsa-lib libxss libxtst libnotify mesa at-spi2-core python-gobject xdg-utils polkit bzip2 xdotool wmctrl playerctl wl-clipboard)
 optdepends=('grim: seeing the screen on Hyprland and Sway'
             'spectacle: seeing the screen on KDE'
             'gnome-screenshot: seeing the screen on GNOME'
+            'hyprpolkitagent: window for your password on Hyprland, for administrator rights and updates'
             'libappindicator-gtk3: icon near the clock'
             'obsidian: reading his notes')
 options=(!strip !debug)
 install=jarvis.install
 PKGEXT=.pkg.tar.zst
 package() {
-  install -dm755 "$pkgdir"/{opt,usr/bin,usr/share/applications,usr/share/icons/hicolor/512x512/apps,usr/share/licenses/jarvis,usr/lib/udev/rules.d,usr/lib/modules-load.d}
-  cp -r "$srcdir/jarvis" "$pkgdir/opt/jarvis"; chmod -R u=rwX,go=rX "$pkgdir/opt/jarvis"; chmod 4755 "$pkgdir/opt/jarvis/chrome-sandbox"; chmod 755 "$pkgdir/opt/jarvis/resources/app/hands/bin/jarvis-input"
+  install -dm755 "$pkgdir"/{opt,usr/bin,usr/share/applications,usr/share/icons/hicolor/512x512/apps,usr/share/licenses/jarvis,usr/lib/udev/rules.d,usr/lib/modules-load.d,usr/share/polkit-1/actions}
+  cp -r "$srcdir/jarvis" "$pkgdir/opt/jarvis"; chmod -R u=rwX,go=rX "$pkgdir/opt/jarvis"; chmod 4755 "$pkgdir/opt/jarvis/chrome-sandbox"; chmod 755 "$pkgdir/opt/jarvis/resources/app/hands/"{bin/jarvis-input,above.py}
   install -m755 "$startdir/jarvis.sh" "$pkgdir/usr/bin/jarvis"
   install -m644 "$startdir/jarvis.desktop" "$pkgdir/usr/share/applications/"
   install -m644 "$srcdir/jarvis/resources/app/assets/icon.png" "$pkgdir/usr/share/icons/hicolor/512x512/apps/jarvis.png"
   install -m644 "$srcdir/jarvis/resources/app/THIRD_PARTY.md" "$pkgdir/usr/share/licenses/jarvis/"
   install -m644 "$startdir/60-jarvis-input.rules" "$pkgdir/usr/lib/udev/rules.d/"
+  install -m644 "$startdir/it.titechdigital.tijarvis.policy" "$pkgdir/usr/share/polkit-1/actions/"
   echo uinput > "$pkgdir/usr/lib/modules-load.d/jarvis.conf"
 }

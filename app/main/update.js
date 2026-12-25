@@ -20,7 +20,7 @@ const WHICH = /^(?:(?:what|which) version (?:are you(?: on)?|do you have|is this
 
 class Update {
   /** get(url) reads JSON, download(item, file, progress) checks the fingerprint, start(file) runs the installer, free() waits until he is not needed. */
-  constructor(x) { Object.assign(this, { log: () => {}, ui: () => {}, asked: 0 }, x); this.found = null; this.stage = ''; this.msg = ''; this.at = 0; this.p = 0; }
+  constructor(x) { Object.assign(this, { log: () => {}, ui: () => {}, above: () => false, asked: 0 }, x); this.found = null; this.stage = ''; this.msg = ''; this.at = 0; this.p = 0; }
   view() { const f = this.found; return { version: this.version, stage: this.stage, p: this.p, msg: this.msg, checked: this.at, can: this.can, auto: this.store.get('updates') !== false, found: f && { version: f.version, size: f.size, news: f.news } }; }
   paint(stage = this.stage, msg = '') { this.stage = stage; this.msg = msg; this.ui({ t: 'update', ...this.view() }); }
   async check() { if (this.stage) return this.found; const f = pick(await this.get(API), this.win); this.at = Date.now(); this.found = f && newer(f.version, this.version) ? f : null; this.paint(); return this.found; }
@@ -48,7 +48,7 @@ class Update {
       this.p = 0; this.paint('download'); const home = path.join(this.dir, 'update'), file = path.join(home, f.name); fs.mkdirSync(home, { recursive: true }); for (const n of fs.readdirSync(home)) if (!n.startsWith(f.name)) fs.rmSync(path.join(home, n), { recursive: true, force: true });
       let shown = 0; if (!fs.existsSync(file) || !await this.same(file, f)) { fs.rmSync(file, { force: true }); await this.download({ url: f.url, size: f.size, sha256: f.sha256 }, file, (a, b) => { this.p = a / b; if (Date.now() - shown > 250) { shown = Date.now(); this.paint(); } }); }
       this.p = 1; this.paint('ready'); await this.free(true); this.keep(f.version); this.store.set({ updating: { from: this.version, to: f.version, hidden: this.hidden() } });
-      await this.tell(this.win ? 'The new version is here. I close for a moment, and come back by myself.' : 'The new version is here. Your computer asks for your password now, and then I come back by myself.'); this.paint('install'); if (!await this.same(file, f)) throw new Error('The downloaded file changed on this computer.'); await this.start(file);
+      await this.tell(this.win || this.above() ? 'The new version is here. I close for a moment, and come back by myself.' : 'The new version is here. Your computer asks for your password now, and then I come back by myself.'); this.paint('install'); if (!await this.same(file, f)) throw new Error('The downloaded file changed on this computer.'); await this.start(file);
     } catch (e) { this.log(`update: ${e.message}`); this.store.set({ updating: null, updateLater: { version: f.version, until: Date.now() + 20 * HOUR } }); this.p = 0; this.paint('', this.why(e)); this.tell(`The update did not work. ${this.why(e)} Nothing was changed.`); throw e; }
   }
   /** After a start: did the update arrive? Says the sentence for it, or nothing. */

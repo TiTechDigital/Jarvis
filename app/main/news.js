@@ -29,6 +29,7 @@ const THINGS = [
 ];
 /** The rest: a line to read is enough. */
 const SMALL = [
+  { v: '2.0.3', text: 'On Arch Linux I can have administrator rights too. You type your password once, and I never see it.' },
   { v: '2.0.1', text: 'My best voices of all languages stand in Settings now, so you can hear Agon and Dardan before you switch to Albanian.' },
   { v: '1.8.0', text: 'I keep hearing you, and I answer sooner, without long stops.' },
   { v: '1.8.0', text: 'Say “you have full control”, and I ask nothing any more.' },
